@@ -1,4 +1,4 @@
--- 로컬 테스트 DB 전용. 가상 계정과 계약은 검증이 끝나면 모두 되돌린다.
+-- 0044 적용 후 로컬 테스트 DB 전용. 가상 계정과 계약은 검증이 끝나면 모두 되돌린다.
 BEGIN;
 
 CREATE FUNCTION pg_temp.expect_conflict(contract uuid, starts_at timestamptz, state session_status)
@@ -26,7 +26,8 @@ DECLARE
   first_id uuid := gen_random_uuid();
   second_id uuid := gen_random_uuid();
   start_at timestamptz := '2035-11-09 15:00:00+00';
-  next_at timestamptz := start_at + interval '1 minute';
+  next_at timestamptz := start_at + interval '50 minutes';
+  midnight timestamptz := '2035-12-31 23:40:00+00';
 BEGIN
   INSERT INTO auth.users(id) VALUES (trainer_a), (trainer_b);
   INSERT INTO public.trainer_profiles(user_id, name)
@@ -47,6 +48,15 @@ BEGIN
   PERFORM pg_temp.expect_conflict(renewal, start_at, 'requested');
   PERFORM pg_temp.expect_conflict(ab, '2035-11-10 00:00:59+09', 'requested');
   PERFORM pg_temp.expect_conflict(ba, start_at, 'scheduled');
+
+  -- 트레이너만 같거나 회원만 같아도 앞뒤 1분의 겹침까지 차단한다.
+  PERFORM pg_temp.expect_conflict(ab, start_at + interval '30 minutes', 'requested');
+  PERFORM pg_temp.expect_conflict(ab, start_at - interval '49 minutes', 'scheduled');
+  PERFORM pg_temp.expect_conflict(ba, start_at - interval '30 minutes', 'requested');
+  PERFORM pg_temp.expect_conflict(ba, next_at - interval '1 second', 'scheduled');
+  -- 종료와 시작이 맞닿거나 두 사람 모두 다르면 수업을 잡을 수 있다.
+  INSERT INTO public.sessions(contract_id, scheduled_at, status)
+  VALUES (aa, start_at - interval '50 minutes', 'scheduled');
   INSERT INTO public.sessions(contract_id, scheduled_at, status) VALUES (bb, start_at, 'scheduled');
 
   -- 승인 시 자기 자신과 충돌하지 않는다. 다른 신청을 옮기다가 실패하면 원래 시간도 남는다.
@@ -54,7 +64,8 @@ BEGIN
   INSERT INTO public.sessions(id, contract_id, scheduled_at, status)
   VALUES (second_id, ab, next_at, 'requested');
   BEGIN
-    UPDATE public.sessions SET scheduled_at = start_at, status = 'scheduled' WHERE id = second_id;
+    UPDATE public.sessions SET scheduled_at = start_at + interval '30 minutes',
+                               status = 'scheduled' WHERE id = second_id;
     RAISE EXCEPTION '사용 중인 시각으로 승인되었습니다.';
   EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL;
   END;
@@ -70,7 +81,8 @@ BEGIN
   INSERT INTO public.sessions(id, contract_id, scheduled_at, status)
   VALUES (second_id, aa, start_at, 'requested');
   UPDATE public.sessions SET status = 'canceled' WHERE id = first_id;
-  UPDATE public.sessions SET scheduled_at = next_at, status = 'scheduled' WHERE id = second_id;
+  UPDATE public.sessions SET scheduled_at = next_at + interval '20 minutes',
+                             status = 'scheduled' WHERE id = second_id;
   BEGIN
     UPDATE public.sessions SET status = 'scheduled' WHERE id = first_id;
     RAISE EXCEPTION '다시 예약된 시각으로 기존 예약이 복원되었습니다.';
@@ -81,14 +93,29 @@ BEGIN
 
   -- 계약 담당자가 바뀌면 기존 예약의 선점 대상도 같이 옮겨야 한다.
   UPDATE public.pt_contracts SET trainer_id = trainer_b WHERE id = aa;
-  PERFORM pg_temp.expect_conflict(bb, next_at, 'requested');
-  INSERT INTO public.sessions(contract_id, scheduled_at, status) VALUES (ab, next_at, 'requested');
+  PERFORM pg_temp.expect_conflict(bb, next_at + interval '20 minutes', 'requested');
+  INSERT INTO public.sessions(contract_id, scheduled_at, status)
+  VALUES (ab, next_at + interval '20 minutes', 'requested');
+  BEGIN
+    UPDATE public.pt_contracts SET trainer_id = trainer_a WHERE id = aa;
+    RAISE EXCEPTION '시간이 겹치는 담당자에게 계약이 이관되었습니다.';
+  EXCEPTION WHEN exclusion_violation THEN NULL;
+  END;
 
   -- 수업 이력은 보존하되 이후 같은 시작 시각의 활성 예약으로 집계하지 않는다.
   UPDATE public.sessions SET status = 'done' WHERE id = first_id;
   INSERT INTO public.sessions(contract_id, scheduled_at, status) VALUES (ba, next_at, 'no_show');
   INSERT INTO public.sessions(contract_id, scheduled_at, status) VALUES (ba, next_at, 'scheduled');
   PERFORM pg_temp.expect_conflict(aa, next_at, 'requested');
+
+  -- 자정과 연도를 넘겨도 다음 날 첫 30분이 선점된다. 철회하면 구간 전체를 돌려준다.
+  INSERT INTO public.sessions(contract_id, scheduled_at, status) VALUES (aa, midnight, 'requested');
+  PERFORM pg_temp.expect_conflict(ba, '2036-01-01 00:29+00', 'scheduled');
+  INSERT INTO public.sessions(contract_id, scheduled_at, status)
+  VALUES (ba, '2036-01-01 00:30+00', 'requested');
+  DELETE FROM public.sessions WHERE contract_id = aa AND scheduled_at = midnight;
+  INSERT INTO public.sessions(contract_id, scheduled_at, status)
+  VALUES (ba, midnight - interval '10 minutes', 'scheduled');
 END;
 $$;
 

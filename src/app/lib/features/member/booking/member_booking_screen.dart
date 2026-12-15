@@ -22,6 +22,7 @@ import '../../../core/widgets/session_status_badge.dart';
 import '../../../domain/models/enums.dart';
 import '../../../domain/models/session.dart';
 import '../../booking/booking_error.dart';
+import '../../booking/booking_time.dart';
 import 'member_booking_providers.dart';
 import 'request_booking_dialog.dart';
 
@@ -154,7 +155,7 @@ class _PendingCard extends ConsumerWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              formatKoreanDateTime(session.scheduledAt),
+              formatBookingDateTime(session.scheduledAt),
               style: theme.textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.w700),
             ),
@@ -255,7 +256,7 @@ class _ConfirmedCard extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              formatKoreanDateTime(session.scheduledAt),
+              formatBookingDateTime(session.scheduledAt),
               style: theme.textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.w700),
             ),

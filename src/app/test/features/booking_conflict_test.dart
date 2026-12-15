@@ -6,6 +6,7 @@ import 'package:gyman/domain/models/pt_contract.dart';
 import 'package:gyman/domain/models/session.dart';
 import 'package:gyman/features/auth/auth_providers.dart';
 import 'package:gyman/features/booking/booking_error.dart';
+import 'package:gyman/features/booking/booking_time.dart';
 import 'package:gyman/features/member/booking/member_booking_providers.dart';
 import 'package:gyman/features/member/booking/member_booking_repository.dart';
 import 'package:gyman/features/member/booking/request_booking_dialog.dart';
@@ -20,7 +21,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
     show PostgrestException, User;
 
 const _conflict = PostgrestException(message: '내부 정보', code: 'PT409');
-const _notice = '이미 신청 또는 예약된 시간입니다. 다른 시간을 선택해 주세요.';
+const _notice = '다른 신청이나 예약과 시간이 겹칩니다. 다른 시간을 선택해 주세요.';
 
 // 두 역할 모두 실제 컨트롤러를 거치되 다른 기기에서 먼저 신청한 상황을 재현한다.
 class _MemberBookings extends Fake implements MemberBookingRepository {
@@ -145,6 +146,18 @@ Future<void> _checkConflict(WidgetTester tester, String action) async {
 }
 
 void main() {
+  test('예약 구간은 DB와 같은 분 단위로 표시하고 다음 날 종료를 구분한다', () {
+    expect(formatBookingTime(_date), '15:00~15:50');
+    expect(
+      formatBookingTime(DateTime.utc(2035, 11, 9, 15, 0, 59)),
+      '15:00~15:50',
+    );
+    expect(
+      formatBookingTime(DateTime(2035, 12, 31, 23, 40)),
+      '23:40~다음 날 00:30',
+    );
+  });
+
   test('다른 DB 오류를 시간 충돌로 오인하거나 원문을 노출하지 않는다', () {
     const other = PostgrestException(message: '내부 정보', code: '23505');
     expect(bookingErrorMessage(other), isNot(_notice));
@@ -155,6 +168,7 @@ void main() {
 
   testWidgets('회원 신청이 거절돼도 입력한 메모를 유지한다', (tester) async {
     await _open(tester, showRequestBookingDialog);
+    expect(find.textContaining(RegExp(r'\d\d:00~\d\d:50')), findsOneWidget);
     await tester.enterText(find.byType(TextField), '오전도 가능합니다');
     await _checkConflict(tester, '신청');
     expect(find.text('오전도 가능합니다'), findsOneWidget);
@@ -162,6 +176,7 @@ void main() {
 
   testWidgets('트레이너 직접 예약 충돌을 등록 창에 표시한다', (tester) async {
     await _open(tester, (ctx) => showAddBookingDialog(ctx, memberId: 'member'));
+    expect(find.textContaining(RegExp(r'\d\d:00~\d\d:50')), findsOneWidget);
     await _checkConflict(tester, '등록');
   });
 
@@ -176,6 +191,7 @@ void main() {
       ),
     );
     await _checkConflict(tester, '승인');
+    expect(find.textContaining('15:00~15:50'), findsOneWidget);
     expect(find.text('일정 변경'), findsOneWidget);
   });
 
@@ -189,6 +205,7 @@ void main() {
         memberName: '회원',
       ),
     );
+    expect(find.textContaining('15:00~15:50'), findsOneWidget);
     await tester.tap(find.text('예정 (변경 없음)'));
     await tester.pumpAndSettle();
     await _checkConflict(tester, '저장');

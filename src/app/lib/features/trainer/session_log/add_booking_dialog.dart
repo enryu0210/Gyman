@@ -14,10 +14,10 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../../domain/models/pt_contract.dart';
 import '../../booking/booking_error.dart';
+import '../../booking/booking_time.dart';
 import '../contract/contract_providers.dart';
 import '../contract/contract_repository.dart';
 import 'session_providers.dart';
@@ -173,7 +173,6 @@ class _AddBookingDialogState extends ConsumerState<_AddBookingDialog> {
     final statusAsync =
         ref.watch(contractStatusForMemberProvider(widget.memberId));
     final saving = ref.watch(saveSessionControllerProvider).isLoading;
-    final fmt = DateFormat('yyyy-MM-dd HH:mm');
 
     Widget body;
     if (contractsAsync.isLoading || statusAsync.isLoading) {
@@ -226,7 +225,7 @@ class _AddBookingDialogState extends ConsumerState<_AddBookingDialog> {
                   labelText: '수업 일시 *',
                   suffixIcon: Icon(Icons.calendar_today_outlined),
                 ),
-                child: Text(fmt.format(_scheduledAt)),
+                child: Text(formatBookingDateTime(_scheduledAt)),
               ),
             ),
             if (_error case final error?) BookingError(error),

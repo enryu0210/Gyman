@@ -4,7 +4,7 @@
 > **왜 그렇게 됐는지(과정·대안 비교)는 여기 없다** — git 이력과 각 원본 설계 문서에 있다(§5).
 > 앞으로 할 일은 여기 없다 → `docs/develop_plan.md`.
 >
-> 최종 갱신: 2026-12-15 (개발 DB에 동일 시각 중복 예약 방지 규칙 적용)
+> 최종 갱신: 2026-12-15 (개발 DB에 50분 수업 겹침 방지 규칙 적용)
 
 ---
 
@@ -17,7 +17,7 @@
 | 회원 CRUD + **앱 미가입 회원 등록** + 초대 코드 발급 | `features/trainer/member/` |
 | PT 계약 + 잔여 횟수 | `features/trainer/contract/` |
 | 수업 기록 (1분 입력·이전기록 복사·즐겨찾기 종목) | `features/trainer/session_log/` |
-| 예약 승인/거절·노쇼·취소 | `features/trainer/booking/` |
+| 예약 승인/거절·노쇼·취소, 시간 변경 시 겹침 방지 | `features/trainer/booking/` |
 | 재등록 알림 (in-app) | `features/trainer/renewal/` |
 | AI 검수 허브 (초안→승인→발송 게이트) | `features/trainer/ai_review/` |
 | **AI 코칭 가이드 초안** — 회원 상세 버튼 → 자세 포인트+추천 운동 초안 → 검수 큐 | `features/trainer/ai_review/ai_message_card.dart` |
@@ -33,7 +33,7 @@
 | 내 수업 기록 열람 (트레이너 메모 제외) | `features/member/records/` |
 | 변화 추이 그래프 (중량 + 인바디, CustomPainter 자체 구현) | `features/member/progress/` |
 | 받은 안내 (+ 읽음 처리) | `features/member/notices/` |
-| 예약 신청·철회, 같은 시간 중복 안내 | `features/member/booking/`, [시간 선점 규칙과 검증 결과](booking_conflicts.md) |
+| 예약 신청·철회, 50분 수업 구간 표시 및 겹침 안내 | `features/member/booking/`, [시간 선점 규칙과 검증 결과](booking_conflicts.md) |
 | 셀프 운동 기록 (컨디션 1~10) **+ 체형 특이사항 큐** | `features/member/self_log/` |
 | 출석 달력 + 스트릭 | `features/member/attendance/` |
 | 내 수업 영상 **+ 트레이너 시점 지적 표시** | `features/member/videos/` |
@@ -55,7 +55,7 @@
 
 ## 2. 백엔드 자산
 
-- **마이그레이션 `0001~0043`** — 개발 DB 적용 완료(0043: 2026-12-15). 목록·역할은 `src/supabase/migrations/README.md`(정본).
+- **마이그레이션 `0001~0044`** — 개발 DB 적용 완료(0043·0044는 2026-12-15). 목록·역할은 `src/supabase/migrations/README.md`(정본).
 - **Edge Function 6종** — `generate-message-draft` / `generate-memo-draft` / `generate-renewal-pitch` / `generate-coaching-draft` / `delete-account` / `health`. 전부 배포·시크릿 설정 완료(`generate-coaching-draft`: 2026-10-05).
 - **Storage 버킷 3종** (전부 비공개 + 단기 서명 URL):
   | 버킷 | 용도 | object key 첫 세그먼트(=권한 키) |

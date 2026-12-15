@@ -15,9 +15,9 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/util/date_format_ko.dart';
 import '../../../domain/models/session.dart';
 import '../../booking/booking_error.dart';
+import '../../booking/booking_time.dart';
 import '../session_log/session_providers.dart';
 
 /// 시트 호출 — 처리(승인/거절)가 일어나면 true 반환.
@@ -188,7 +188,7 @@ class _RequestActionSheetState extends ConsumerState<_RequestActionSheet> {
             // 신청 시간 — 일정을 바꿨으면 취소선 + 새 시간을 강조해서 보여준다.
             if (_rescheduled) ...[
               Text(
-                formatKoreanDateTime(_session.scheduledAt),
+                formatBookingDateTime(_session.scheduledAt),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: colors.onSurfaceVariant,
                   decoration: TextDecoration.lineThrough,
@@ -201,7 +201,7 @@ class _RequestActionSheetState extends ConsumerState<_RequestActionSheet> {
                   const SizedBox(width: 4),
                   Expanded(
                     child: Text(
-                      formatKoreanDateTime(_newScheduledAt!),
+                      formatBookingDateTime(_newScheduledAt!),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: colors.primary,
                         fontWeight: FontWeight.w700,
@@ -221,7 +221,7 @@ class _RequestActionSheetState extends ConsumerState<_RequestActionSheet> {
               ),
             ] else
               Text(
-                formatKoreanDateTime(_session.scheduledAt),
+                formatBookingDateTime(_session.scheduledAt),
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: colors.onSurfaceVariant,
                 ),

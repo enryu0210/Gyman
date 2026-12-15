@@ -11,8 +11,8 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/util/date_format_ko.dart';
 import '../../booking/booking_error.dart';
+import '../../booking/booking_time.dart';
 import 'member_booking_providers.dart';
 import 'member_booking_repository.dart';
 
@@ -211,7 +211,7 @@ class _RequestBookingDialogState extends ConsumerState<_RequestBookingDialog> {
                   labelText: '희망 일시 *',
                   suffixIcon: Icon(Icons.calendar_today_outlined),
                 ),
-                child: Text(formatKoreanDateTime(_scheduledAt)),
+                child: Text(formatBookingDateTime(_scheduledAt)),
               ),
             ),
             if (_error case final error?) BookingError(error),

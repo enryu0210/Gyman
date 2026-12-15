@@ -20,6 +20,7 @@ import 'package:intl/intl.dart';
 import '../../../core/widgets/async_state_views.dart';
 import '../../../core/widgets/session_status_badge.dart';
 import '../../../domain/models/enums.dart';
+import '../../booking/booking_time.dart';
 import '../session_log/booking_status_sheet.dart';
 import '../session_log/session_providers.dart';
 import '../session_log/session_repository.dart';
@@ -186,7 +187,6 @@ class _BookingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final s = row.session;
-    final hhmm = DateFormat('HH:mm').format(s.scheduledAt);
 
     return InkWell(
       // requested(승인 대기)는 승인/거절 시트, 그 외는 상태 전이 시트로 분기.
@@ -219,17 +219,15 @@ class _BookingCard extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
         child: Row(
           children: [
-            SizedBox(
-              width: 56,
-              child: Text(
-                hhmm,
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-            ),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // 자정을 넘긴 종료 시각도 상태 배지와 겹치지 않게 세로로 배치한다.
+                  Text(
+                    formatBookingTime(s.scheduledAt),
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
                   Text(
                     row.memberName,
                     style: Theme.of(context).textTheme.bodyLarge,
@@ -273,8 +271,6 @@ class _PendingRequestsSection extends ConsumerWidget {
       orElse: () => const <TrainerBookingRow>[],
     );
     if (requests.isEmpty) return const SizedBox.shrink();
-
-    final fmt = DateFormat('M월 d일 HH:mm');
 
     // 승인 대기 = 주의(앰버) 블록. 밝은 shade 고정색은 다크에서 밝은 노랑 블록으로
     // 떠 깨지므로(다른 배지와 동일 함정) 밝기별로 배경/글씨를 분기한다.
@@ -324,7 +320,7 @@ class _PendingRequestsSection extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        '${r.memberName} · ${fmt.format(r.session.scheduledAt)}',
+                        '${r.memberName} · ${formatBookingDateTime(r.session.scheduledAt)}',
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                               color: amberFg,
                             ),

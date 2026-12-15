@@ -21,12 +21,12 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../../domain/deduction_rule.dart';
 import '../../../domain/models/enums.dart';
 import '../../../domain/models/session.dart';
 import '../../booking/booking_error.dart';
+import '../../booking/booking_time.dart';
 import 'session_providers.dart';
 
 /// 시트 호출 함수.
@@ -217,7 +217,6 @@ class _BookingStatusSheetState extends ConsumerState<_BookingStatusSheet> {
   @override
   Widget build(BuildContext context) {
     final saving = ref.watch(saveSessionControllerProvider).isLoading;
-    final fmt = DateFormat('yyyy-MM-dd HH:mm');
 
     return SafeArea(
       child: Padding(
@@ -238,7 +237,7 @@ class _BookingStatusSheetState extends ConsumerState<_BookingStatusSheet> {
               ),
               const SizedBox(height: 2),
               Text(
-                fmt.format(widget.session.scheduledAt),
+                formatBookingDateTime(widget.session.scheduledAt),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
