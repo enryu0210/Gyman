@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gyman/domain/booking_hours.dart';
 import 'package:gyman/domain/models/enums.dart';
 import 'package:gyman/domain/models/pt_contract.dart';
 import 'package:gyman/domain/models/session.dart';
@@ -25,12 +26,26 @@ const _notice = '다른 신청이나 예약과 시간이 겹칩니다. 다른 �
 
 // 두 역할 모두 실제 컨트롤러를 거치되 다른 기기에서 먼저 신청한 상황을 재현한다.
 class _MemberBookings extends Fake implements MemberBookingRepository {
+  bool _taken = false;
+
+  @override
+  Future<BookingAvailability> availability({
+    required String contractId,
+    required DateTime day,
+  }) async => BookingAvailability(
+    configured: true,
+    minutes: _taken ? [950] : [900, 950],
+  );
+
   @override
   Future<Session> requestBooking({
     required String contractId,
     required DateTime scheduledAt,
     String? memo,
-  }) async => throw _conflict;
+  }) async {
+    _taken = true;
+    throw _conflict;
+  }
 }
 
 class _TrainerBookings extends Fake implements SessionRepository {
@@ -168,10 +183,21 @@ void main() {
 
   testWidgets('회원 신청이 거절돼도 입력한 메모를 유지한다', (tester) async {
     await _open(tester, showRequestBookingDialog);
-    expect(find.textContaining(RegExp(r'\d\d:00~\d\d:50')), findsOneWidget);
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, '신청'))
+          .onPressed,
+      isNull,
+    );
+    await tester.ensureVisible(find.text('15:00'));
+    await tester.tap(find.text('15:00'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('15:00~15:50'), findsOneWidget);
     await tester.enterText(find.byType(TextField), '오전도 가능합니다');
     await _checkConflict(tester, '신청');
     expect(find.text('오전도 가능합니다'), findsOneWidget);
+    expect(find.text('15:00'), findsNothing);
+    expect(find.text('15:50'), findsOneWidget);
   });
 
   testWidgets('트레이너 직접 예약 충돌을 등록 창에 표시한다', (tester) async {

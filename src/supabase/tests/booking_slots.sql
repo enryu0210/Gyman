@@ -1,4 +1,4 @@
--- 0044 적용 후 로컬 테스트 DB 전용. 가상 계정과 계약은 검증이 끝나면 모두 되돌린다.
+-- 0045 적용 후 로컬 테스트 DB 전용. 가상 계정과 계약은 검증이 끝나면 모두 되돌린다.
 BEGIN;
 
 CREATE FUNCTION pg_temp.expect_conflict(contract uuid, starts_at timestamptz, state session_status)
@@ -25,13 +25,17 @@ DECLARE
   renewal uuid := gen_random_uuid();
   first_id uuid := gen_random_uuid();
   second_id uuid := gen_random_uuid();
-  start_at timestamptz := '2035-11-09 15:00:00+00';
+  start_at timestamptz := ((current_date + 5) + time '15:00') AT TIME ZONE 'UTC';
   next_at timestamptz := start_at + interval '50 minutes';
   midnight timestamptz := '2035-12-31 23:40:00+00';
 BEGIN
   INSERT INTO auth.users(id) VALUES (trainer_a), (trainer_b);
   INSERT INTO public.trainer_profiles(user_id, name)
   VALUES (trainer_a, '트레이너 가'), (trainer_b, '트레이너 나');
+  -- 근무 시간 검사를 통과해야 기존의 겹침 검사를 독립적으로 검증할 수 있다.
+  INSERT INTO public.trainer_working_hours(trainer_id, weekday, start_minute, end_minute)
+  SELECT trainer, day_no, 0, 1440 FROM unnest(ARRAY[trainer_a,trainer_b]) trainer
+  CROSS JOIN generate_series(1,7) day_no;
   INSERT INTO public.member_profiles(id, name, created_by_trainer_id)
   VALUES (member_a, '회원 가', trainer_a), (member_b, '회원 나', trainer_b);
   INSERT INTO public.pt_contracts(id, trainer_id, member_id, total_sessions, start_date)
@@ -46,7 +50,8 @@ BEGIN
   VALUES (first_id, aa, start_at, 'requested');
   PERFORM pg_temp.expect_conflict(aa, start_at, 'requested');
   PERFORM pg_temp.expect_conflict(renewal, start_at, 'requested');
-  PERFORM pg_temp.expect_conflict(ab, '2035-11-10 00:00:59+09', 'requested');
+  PERFORM pg_temp.expect_conflict(ab, ((current_date + 6) + time '00:00:59')
+                                 AT TIME ZONE 'Asia/Seoul', 'scheduled');
   PERFORM pg_temp.expect_conflict(ba, start_at, 'scheduled');
 
   -- 트레이너만 같거나 회원만 같아도 앞뒤 1분의 겹침까지 차단한다.
@@ -108,11 +113,11 @@ BEGIN
   INSERT INTO public.sessions(contract_id, scheduled_at, status) VALUES (ba, next_at, 'scheduled');
   PERFORM pg_temp.expect_conflict(aa, next_at, 'requested');
 
-  -- 자정과 연도를 넘겨도 다음 날 첫 30분이 선점된다. 철회하면 구간 전체를 돌려준다.
-  INSERT INTO public.sessions(contract_id, scheduled_at, status) VALUES (aa, midnight, 'requested');
+  -- 트레이너가 자정 너머로 직접 잡은 수업도 다음 날 첫 30분을 선점한다.
+  INSERT INTO public.sessions(contract_id, scheduled_at, status) VALUES (aa, midnight, 'scheduled');
   PERFORM pg_temp.expect_conflict(ba, '2036-01-01 00:29+00', 'scheduled');
   INSERT INTO public.sessions(contract_id, scheduled_at, status)
-  VALUES (ba, '2036-01-01 00:30+00', 'requested');
+  VALUES (ba, '2036-01-01 00:30+00', 'scheduled');
   DELETE FROM public.sessions WHERE contract_id = aa AND scheduled_at = midnight;
   INSERT INTO public.sessions(contract_id, scheduled_at, status)
   VALUES (ba, midnight - interval '10 minutes', 'scheduled');

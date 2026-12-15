@@ -19,6 +19,8 @@ library;
 // supabase_flutter 의 auth `Session` 과 도메인 `Session` 이름 충돌 → SDK 측을 가린다.
 import 'package:supabase_flutter/supabase_flutter.dart' hide Session;
 
+import '../../../core/util/date_format_ko.dart';
+import '../../../domain/booking_hours.dart';
 import '../../../domain/models/enums.dart';
 import '../../../domain/models/session.dart';
 
@@ -57,6 +59,18 @@ class MemberBookingRepository {
 
   static const _sessionsTable = 'sessions';
   static const _statusView = 'v_contract_status';
+
+  /// 회원의 조회 권한으로 다른 회원의 시간을 알 수 없으므로 DB에서 빈 시간만 받는다.
+  Future<BookingAvailability> availability({
+    required String contractId,
+    required DateTime day,
+  }) async {
+    final result = await _client.rpc('member_booking_availability', params: {
+      'p_contract_id': contractId,
+      'p_day': formatKoreanDate(day),
+    });
+    return BookingAvailability.fromJson(result as Map<String, dynamic>);
+  }
 
   /// 신청 가능한 본인 계약 목록(최신 시작일 순).
   Future<List<BookableContract>> listBookableContracts() async {

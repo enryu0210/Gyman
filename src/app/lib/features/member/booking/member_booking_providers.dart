@@ -9,6 +9,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/supabase/supabase_client.dart';
+import '../../../domain/booking_hours.dart';
 import '../../../domain/models/session.dart';
 import 'member_booking_repository.dart';
 
@@ -22,6 +23,17 @@ final memberBookingRepositoryProvider =
 final memberBookableContractsProvider =
     FutureProvider.autoDispose<List<BookableContract>>((ref) async {
   return ref.watch(memberBookingRepositoryProvider).listBookableContracts();
+});
+
+typedef BookingDay = ({String contractId, DateTime day});
+
+/// 이전 날짜의 응답이 늦게 도착하더라도 새 날짜의 선택지에 섞이지 않게 한다.
+final bookingAvailabilityProvider =
+    FutureProvider.autoDispose.family<BookingAvailability, BookingDay>((ref, key) {
+  return ref.watch(memberBookingRepositoryProvider).availability(
+    contractId: key.contractId,
+    day: key.day,
+  );
 });
 
 /// 본인 신청+확정 예약 목록.

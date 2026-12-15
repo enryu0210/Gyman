@@ -25,6 +25,7 @@ import '../session_log/booking_status_sheet.dart';
 import '../session_log/session_providers.dart';
 import '../session_log/session_repository.dart';
 import 'request_action_sheet.dart';
+import 'working_hours_screen.dart';
 
 class BookingScreen extends ConsumerStatefulWidget {
   const BookingScreen({super.key});
@@ -44,6 +45,11 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
       appBar: AppBar(
         title: const Text('예약'),
         actions: [
+          TextButton.icon(
+            onPressed: () => showWorkingHours(context),
+            icon: const Icon(Icons.schedule_outlined),
+            label: const Text('근무 시간'),
+          ),
           IconButton(
             tooltip: '새로고침',
             icon: const Icon(Icons.refresh),

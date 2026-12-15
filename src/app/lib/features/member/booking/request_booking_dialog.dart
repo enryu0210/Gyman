@@ -11,8 +11,12 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/util/clock_providers.dart';
+import '../../../core/util/date_format_ko.dart';
+import '../../../core/widgets/async_state_views.dart';
+import '../../../domain/booking_hours.dart';
 import '../../booking/booking_error.dart';
-import '../../booking/booking_time.dart';
+import 'available_times.dart';
 import 'member_booking_providers.dart';
 import 'member_booking_repository.dart';
 
@@ -36,16 +40,10 @@ class _RequestBookingDialog extends ConsumerStatefulWidget {
 class _RequestBookingDialogState extends ConsumerState<_RequestBookingDialog> {
   String? _contractId;
   Object? _error;
-  // 기본 일시: 내일 같은 시각의 정시 — 회원은 보통 앞으로의 날짜를 신청.
-  DateTime _scheduledAt = _defaultStart();
+  // 시간은 회원이 직접 선택한다. 첫 후보를 실수로 신청하는 상황을 피한다.
+  DateTime _day = DateUtils.addDaysToDate(DateTime.now(), 1);
+  int? _selectedMinute;
   final _memoCtrl = TextEditingController();
-  bool _initialized = false;
-
-  static DateTime _defaultStart() {
-    final now = DateTime.now();
-    final tomorrow = DateTime(now.year, now.month, now.day + 1, now.hour + 1);
-    return tomorrow;
-  }
 
   @override
   void dispose() {
@@ -53,39 +51,29 @@ class _RequestBookingDialogState extends ConsumerState<_RequestBookingDialog> {
     super.dispose();
   }
 
-  void _autoSelectIfSingle(List<BookableContract> contracts) {
-    if (_initialized) return;
-    _initialized = true;
-    if (contracts.length == 1) {
-      _contractId = contracts.first.contractId;
-    }
+  void _clearTime() {
+    _selectedMinute = null;
+    _error = null;
   }
 
-  Future<void> _pickDateTime() async {
+  void _refresh(BookingDay key) {
+    setState(_clearTime);
+    ref.invalidate(bookingAvailabilityProvider(key));
+  }
+
+  Future<void> _pickDate() async {
+    final today = DateUtils.dateOnly(DateTime.now());
     final date = await showDatePicker(
       context: context,
-      initialDate: _scheduledAt,
-      // 회원 신청은 미래만 — 오늘부터 1년.
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
+      initialDate: _day.isBefore(today) ? today : _day,
+      firstDate: today,
+      lastDate: DateUtils.addDaysToDate(today, 365),
       helpText: '희망 수업 일자',
     );
     if (date == null || !mounted) return;
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(_scheduledAt),
-      helpText: '희망 수업 시각',
-    );
-    if (time == null || !mounted) return;
     setState(() {
-      _error = null;
-      _scheduledAt = DateTime(
-        date.year,
-        date.month,
-        date.day,
-        time.hour,
-        time.minute,
-      );
+      _clearTime();
+      _day = date;
     });
   }
 
@@ -121,46 +109,46 @@ class _RequestBookingDialogState extends ConsumerState<_RequestBookingDialog> {
     return ok == true;
   }
 
-  Future<void> _submit(List<BookableContract> contracts) async {
+  Future<void> _submit(
+    List<BookableContract> contracts,
+    BookingDay key,
+    int minute,
+  ) async {
     if (ref.read(memberBookingControllerProvider).isLoading) return;
-    if (_contractId == null) {
-      _toast('계약을 선택해 주세요.');
-      return;
-    }
-    if (_scheduledAt.isBefore(DateTime.now())) {
-      _toast('지난 시각은 신청할 수 없습니다.');
-      return;
-    }
     if (!await _confirmIfExhausted(contracts)) return;
     if (!mounted || ref.read(memberBookingControllerProvider).isLoading) return;
+    final scheduledAt = bookingStart(key.day, minute);
+    if (!scheduledAt.isAfter(DateTime.now())) {
+      _refresh(key);
+      return;
+    }
 
     setState(() => _error = null);
     final memo = _memoCtrl.text.trim();
-    await ref.read(memberBookingControllerProvider.notifier).request(
-          contractId: _contractId!,
-          scheduledAt: _scheduledAt,
+    await ref
+        .read(memberBookingControllerProvider.notifier)
+        .request(
+          contractId: key.contractId,
+          scheduledAt: scheduledAt,
           memo: memo.isEmpty ? null : memo,
         );
 
     if (!mounted) return;
     final state = ref.read(memberBookingControllerProvider);
     if (state.hasError) {
+      // 다른 기기에서 먼저 신청한 경우 메모는 남기고 시간만 다시 고르게 한다.
+      if (needsBookingRefresh(state.error)) _refresh(key);
       setState(() => _error = state.error);
       return;
     }
     Navigator.of(context).pop(true);
   }
 
-  void _toast(String msg) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(msg)));
-  }
-
   @override
   Widget build(BuildContext context) {
     final contractsAsync = ref.watch(memberBookableContractsProvider);
     final saving = ref.watch(memberBookingControllerProvider).isLoading;
+    VoidCallback? submit;
 
     Widget body;
     if (contractsAsync.isLoading) {
@@ -169,21 +157,44 @@ class _RequestBookingDialogState extends ConsumerState<_RequestBookingDialog> {
         child: Center(child: CircularProgressIndicator()),
       );
     } else if (contractsAsync.hasError) {
-      body = Text('계약 정보를 불러오지 못했습니다.\n${contractsAsync.error}');
+      body = AppInlineError(
+        message: '계약 정보를 불러오지 못했습니다.',
+        onRetry: () => ref.invalidate(memberBookableContractsProvider),
+      );
     } else {
       final contracts = contractsAsync.value ?? const <BookableContract>[];
       if (contracts.isEmpty) {
-        body = const Text(
-          '등록된 PT 계약이 없습니다.\n담당 트레이너에게 계약 등록을 요청해 주세요.',
-        );
+        body = const Text('등록된 PT 계약이 없습니다.\n담당 트레이너에게 계약 등록을 요청해 주세요.');
       } else {
-        _autoSelectIfSingle(contracts);
+        if (!contracts.any((c) => c.contractId == _contractId)) {
+          _contractId = contracts.length == 1
+              ? contracts.single.contractId
+              : null;
+          _clearTime();
+        }
+        final key = _contractId == null
+            ? null
+            : (contractId: _contractId!, day: _day);
+        final result = key == null
+            ? null
+            : ref.watch(bookingAvailabilityProvider(key));
+        // 새로고침 중 이전 응답이 남아 있어도 저장 버튼을 활성화하지 않는다.
+        final minutes = result == null || result.isLoading || result.hasError
+            ? const <int>[]
+            : result.requireValue.upcoming(_day, ref.watch(nowProvider));
+        final selected = minutes.contains(_selectedMinute)
+            ? _selectedMinute
+            : null;
+        if (!saving && key != null && selected != null) {
+          submit = () => _submit(contracts, key, selected);
+        }
         body = Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             DropdownButtonFormField<String>(
               initialValue: _contractId,
+              isExpanded: true,
               decoration: const InputDecoration(
                 border: OutlineInputBorder(),
                 labelText: '계약 *',
@@ -191,30 +202,49 @@ class _RequestBookingDialogState extends ConsumerState<_RequestBookingDialog> {
               onChanged: saving
                   ? null
                   : (v) => setState(() {
-                        _contractId = v;
-                        _error = null;
-                      }),
+                      _contractId = v;
+                      _clearTime();
+                    }),
               items: [
                 for (final c in contracts)
                   DropdownMenuItem(
                     value: c.contractId,
-                    child: Text(_contractLabel(c)),
+                    child: Text(
+                      _contractLabel(c),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
               ],
             ),
             const SizedBox(height: 12),
             InkWell(
-              onTap: saving ? null : _pickDateTime,
+              onTap: saving ? null : _pickDate,
               child: InputDecorator(
                 decoration: const InputDecoration(
                   border: OutlineInputBorder(),
-                  labelText: '희망 일시 *',
+                  labelText: '희망 날짜 *',
                   suffixIcon: Icon(Icons.calendar_today_outlined),
                 ),
-                child: Text(formatBookingDateTime(_scheduledAt)),
+                child: Text('${_day.year}년 ${formatKoreanDateHeader(_day)}'),
               ),
             ),
             if (_error case final error?) BookingError(error),
+            if (key != null && result != null)
+              AvailableTimes(
+                key: ValueKey(key),
+                day: _day,
+                result: result,
+                minutes: minutes,
+                selected: selected,
+                saving: saving,
+                onRefresh: () => _refresh(key),
+                onSelect: (minute) => setState(() {
+                  _selectedMinute = minute;
+                  _error = null;
+                }),
+              )
+            else
+              const Text('계약을 선택하면 신청 가능한 시간을 확인할 수 있습니다.'),
             const SizedBox(height: 12),
             TextField(
               controller: _memoCtrl,
@@ -232,30 +262,26 @@ class _RequestBookingDialogState extends ConsumerState<_RequestBookingDialog> {
               '트레이너가 승인하면 예약이 확정됩니다.\n'
               '신청만으로는 잔여 횟수가 차감되지 않습니다.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         );
       }
     }
 
-    final contracts = contractsAsync.value ?? const <BookableContract>[];
     return AlertDialog(
       title: const Text('예약 신청'),
-      content: SizedBox(
-        width: 440,
-        child: SingleChildScrollView(child: body),
-      ),
+      // 휴대폰에서도 계약과 날짜, 시작 시각을 읽기 충분한 폭을 확보한다.
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      content: SizedBox(width: 440, child: SingleChildScrollView(child: body)),
       actions: [
         TextButton(
           onPressed: saving ? null : () => Navigator.of(context).pop(false),
           child: const Text('취소'),
         ),
         FilledButton(
-          onPressed: (saving || contracts.isEmpty)
-              ? null
-              : () => _submit(contracts),
+          onPressed: submit,
           child: saving
               ? const SizedBox(
                   width: 18,
