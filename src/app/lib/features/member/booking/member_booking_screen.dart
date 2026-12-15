@@ -21,6 +21,7 @@ import '../../../core/widgets/async_state_views.dart';
 import '../../../core/widgets/session_status_badge.dart';
 import '../../../domain/models/enums.dart';
 import '../../../domain/models/session.dart';
+import '../../booking/booking_error.dart';
 import 'member_booking_providers.dart';
 import 'request_booking_dialog.dart';
 
@@ -207,7 +208,7 @@ class _PendingCard extends ConsumerWidget {
     if (!context.mounted) return;
     final state = ref.read(memberBookingControllerProvider);
     final msg = state.hasError
-        ? (state.error?.toString() ?? '취소에 실패했습니다.')
+        ? bookingErrorMessage(state.error)
         : '신청을 취소했습니다.';
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()

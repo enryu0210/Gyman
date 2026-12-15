@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../domain/models/pt_contract.dart';
+import '../../booking/booking_error.dart';
 import '../contract/contract_providers.dart';
 import '../contract/contract_repository.dart';
 import 'session_providers.dart';
@@ -44,6 +45,7 @@ class _AddBookingDialog extends ConsumerStatefulWidget {
 
 class _AddBookingDialogState extends ConsumerState<_AddBookingDialog> {
   String? _contractId;
+  Object? _error;
   // 기본 일시: 오늘 (다음 정시). 가장 자주 잡는 케이스 가정 — "지금 회원이랑 다음 시간 잡자".
   DateTime _scheduledAt = _defaultStart();
   final _memoCtrl = TextEditingController();
@@ -84,8 +86,9 @@ class _AddBookingDialogState extends ConsumerState<_AddBookingDialog> {
       initialTime: TimeOfDay.fromDateTime(_scheduledAt),
       helpText: '수업 시각',
     );
-    if (time == null) return;
+    if (time == null || !mounted) return;
     setState(() {
+      _error = null;
       _scheduledAt = DateTime(
         date.year,
         date.month,
@@ -129,13 +132,15 @@ class _AddBookingDialogState extends ConsumerState<_AddBookingDialog> {
   }
 
   Future<void> _submit({required List<ContractStatusRow> statuses}) async {
+    if (ref.read(saveSessionControllerProvider).isLoading) return;
     if (_contractId == null) {
       _toast('계약을 선택해 주세요.');
       return;
     }
     if (!await _confirmIfExhausted(statuses)) return;
-    if (!mounted) return;
+    if (!mounted || ref.read(saveSessionControllerProvider).isLoading) return;
 
+    setState(() => _error = null);
     final memo = _memoCtrl.text.trim();
     await ref.read(saveSessionControllerProvider.notifier).createScheduled(
           memberId: widget.memberId,
@@ -149,7 +154,7 @@ class _AddBookingDialogState extends ConsumerState<_AddBookingDialog> {
     if (!mounted) return;
     final state = ref.read(saveSessionControllerProvider);
     if (state.hasError) {
-      _toast(state.error?.toString() ?? '예약 등록에 실패했습니다.');
+      setState(() => _error = state.error);
       return;
     }
     Navigator.of(context).pop(true);
@@ -200,7 +205,10 @@ class _AddBookingDialogState extends ConsumerState<_AddBookingDialog> {
               ),
               onChanged: saving
                   ? null
-                  : (v) => setState(() => _contractId = v),
+                  : (v) => setState(() {
+                        _contractId = v;
+                        _error = null;
+                      }),
               items: [
                 for (final c in contracts)
                   DropdownMenuItem(
@@ -221,6 +229,7 @@ class _AddBookingDialogState extends ConsumerState<_AddBookingDialog> {
                 child: Text(fmt.format(_scheduledAt)),
               ),
             ),
+            if (_error case final error?) BookingError(error),
             const SizedBox(height: 12),
             TextField(
               controller: _memoCtrl,

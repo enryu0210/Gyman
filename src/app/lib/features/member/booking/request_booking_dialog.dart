@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/util/date_format_ko.dart';
+import '../../booking/booking_error.dart';
 import 'member_booking_providers.dart';
 import 'member_booking_repository.dart';
 
@@ -34,6 +35,7 @@ class _RequestBookingDialog extends ConsumerStatefulWidget {
 
 class _RequestBookingDialogState extends ConsumerState<_RequestBookingDialog> {
   String? _contractId;
+  Object? _error;
   // 기본 일시: 내일 같은 시각의 정시 — 회원은 보통 앞으로의 날짜를 신청.
   DateTime _scheduledAt = _defaultStart();
   final _memoCtrl = TextEditingController();
@@ -74,8 +76,9 @@ class _RequestBookingDialogState extends ConsumerState<_RequestBookingDialog> {
       initialTime: TimeOfDay.fromDateTime(_scheduledAt),
       helpText: '희망 수업 시각',
     );
-    if (time == null) return;
+    if (time == null || !mounted) return;
     setState(() {
+      _error = null;
       _scheduledAt = DateTime(
         date.year,
         date.month,
@@ -119,6 +122,7 @@ class _RequestBookingDialogState extends ConsumerState<_RequestBookingDialog> {
   }
 
   Future<void> _submit(List<BookableContract> contracts) async {
+    if (ref.read(memberBookingControllerProvider).isLoading) return;
     if (_contractId == null) {
       _toast('계약을 선택해 주세요.');
       return;
@@ -128,8 +132,9 @@ class _RequestBookingDialogState extends ConsumerState<_RequestBookingDialog> {
       return;
     }
     if (!await _confirmIfExhausted(contracts)) return;
-    if (!mounted) return;
+    if (!mounted || ref.read(memberBookingControllerProvider).isLoading) return;
 
+    setState(() => _error = null);
     final memo = _memoCtrl.text.trim();
     await ref.read(memberBookingControllerProvider.notifier).request(
           contractId: _contractId!,
@@ -140,7 +145,7 @@ class _RequestBookingDialogState extends ConsumerState<_RequestBookingDialog> {
     if (!mounted) return;
     final state = ref.read(memberBookingControllerProvider);
     if (state.hasError) {
-      _toast(state.error?.toString() ?? '예약 신청에 실패했습니다.');
+      setState(() => _error = state.error);
       return;
     }
     Navigator.of(context).pop(true);
@@ -183,8 +188,12 @@ class _RequestBookingDialogState extends ConsumerState<_RequestBookingDialog> {
                 border: OutlineInputBorder(),
                 labelText: '계약 *',
               ),
-              onChanged:
-                  saving ? null : (v) => setState(() => _contractId = v),
+              onChanged: saving
+                  ? null
+                  : (v) => setState(() {
+                        _contractId = v;
+                        _error = null;
+                      }),
               items: [
                 for (final c in contracts)
                   DropdownMenuItem(
@@ -205,6 +214,7 @@ class _RequestBookingDialogState extends ConsumerState<_RequestBookingDialog> {
                 child: Text(formatKoreanDateTime(_scheduledAt)),
               ),
             ),
+            if (_error case final error?) BookingError(error),
             const SizedBox(height: 12),
             TextField(
               controller: _memoCtrl,
@@ -218,7 +228,8 @@ class _RequestBookingDialogState extends ConsumerState<_RequestBookingDialog> {
             ),
             const SizedBox(height: 8),
             Text(
-              '신청 후 트레이너가 승인하면 확정됩니다.\n'
+              '승인 대기 중에도 이 시간은 확보됩니다.\n'
+              '트레이너가 승인하면 예약이 확정됩니다.\n'
               '신청만으로는 잔여 횟수가 차감되지 않습니다.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,

@@ -26,6 +26,7 @@ import 'package:intl/intl.dart';
 import '../../../domain/deduction_rule.dart';
 import '../../../domain/models/enums.dart';
 import '../../../domain/models/session.dart';
+import '../../booking/booking_error.dart';
 import 'session_providers.dart';
 
 /// 시트 호출 함수.
@@ -88,6 +89,7 @@ class _BookingStatusSheetState extends ConsumerState<_BookingStatusSheet> {
   late _Action _selected = _initialActionFor(widget.session.status);
   final _memoCtrl = TextEditingController();
   bool _memoInitialized = false;
+  Object? _error;
 
   static _Action _initialActionFor(SessionStatus status) {
     switch (status) {
@@ -122,6 +124,8 @@ class _BookingStatusSheetState extends ConsumerState<_BookingStatusSheet> {
   }
 
   Future<void> _apply() async {
+    if (ref.read(saveSessionControllerProvider).isLoading) return;
+    setState(() => _error = null);
     final controller = ref.read(saveSessionControllerProvider.notifier);
     final memo = _memoCtrl.text.trim();
     final memoArg = memo.isEmpty ? '' : memo; // null = 미변경, '' = 비움
@@ -171,11 +175,7 @@ class _BookingStatusSheetState extends ConsumerState<_BookingStatusSheet> {
     if (!mounted) return;
     final state = ref.read(saveSessionControllerProvider);
     if (state.hasError) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text(state.error?.toString() ?? '저장 실패')),
-        );
+      setState(() => _error = state.error);
       return;
     }
     // 차감 안내 — 노쇼/지각취소만.
@@ -258,7 +258,10 @@ class _BookingStatusSheetState extends ConsumerState<_BookingStatusSheet> {
                   groupValue: _selected,
                   onChanged: (v) {
                     if (v == null) return;
-                    setState(() => _selected = v);
+                    setState(() {
+                      _selected = v;
+                      _error = null;
+                    });
                   },
                   child: Column(
                     children: [
@@ -290,6 +293,7 @@ class _BookingStatusSheetState extends ConsumerState<_BookingStatusSheet> {
 
               // ----- 차감 규정 안내 -----
               _PolicyCard(scheduledAt: widget.session.scheduledAt),
+              if (_error case final error?) BookingError(error),
 
               const SizedBox(height: 12),
               SizedBox(

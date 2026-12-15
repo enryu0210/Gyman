@@ -299,37 +299,15 @@ class SaveSessionController extends AutoDisposeAsyncNotifier<void> {
   // 회원 예약 신청(requested) 승인/거절 — 회원 로드맵 ⑤
   // -------------------------------------------------------------------
 
-  /// 회원 신청(requested)을 승인 → 확정(scheduled).
-  ///
-  /// markStatus 가 requested→scheduled 전이를 처리. 잔여 횟수에는 영향 없음
-  /// (둘 다 미차감). 승인 후 신청 목록/예약 목록을 함께 갱신.
+  /// 바로 승인과 시간 변경 후 승인 모두 대기 중인 신청에만 적용한다.
   Future<void> approveRequest({
     required String sessionId,
     required String memberId,
+    DateTime? newScheduledAt,
   }) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
-      await ref.read(sessionRepositoryProvider).markStatus(
-            sessionId: sessionId,
-            status: SessionStatus.scheduled,
-          );
-      ref.invalidate(recentSessionsForMemberProvider(memberId));
-      _invalidateBookings();
-    });
-  }
-
-  /// 회원 신청(requested)을 **일시 변경 후 승인** → 새 시간으로 확정(scheduled).
-  ///
-  /// 회원이 시간 여유를 준 경우(예: "오전에도 괜찮아요") 트레이너가 시간을 조정해
-  /// 바로 확정한다. 잔여 횟수에는 영향 없음(requested·scheduled 둘 다 미차감).
-  Future<void> approveRequestWithReschedule({
-    required String sessionId,
-    required DateTime newScheduledAt,
-    required String memberId,
-  }) async {
-    state = const AsyncLoading();
-    state = await AsyncValue.guard(() async {
-      await ref.read(sessionRepositoryProvider).approveWithReschedule(
+      await ref.read(sessionRepositoryProvider).approveRequest(
             sessionId: sessionId,
             newScheduledAt: newScheduledAt,
           );
@@ -348,7 +326,7 @@ class SaveSessionController extends AutoDisposeAsyncNotifier<void> {
   }) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
-      await ref.read(sessionRepositoryProvider).deleteSession(sessionId);
+      await ref.read(sessionRepositoryProvider).rejectRequest(sessionId);
       ref.invalidate(recentSessionsForMemberProvider(memberId));
       _invalidateBookings();
     });

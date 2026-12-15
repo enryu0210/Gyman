@@ -112,7 +112,14 @@ class MemberBookingRepository {
   /// RLS 가 status='requested' 인 본인 계약 수업만 삭제 허용하므로, 이미 승인되어
   /// scheduled 가 된 예약은 여기서 못 지운다(0건 영향). 그 경우 트레이너에게 문의.
   Future<void> cancelRequest(String sessionId) async {
-    await _client.from(_sessionsTable).delete().eq('id', sessionId);
+    // 승인이 먼저 끝난 경우에는 0행을 철회 성공으로 보고하지 않는다.
+    await _client
+        .from(_sessionsTable)
+        .delete()
+        .eq('id', sessionId)
+        .eq('status', 'requested')
+        .select('id')
+        .single();
   }
 
   // ---------------------------------------------------------------------

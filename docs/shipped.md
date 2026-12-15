@@ -33,7 +33,7 @@
 | 내 수업 기록 열람 (트레이너 메모 제외) | `features/member/records/` |
 | 변화 추이 그래프 (중량 + 인바디, CustomPainter 자체 구현) | `features/member/progress/` |
 | 받은 안내 (+ 읽음 처리) | `features/member/notices/` |
-| 예약 신청·철회 | `features/member/booking/` |
+| 예약 신청·철회, 같은 시간 중복 안내 | `features/member/booking/`, [0043 적용 시 선점 규칙](booking_conflicts.md) |
 | 셀프 운동 기록 (컨디션 1~10) **+ 체형 특이사항 큐** | `features/member/self_log/` |
 | 출석 달력 + 스트릭 | `features/member/attendance/` |
 | 내 수업 영상 **+ 트레이너 시점 지적 표시** | `features/member/videos/` |

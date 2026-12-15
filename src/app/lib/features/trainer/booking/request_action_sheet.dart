@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/util/date_format_ko.dart';
 import '../../../domain/models/session.dart';
+import '../../booking/booking_error.dart';
 import '../session_log/session_providers.dart';
 
 /// 시트 호출 — 처리(승인/거절)가 일어나면 true 반환.
@@ -57,6 +58,7 @@ class _RequestActionSheet extends ConsumerStatefulWidget {
 class _RequestActionSheetState extends ConsumerState<_RequestActionSheet> {
   /// 트레이너가 고른 새 일시. null 이면 회원이 신청한 원래 시간 그대로 승인.
   DateTime? _newScheduledAt;
+  Object? _error;
 
   Session get _session => widget.session;
 
@@ -86,26 +88,20 @@ class _RequestActionSheetState extends ConsumerState<_RequestActionSheet> {
     if (time == null || !mounted) return;
 
     setState(() {
+      _error = null;
       _newScheduledAt =
           DateTime(date.year, date.month, date.day, time.hour, time.minute);
     });
   }
 
   Future<void> _approve() async {
-    final notifier = ref.read(saveSessionControllerProvider.notifier);
-    // 일정을 바꿨으면 새 시간으로 확정, 아니면 원래 시간 그대로 승인.
-    if (_rescheduled) {
-      await notifier.approveRequestWithReschedule(
-        sessionId: _session.id,
-        newScheduledAt: _newScheduledAt!,
-        memberId: widget.memberId,
-      );
-    } else {
-      await notifier.approveRequest(
-        sessionId: _session.id,
-        memberId: widget.memberId,
-      );
-    }
+    if (ref.read(saveSessionControllerProvider).isLoading) return;
+    setState(() => _error = null);
+    await ref.read(saveSessionControllerProvider.notifier).approveRequest(
+          sessionId: _session.id,
+          newScheduledAt: _newScheduledAt,
+          memberId: widget.memberId,
+        );
     if (!mounted) return;
     _afterAction(
       successMsg: _rescheduled ? '일정을 변경해 예약을 확정했습니다.' : '예약을 승인했습니다.',
@@ -144,16 +140,12 @@ class _RequestActionSheetState extends ConsumerState<_RequestActionSheet> {
     _afterAction(successMsg: '예약 신청을 거절했습니다.');
   }
 
-  /// 액션 후 공통 처리 — 에러면 SnackBar, 성공이면 닫고 true 반환.
+  /// 시간 변경이 실패하면 원래 신청과 변경 후보를 함께 남겨 다른 시간을 고르게 한다.
   void _afterAction({required String successMsg}) {
     if (!mounted) return;
     final state = ref.read(saveSessionControllerProvider);
     if (state.hasError) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text(state.error?.toString() ?? '처리에 실패했습니다.')),
-        );
+      setState(() => _error = state.error);
       return;
     }
     ScaffoldMessenger.of(context)
@@ -170,7 +162,8 @@ class _RequestActionSheetState extends ConsumerState<_RequestActionSheet> {
     final memo = _session.statusMemo ?? '';
 
     return SafeArea(
-      child: Padding(
+      // 긴 신청 메모와 충돌 안내가 함께 표시돼도 일정 변경 버튼에 닿을 수 있게 한다.
+      child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
           16,
           0,
@@ -218,7 +211,10 @@ class _RequestActionSheetState extends ConsumerState<_RequestActionSheet> {
                   TextButton(
                     onPressed: saving
                         ? null
-                        : () => setState(() => _newScheduledAt = null),
+                        : () => setState(() {
+                              _newScheduledAt = null;
+                              _error = null;
+                            }),
                     child: const Text('되돌리기'),
                   ),
                 ],
@@ -231,6 +227,7 @@ class _RequestActionSheetState extends ConsumerState<_RequestActionSheet> {
                 ),
               ),
 
+            if (_error case final error?) BookingError(error),
             if (memo.isNotEmpty) ...[
               const SizedBox(height: 12),
               Container(
