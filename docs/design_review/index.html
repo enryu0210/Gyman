@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Gyman | 디자인 레퍼런스 검토</title>
+  <link rel="stylesheet" href="review.css">
+</head>
+<body>
+  <header><div class="wrap mast">
+    <strong><svg aria-hidden="true" width="17" height="24" viewBox="0 0 17 24"><path fill="#c6ff00" d="M8 0H17L10 9H16L1 24L6 13H0Z"/></svg> GYMAN</strong>
+    <span>디자인 레퍼런스 검토</span><time datetime="2026-12-15">2026.12.15</time>
+  </div></header>
+  <main class="wrap">
+    <div class="intro">
+      <h1>수업이 먼저 보이는 화면</h1>
+      <p>회원은 <b>언제 운동할지</b>, 트레이너는 <b>누구를 만날지</b> 바로 알 수 있게.<br>실제 서비스 7곳에서 Gyman의 다음 개편에 쓸 원칙을 골랐다.</p>
+    </div>
+    <nav aria-label="검토할 현재 화면">
+      <a href="#booking">예약 신청</a><a href="#calendar">트레이너 일정</a><a href="#member">회원 홈</a><a href="#trainer">트레이너 홈</a><a href="#hours">근무 시간</a>
+    </nav>
+    <article id="booking" aria-label="회원 예약 신청">
+      <figure><a href="request.png"><img src="request.png" alt="현재 Gyman 예약 신청 창. 시간대 드롭다운 아래에 15시대 칩이 있다."></a><figcaption>현재 회원 예약 신청 · 눌러서 확대</figcaption></figure>
+      <div class="story">
+        <div class="label">01 &nbsp; / &nbsp; 회원 예약 신청</div>
+        <h2>15시 50분과 16시를<br>한눈에 비교할 수 있을까?</h2>
+        <p>지금은 날짜를 고르고, 시간대를 바꾸고, 다시 분을 선택한다. 10분 차이인 두 후보가 서로 다른 목록에 숨어 있다.</p>
+        <aside><a target="_blank" rel="noopener" href="https://help.everfit.io/en/articles/15432373-client-app-book-a-session-with-your-coach#h_605c073682">Everfit · 예약 과정 원본 ↗</a>
+        <p>월간 달력에서 날을 고르면 주간 보기로 접힌다. 아래에는 오전·오후·저녁별로 가능한 시간만 남는다.</p></aside>
+        <div class="demo">
+          <small>배치 예시　/　시간 비교</small>
+          <div class="booking-head"><b>12월 16일 수요일</b><span>PT 50분</span></div>
+          <div class="starts"><span>15:30</span><span>15:40</span><strong>✓ 15:50</strong><span>16:00</span><span>16:10</span></div>
+          <div class="booking-foot"><b>15:50 – 16:40</b><span>신청 후 승인 대기</span></div>
+        </div>
+        <p class="note">09~18시가 비면 후보가 50개다. 시간대별로 빠르게 이동하되 다음 정시를 경계로 목록을 끊지 않는다. 선택한 시간과 종료 시각은 하단에 남긴다.</p>
+      </div>
+    </article>
+    <article id="calendar" aria-label="트레이너 일정">
+      <figure><a href="calendar.png"><img src="calendar.png" alt="현재 Gyman 일정. 승인 대기 두 건이 상단과 아래 일정에 모두 보인다."></a><figcaption>현재 트레이너 일정 · 눌러서 확대</figcaption></figure>
+      <div class="story">
+        <div class="label">02 &nbsp; / &nbsp; 트레이너 일정</div>
+        <h2>오늘의 빈 시간도<br>일정의 일부다.</h2>
+        <p>승인 대기 2건이 상단과 시간순 목록에 반복된다. 10분 쉬는 구간과 70분 비는 구간이 똑같은 카드 간격으로 보인다.</p>
+        <aside><a href="https://start.pters.co.kr/img/real/schedule.webp" target="_blank" rel="noopener">피터스 · 강사용 주간 일정 원본 ↗</a>
+        <p>시간축에 수업을 놓아 빈칸을 드러낸다. 휴대폰에서 7열을 모두 펼치면 이름이 작아지므로 하루를 중심에 두고 요일만 가로로 이동한다.</p></aside>
+        <div class="demo">
+          <small>배치 예시　/　일정 사이의 여유</small>
+          <div class="timeline">
+            <time>14:00</time><b>정유진</b><span>기록 대기</span>
+            <time>14:50</time><div class="gap">다음 수업까지 70분</div>
+            <time>16:00</time><b>이서윤</b><span>확정</span>
+          </div>
+        </div>
+        <p class="note">전체 승인 대기는 날짜와 무관하게 건수로 진입한다. 선택 날짜의 신청은 시간순으로 한 번만 보여준다. 빈 구간이 곧 예약 가능 시간이라는 뜻은 아니다.</p>
+      </div>
+    </article>
+    <article id="member" aria-label="회원 홈">
+      <figure><a href="member.png"><img src="member.png" alt="현재 회원 홈. 오늘 수업과 남은 수업 횟수가 보인다."></a><figcaption>현재 회원 홈 · 눌러서 확대</figcaption></figure>
+      <div class="story">
+        <div class="label">03 &nbsp; / &nbsp; 회원 홈</div>
+        <h2>남은 횟수는 한 번만.<br>오늘의 운동은 더 가까이.</h2>
+        <p>18시 수업이 눈에 잘 들어온다. 그 아래에는 알림, 주간 운동, 잔여 횟수가 비슷한 카드로 나열된다. ‘잔여 8회’도 두 번 등장한다.</p>
+        <aside><a href="https://ouraringhelp.zendesk.com/hc/article_attachments/51439899947539" target="_blank" rel="noopener">Oura · 오늘 화면 원본 ↗</a>
+        <p>강조한 숫자 바로 아래에 그 의미를 설명한다. Gyman은 수업 시각을 크게 쓰고 예약 상태에 따라 다음 행동을 바꿀 수 있다.</p></aside>
+        <div class="demo dark">
+          <small>배치 예시　/　대표 숫자와 의미</small>
+          <div class="hero"><b>18:00</b><div>오늘의 PT <mark>확정</mark><br><span>18:50 종료 · 8회 남음</span></div></div>
+          <div class="week"><b>월 ✓</b><strong>화</strong><span>수</span><span>목</span><span>금</span><span>토</span><span>일</span></div>
+        </div>
+        <p class="note">운동 전에는 다음 수업을, 완료 후에는 오늘 기록을 보여준다. <a href="https://planfit.ai/ko" target="_blank" rel="noopener">플랜핏의 분석 화면 ↗</a>처럼 그래프의 강조색은 핵심 값에 집중한다.</p>
+      </div>
+    </article>
+    <article id="trainer" aria-label="트레이너 홈">
+      <figure><a href="trainer.png"><img src="trainer.png" alt="현재 트레이너 홈. 수업 기록과 기록하기가 세 군데 나타난다."></a><figcaption>현재 트레이너 홈 · 눌러서 확대</figcaption></figure>
+      <div class="story">
+        <div class="label">04 &nbsp; / &nbsp; 트레이너 홈과 기록</div>
+        <h2>어느 수업을 기록할지<br>누르기 전에 알 수 있게.</h2>
+        <p>16시 다음 수업과 14시 미작성 수업 모두 ‘수업 기록’으로 표시된다. 하단에도 ‘기록하기’가 있다. 각각 누구의 수업을 여는지 표시하면 망설임이 줄어든다.</p>
+        <aside><a href="https://toss.tech/article/mydoc" target="_blank" rel="noopener">토스 · 문서함 개편 과정 ↗</a>
+        <p>사용자가 하려는 행동에 맞춰 기능을 묶었다. Gyman에서도 ‘서윤님 수업 기록’, ‘미작성 1건’, ‘회원 선택’처럼 목적을 나눠 볼 수 있다.</p></aside>
+        <div class="demo">
+          <small>배치 예시　/　직전 세트와 오늘의 값</small>
+          <table><caption>백 스쿼트</caption><thead><tr><th>세트</th><th>직전</th><th>오늘</th></tr></thead>
+            <tbody><tr><td>01</td><td>40 kg × 10</td><td>40 kg × 10</td></tr>
+            <tr><td>02</td><td>45 kg × 8</td><td><mark>45 kg × 9</mark></td></tr></tbody></table>
+        </div>
+        <p class="note"><a href="https://www.hevyapp.com/wp-content/uploads/previous-workout-values-featured-image.png" target="_blank" rel="noopener">Hevy 기록 화면 ↗</a>처럼 직전과 오늘의 값을 같은 줄에 놓는다. 이전 운동과 매칭이 불명확하면 임의로 채우지 않는다.</p>
+      </div>
+    </article>
+    <article id="hours" aria-label="근무 시간">
+      <figure><a href="hours.png"><img src="hours.png" alt="현재 주간 근무 시간. 모든 근무일의 시작과 종료 입력란이 펼쳐져 있다."></a><figcaption>현재 근무 시간 편집 · 눌러서 확대</figcaption></figure>
+      <div class="story">
+        <div class="label">05 &nbsp; / &nbsp; 근무 시간</div>
+        <h2>일주일은 한눈에.<br>입력은 선택한 요일만.</h2>
+        <p>평일 모두 09~18시를 입력하면 시작·종료 입력 칸이 10개다. 한 화면에서 금요일 종료 시각과 주말 휴무를 확인하기 어렵다.</p>
+        <aside><a href="https://calendly.com/help/how-to-set-your-availability" target="_blank" rel="noopener">Calendly · 주간 근무 설정 ↗</a>
+        <p>매주 반복되는 시간은 목록으로 다룬다. 특정 날짜의 예외는 달력에서 따로 관리한다.</p></aside>
+        <div class="demo">
+          <small>배치 예시　/　요일별 시간을 접었을 때</small>
+          <div class="line"><b>월요일</b><strong>09:00 – 18:00</strong><span>편집</span></div>
+          <div class="line"><b>화요일</b><strong>09:00 – 18:00</strong><span>편집</span></div>
+          <div class="line"><b>수요일</b><strong>휴무</strong><span>편집</span></div>
+        </div>
+        <p class="note">편집한 시간을 다른 요일에 복사하고 저장 전 일주일을 검토한다. 하루 한 구간이라는 현재 제약을 유지한다. 휴게 시간과 예외 휴무에는 데이터 설계가 추가로 필요하다.</p>
+      </div>
+    </article>
+    <section class="summary">
+      <div class="label">디자인 방향 비교</div>
+      <h2>같은 수업, 다른 강조 방식</h2>
+      <p>색상과 활자의 비중을 비교하기 위한 예시다. 아직 확정된 시안은 없다.</p>
+      <div class="tones">
+        <section><div class="tone light"><span>다음 수업</span><b>16:00</b><em>이서윤 <mark>확정</mark></em></div>
+        <h3>A　밝은 수업표 <small>추천</small></h3><p>밝은 바탕과 정렬된 시각, 얇은 구분선. 라임은 선택과 다음 행동에만 쓴다. 일정과 입력이 많은 트레이너 화면부터 검토한다.</p></section>
+        <section><div class="tone deep"><span>다음 수업</span><b>16:00</b><em>이서윤 · 확정</em></div>
+        <h3>B　어두운 운동 화면</h3><p>차콜 바탕과 큰 숫자로 진행 중인 운동에 집중한다. 숫자가 여러 개 동시에 강조되지 않도록 기록·추이 화면에서 먼저 비교한다.</p></section>
+        <section><div class="tone warm"><span>오늘의 수업</span><b>16:00</b><em>이서윤 · 확정</em></div>
+        <h3>C　차분한 코칭 일지</h3><p>따뜻한 바탕과 짧은 문장, 깊은 녹색. 코치의 피드백에 어울리지만 기존 라임 브랜드와의 연결은 가장 약하다.</p></section>
+      </div>
+    </section>
+    <footer><b>다음 검토 · 회원 예약과 트레이너 일정</b><p>390 × 844 크기에서 가상 데이터를 넣은 기존 Flutter 화면을 렌더링했다. 각 예시는 독립된 상황이다. 비교 도식은 배치 원리를 설명하기 위해 작성했으며 외부 서비스 원본은 링크에서 확인할 수 있다.</p><a href="README.md">검토 기록 및 코드 위치 ↗</a></footer>
+  </main>
+  <script>
+    // 주소에 선택한 화면을 남겨 같은 검토 지점을 다시 열 수 있게 한다.
+    const panels = [...document.querySelectorAll('article')];
+    const links = [...document.querySelectorAll('nav a')];
+    function selectScreen() {
+      const index = Math.max(0, links.findIndex(link => link.hash === location.hash));
+      panels.forEach((panel, i) => panel.hidden = i !== index);
+      links.forEach((link, i) => link.setAttribute('aria-current', i === index ? 'page' : 'false'));
+    }
+    links.forEach(link => link.addEventListener('click', event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (link.hash !== location.hash) history.pushState(null, '', link.hash);
+      selectScreen();
+    }));
+    window.addEventListener('popstate', selectScreen);
+    selectScreen();
+  </script>
+</body>
+</html>
