@@ -15,7 +15,7 @@
 ///   - 볼트 라임은 "채우기 배경 + 그 위 잉크 글씨"로만 — 선택된 탭 라벨을 라임
 ///     텍스트로 쓰면 밝은 배경에서 대비가 무너지므로 선택 색은 `onSurface` 를 쓴다.
 ///   - 바는 그림자 대신 상단 1px 경계선으로 본문과 구획.
-///   - 이모지 금지, Material `*_outlined` 라인 아이콘.
+///   - 탭 전환은 같은 Phosphor 아이콘의 선과 채움으로 구분한다.
 library;
 
 import 'package:flutter/material.dart';
@@ -31,7 +31,7 @@ class AppShellTab {
     this.badgeCount = 0,
   });
 
-  /// 비선택 상태 아이콘(`*_outlined` 라인).
+  /// 비선택 상태의 선 아이콘.
   final IconData icon;
 
   /// 선택 상태 아이콘(채워진 형태) — 색만으로 구분하지 않기 위한 두 번째 신호.
@@ -151,10 +151,7 @@ class _ShellBottomBar extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: 62,
-          child: Row(children: slots),
-        ),
+        child: SizedBox(height: 62, child: Row(children: slots)),
       ),
     );
   }
@@ -183,7 +180,7 @@ class _TabButton extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: tab.label,
+      // 자식의 탭 이름과 배지 숫자를 그대로 읽어 이름이 두 번 낭독되지 않게 한다.
       child: InkResponse(
         onTap: onTap,
         // 작은 화면에서도 손가락이 닿는 넓은 반응 영역.
@@ -223,7 +220,6 @@ class _CenterActionButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: action.label,
       child: InkResponse(
         onTap: action.onTap,
         containedInkWell: true,
@@ -270,10 +266,9 @@ class _BarLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scaler = MediaQuery.textScalerOf(context).clamp(
-      minScaleFactor: 1.0,
-      maxScaleFactor: 1.2,
-    );
+    final scaler = MediaQuery.textScalerOf(
+      context,
+    ).clamp(minScaleFactor: 1.0, maxScaleFactor: 1.2);
     return Text(
       text,
       textScaler: scaler,
@@ -307,10 +302,11 @@ class _IconWithBadge extends StatelessWidget {
       children: [
         Icon(icon, size: 23, color: color),
         Positioned(
-          top: -4,
-          right: -8,
+          // 한두 자리는 우상단에 붙이고, 99+만 가운데로 당겨 폭 320의 마지막 탭에도 여백을 둔다.
+          top: -6,
+          left: badgeCount > 99 ? 11 : 15,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
             constraints: const BoxConstraints(minWidth: 16),
             decoration: BoxDecoration(
               // 홈 격자·채팅 목록 배지와 동일 톤(errorContainer)으로 통일.
@@ -319,6 +315,10 @@ class _IconWithBadge extends StatelessWidget {
             ),
             child: Text(
               badgeCount > 99 ? '99+' : '$badgeCount',
+              semanticsLabel: '$badgeCount건',
+              textScaler: MediaQuery.textScalerOf(
+                context,
+              ).clamp(maxScaleFactor: 1.2),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 10,

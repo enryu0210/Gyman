@@ -13,6 +13,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
 
 import '../../../core/widgets/app_menu_grid.dart';
 import '../../auth/auth_providers.dart';
@@ -31,7 +32,7 @@ class MemberProfileScreen extends ConsumerWidget {
         actions: [
           IconButton(
             tooltip: '설정',
-            icon: const Icon(Icons.settings_outlined),
+            icon: const Icon(PhosphorIconsRegular.gear),
             onPressed: () => context.push('/settings'),
           ),
         ],
@@ -42,12 +43,12 @@ class MemberProfileScreen extends ConsumerWidget {
           AppMenuGrid(
             items: [
               AppMenuItem(
-                icon: Icons.play_circle_outline,
+                icon: PhosphorIconsDuotone.playCircle,
                 label: '내 수업 영상',
                 onTap: () => context.push('/member/videos'),
               ),
               AppMenuItem(
-                icon: Icons.notifications_outlined,
+                icon: PhosphorIconsDuotone.bell,
                 label: '받은 안내',
                 badgeCount: unreadNotices,
                 onTap: () async {
@@ -57,12 +58,12 @@ class MemberProfileScreen extends ConsumerWidget {
                 },
               ),
               AppMenuItem(
-                icon: Icons.help_outline,
+                icon: PhosphorIconsDuotone.question,
                 label: '자주 묻는 질문',
                 onTap: () => context.push('/member/faq'),
               ),
               AppMenuItem(
-                icon: Icons.settings_outlined,
+                icon: PhosphorIconsDuotone.gear,
                 label: '설정',
                 onTap: () => context.push('/settings'),
               ),

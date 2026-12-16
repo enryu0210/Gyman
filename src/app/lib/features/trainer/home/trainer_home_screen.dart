@@ -17,6 +17,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/util/clock_providers.dart';
@@ -65,7 +66,7 @@ class TrainerHomeScreen extends ConsumerWidget {
         actions: [
           IconButton(
             tooltip: '설정',
-            icon: const Icon(Icons.settings_outlined),
+            icon: const Icon(PhosphorIconsRegular.gear),
             // 설정(문의·약관·로그아웃)으로 push — 뒤로가기로 홈 복귀.
             onPressed: () => context.push('/settings'),
           ),
@@ -246,7 +247,7 @@ class _NextSessionCard extends ConsumerWidget {
                   tooltip: '${item.memberName}님 회원 카드',
                   onPressed: () =>
                       context.push('/trainer/members/${item.memberId}'),
-                  icon: const Icon(Icons.person_outline),
+                  icon: const Icon(PhosphorIconsRegular.user),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -510,7 +511,7 @@ class _TimelineRow extends StatelessWidget {
               IconButton(
                 tooltip: '${item.memberName}님 수업 기록',
                 visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.edit_note_outlined, size: 22),
+                icon: const Icon(PhosphorIconsRegular.notePencil, size: 22),
                 onPressed: () => context.push(
                   '/trainer/members/${item.memberId}'
                   '/session/${item.slot.sessionId}',
@@ -558,7 +559,7 @@ class _TodoSection extends ConsumerWidget {
                     ListTile(
                       title: Text(row.memberName),
                       subtitle: Text(formatBookingTime(row.scheduledAt)),
-                      trailing: const Icon(Icons.edit_note_outlined),
+                      trailing: const Icon(PhosphorIconsRegular.notePencil),
                       onTap: () => Navigator.pop(context, row),
                     ),
                 ],
@@ -583,14 +584,14 @@ class _TodoSection extends ConsumerWidget {
     final chips = <Widget>[
       if (pendingRequests > 0)
         _TodoChip(
-          icon: Icons.pending_actions_outlined,
+          icon: PhosphorIconsRegular.calendarCheck,
           label: '예약 승인',
           count: pendingRequests,
           onTap: () => showPendingRequests(context),
         ),
       if (awaitingRecord > 0)
         _TodoChip(
-          icon: Icons.edit_note_outlined,
+          icon: PhosphorIconsRegular.notePencil,
           label: '미작성',
           count: awaitingRecord,
           onTap: () => _openMissing(context, ref),
@@ -599,14 +600,14 @@ class _TodoSection extends ConsumerWidget {
         _TodoChip(
           // AI 검수는 하단 탭에 두지 않는다(계획서 §3.1) → 홈에서만 닿는다.
           // 대기 0건이면 이 칩은 사라지므로, 상시 진입점은 아래 바로가기 격자가 맡는다.
-          icon: Icons.fact_check_outlined,
+          icon: PhosphorIconsRegular.fileMagnifyingGlass,
           label: 'AI 검수',
           count: pendingReview,
           onTap: () => context.push('/trainer/ai-review'),
         ),
       if (unreadChats > 0)
         _TodoChip(
-          icon: Icons.chat_bubble_outline,
+          icon: PhosphorIconsRegular.chatCircle,
           label: '안읽은 채팅',
           count: unreadChats,
           onTap: () => context.go('/trainer/chat'),
@@ -679,6 +680,7 @@ class _TodoChip extends StatelessWidget {
                 ),
                 child: Text(
                   count > 99 ? '99+' : '$count',
+                  semanticsLabel: '$count건',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 11.5,
@@ -712,15 +714,15 @@ class _SecondaryShortcuts extends ConsumerWidget {
 
     final items = <AppMenuItem>[
       AppMenuItem(
-        // AI 초안 "검수·승인" = 확인 도장 → fact_check 가 행위에 맞음.
-        icon: Icons.fact_check_outlined,
+        // 대기 건수가 없어도 같은 검수 화면을 찾도록 처리할 일과 문서 모양을 맞춘다.
+        icon: PhosphorIconsDuotone.fileMagnifyingGlass,
         label: 'AI 검수',
         badgeCount: pendingReview,
         onTap: () => context.push('/trainer/ai-review'),
       ),
       if (isAdmin)
         AppMenuItem(
-          icon: Icons.dashboard_outlined,
+          icon: PhosphorIconsDuotone.squaresFour,
           label: '관리자 대시보드',
           onTap: () => context.push('/admin/dashboard'),
         ),

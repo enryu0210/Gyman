@@ -8,7 +8,7 @@
 - 무드 = "블랙 + 볼트 라임" 에너제틱 스포츠. 구현체 = `lib/core/theme/app_theme.dart`(`ColorScheme` + 컴포넌트 테마) + `AppTheme` 상수(`ink`/`volt`/`onVolt`).
 - **볼트 라임(`#C6FF00`)은 "채우기 배경 + 그 위 잉크색 글씨"로만** — 밝은 배경에 라임을 텍스트/아이콘 색으로 쓰면 대비 실패(안 보임). 강조 텍스트는 잉크(라이트)/`primary`(다크=볼트) 사용.
 - 폰트 = **Pretendard** 가변폰트(`assets/fonts/PretendardVariable.ttf`, OFL). google_fonts 금지(deps 지침·오프라인).
-- **이모지를 섹션 마커/아이콘으로 쓰지 않는다** — Material `*_outlined` 라인 아이콘 사용. (AI-slop 회피)
+- **이모지를 섹션 마커나 아이콘으로 쓰지 않는다.** 바로가기·처리할 일·하단 탭은 DESIGN.md의 Phosphor 규칙을 따르고 그 밖에는 Material 외곽선을 쓴다.
 - 하드코딩 Material shade 색(`Colors.red.shade50` 등)은 다크 카드 위에서 밝은 블록으로 깨짐 → 밝기별 분기(`colors.brightness == Brightness.dark`)나 `ColorScheme` 역할 사용. (재등록 알림 사례)
 - DESIGN.md와 app_theme.dart가 어긋나면 DESIGN.md를 기준으로 맞춘다.
 

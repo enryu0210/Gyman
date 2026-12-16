@@ -24,6 +24,7 @@ import 'package:gyman/features/member/notifications/pt_reminder_providers.dart';
 import 'package:gyman/features/member/progress/member_progress_providers.dart';
 import 'package:gyman/features/member/progress/member_progress_repository.dart';
 import 'package:gyman/features/trainer/booking/working_hours_repository.dart';
+import 'package:gyman/features/trainer/ai_review/ai_review_providers.dart';
 import 'package:gyman/features/trainer/chat/trainer_chat_providers.dart';
 import 'package:gyman/features/trainer/session_log/session_providers.dart';
 import 'package:gyman/features/trainer/session_log/session_repository.dart';
@@ -95,14 +96,21 @@ class _SampleUser extends Fake implements User {
   String get id => 'sample';
 }
 
-List<Override> samples({UserRole role = UserRole.member}) {
+List<Override> samples({
+  UserRole role = UserRole.member,
+  bool isAdmin = false,
+  int pendingReviews = 0,
+}) {
   final next = sampleWeek[2].session;
   return [
     nowProvider.overrideWithValue(sampleNow),
     authStateProvider.overrideWith((ref) => Stream.value(_SampleUser())),
     currentRoleInfoProvider.overrideWith(
-      (ref) async =>
-          UserRoleInfo(role: role, isAdmin: false, resolvedForUserId: 'sample'),
+      (ref) async => UserRoleInfo(
+        role: role,
+        isAdmin: isAdmin,
+        resolvedForUserId: 'sample',
+      ),
     ),
     myRecordsProvider.overrideWith(
       (ref) async => [
@@ -116,7 +124,8 @@ List<Override> samples({UserRole role = UserRole.member}) {
     ),
     myBookingsProvider.overrideWith((ref) async => [next]),
     isSupabaseReadyProvider.overrideWithValue(false),
-    isAdminProvider.overrideWith((ref) async => false),
+    isAdminProvider.overrideWith((ref) async => isAdmin),
+    pendingMessageReviewCountProvider.overrideWithValue(pendingReviews),
     trainerUnreadCountProvider.overrideWithValue(3),
     memberUnreadTotalProvider.overrideWith((ref) async => 2),
     myNoticesProvider.overrideWith((ref) async => []),

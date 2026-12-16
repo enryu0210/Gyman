@@ -42,12 +42,15 @@
     <nav aria-label="화면 선택"></nav>
     <div id="screens"></div>
     <footer>가상 데이터로 렌더링한 Flutter 화면입니다. 각 예시의 회원과 일정은 서로 다를 수 있습니다. 이미지를 누르면 원본 크기로 열립니다.
-      <p><a href="index.html">12월 15일 디자인 검토</a>　 <a href="implementation.md">구현 및 검증 기록</a></p>
+      <p><a href="index.html">12월 15일 디자인 검토</a>　 <a href="implementation.md">구현 및 검증 기록</a>　 <a href="shortcuts.md">아이콘 적용 기록</a></p>
     </footer>
   </main>
   <script>
     // 주소에 선택한 화면을 남겨 뒤로 가기와 화면별 링크를 함께 지원한다.
     const views = [
+      ['shortcuts','회원 바로가기','기록장과 그래프로 구별','셀프 운동 기록은 기록장을 눌러 이전 기록을 열고, 변화 추이는 그래프를 눌러 중량과 인바디를 확인합니다.','같은 폭에서 아이콘을 22에서 28로 키웠습니다. 이름을 아이콘 옆에 배치해 두 버튼의 높이는 62로 줄였습니다.'],
+      ['compact','작은 화면','글자 크기에 따라 배치 전환','두 이름이 아이콘 옆에 들어가지 않으면 아이콘 아래로 옮깁니다. 글자를 더 키우면 각 버튼이 한 줄을 차지합니다.','왼쪽은 기본 글자 크기입니다. 오른쪽은 다크 모드에서 글자를 1.4배로 키우고 바로가기까지 내린 화면입니다.'],
+      ['reviews','트레이너 바로가기','검수할 초안이 없어도 같은 자리','AI 검수만 있으면 한 줄을 모두 사용합니다. 관리자 권한이 있는 트레이너에게만 대시보드가 함께 표시됩니다.','홈을 아래로 내렸을 때의 예시입니다. 대기 120건은 처리할 일과 바로가기 모두에 99+로 표시합니다.'],
       ['request','예약 신청','15시 50분과 16시를 한눈에','희망 날짜를 고르면 하루의 시작 시각이 한 목록에 이어집니다. 오전·오후·저녁을 누르면 선택을 유지한 채 해당 구간으로 이동합니다.','15시 50분을 선택하면 하단에서 같은 날 16시 40분에 끝난다는 점과 신청 후 승인 대기 상태를 확인할 수 있습니다.'],
       ['calendar','트레이너 일정','수업 사이 시간을 분 단위로','하루를 기준으로 수업과 수업 사이의 간격을 표시합니다. 14시 50분에 끝나고 다음 수업이 16시라면 70분입니다.','전체 승인 대기에서 다른 날의 신청도 확인할 수 있습니다. 빈 구간이 모두 예약 가능한 것은 아닙니다.'],
       ['member','회원 홈','다음 수업과 이번 주 운동','수업 시간과 확정 여부를 가장 먼저 보여 줍니다. 잔여 횟수는 한 번만 표시합니다. 계약이 여러 건이면 아래에서 계약별 내역을 펼칠 수 있습니다.','주간 운동을 바로 아래에 배치했습니다. 수업이 완료되면 기록을 확인할 수 있습니다.'],
@@ -58,6 +61,16 @@
     ];
     const nav = document.querySelector('nav');
     const screens = document.querySelector('#screens');
+    // 두 차례의 개편 사이에 찍은 화면도 유지해 아이콘 변경만 따로 비교할 수 있게 한다.
+    const pairs = {
+      shortcuts: [['after/member','기존 카드형'],['shortcuts/member','새 가로형']],
+      compact: [['shortcuts/card','두 열 카드형'],['shortcuts/large','한 열 가로형']],
+      reviews: [['shortcuts/single','트레이너 · 검수 0건'],['shortcuts/admin','관리자 겸임 · 검수 120건']],
+      member: [['member','개편 전'],['shortcuts/member','개편 후']],
+      trainer: [['trainer','개편 전'],['shortcuts/trainer','개편 후']],
+      exercise: [['after/sets','트레이너 수업 기록'],['after/progress','회원 변화 추이']],
+      dark: [['after/request_dark','회원 예약'],['after/calendar_dark','트레이너 일정']]
+    };
     for (const [id, label, title, first, second] of views) {
       const link = document.createElement('a');
       link.href = '#' + id;
@@ -65,10 +78,9 @@
       nav.append(link);
       const panel = document.createElement('article');
       panel.dataset.view = id;
-      const images = id === 'exercise' ? [['after/sets','트레이너 수업 기록'],['after/progress','회원 변화 추이']]
-        : id === 'dark' ? [['after/request_dark','회원 예약'],['after/calendar_dark','트레이너 일정']]
-        : [[id,'개편 전'],['after/'+id,'개편 후']];
-      panel.innerHTML = '<div class="info"><div class="tag">'+label+'</div><h1>'+title+'</h1><p>'+first+'</p><p>'+second+'</p><small>390 × 844 기준</small></div>'
+      const images = pairs[id] ?? [[id,'개편 전'],['after/'+id,'개편 후']];
+      const width = id === 'compact' ? 320 : 390;
+      panel.innerHTML = '<div class="info"><div class="tag">'+label+'</div><h1>'+title+'</h1><p>'+first+'</p><p>'+second+'</p><small>'+width+' × 844 기준</small></div>'
         + '<div class="images">'+images.map(([path,caption]) => '<figure><figcaption>'+caption+'</figcaption><a href="'+path+'.png"><img src="'+path+'.png" alt="'+label+' · '+caption+'"></a></figure>').join('')+'</div>';
       screens.append(panel);
     }

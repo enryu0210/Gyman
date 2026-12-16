@@ -1,13 +1,7 @@
-import 'dart:io';
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gyman/core/theme/app_theme.dart';
-import 'package:gyman/core/router/app_router.dart';
 import 'package:gyman/domain/models/enums.dart';
 import 'package:gyman/domain/today_schedule.dart';
 import 'package:gyman/features/member/booking/request_booking_dialog.dart';
@@ -21,9 +15,7 @@ import 'package:gyman/features/trainer/session_log/previous_workout.dart';
 import 'package:gyman/features/trainer/session_log/session_log_screen.dart';
 
 import 'redesign_samples.dart';
-
-const _frame = Key('화면 검증');
-const _export = bool.fromEnvironment('EXPORT_REVIEW');
+import 'review_test_support.dart';
 
 Future<void> _open(
   WidgetTester tester,
@@ -40,7 +32,7 @@ Future<void> _open(
     ProviderScope(
       overrides: samples(),
       child: RepaintBoundary(
-        key: _frame,
+        key: reviewFrame,
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
           theme: dark ? AppTheme.dark : AppTheme.light,
@@ -69,59 +61,9 @@ Future<void> _open(
   await tester.pumpAndSettle();
 }
 
-// 비교용 이미지는 명시적으로 요청한 경우에만 빌드 디렉터리에 출력한다.
-Future<void> _capture(WidgetTester tester, String name) async {
-  if (!_export) return;
-  final boundary = tester.renderObject<RenderRepaintBoundary>(
-    find.byKey(_frame),
-  );
-  await tester.runAsync(() async {
-    final image = await boundary.toImage(pixelRatio: 1.4);
-    final data = await image.toByteData(format: ui.ImageByteFormat.png);
-    image.dispose();
-    await Directory('build/review').create(recursive: true);
-    await File(
-      'build/review/$name.png',
-    ).writeAsBytes(data!.buffer.asUint8List());
-  });
-}
-
-/// 화면을 직접 여는 테스트와 별개로, 실제 역할별 라우터와 하단 탭을 통과한다.
-Future<void> _openApp(WidgetTester tester, UserRole role) async {
-  tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = const Size(390, 844);
-  addTearDown(tester.view.reset);
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: samples(role: role),
-      child: Consumer(
-        builder: (_, ref, _) => RepaintBoundary(
-          key: _frame,
-          child: MaterialApp.router(
-            debugShowCheckedModeBanner: false,
-            theme: AppTheme.light,
-            routerConfig: ref.watch(appRouterProvider),
-          ),
-        ),
-      ),
-    ),
-  );
-  await tester.pumpAndSettle();
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(() async {
-    // 테스트 기본 글꼴은 글자마다 폭이 같아 실제 휴대폰의 한글 줄바꿈을 확인할 수 없다.
-    for (final entry in {
-      'Pretendard': 'assets/fonts/PretendardVariable.ttf',
-      'MaterialIcons': 'fonts/MaterialIcons-Regular.otf',
-    }.entries) {
-      await (FontLoader(
-        entry.key,
-      )..addFont(rootBundle.load(entry.value))).load();
-    }
-  });
+  setUpAll(loadReviewFonts);
 
   test('서버 수업 시각은 표시한 시작과 종료 분에 맞추어 상태가 바뀐다', () {
     final row = sampleBooking('테스트', 14, SessionStatus.scheduled);
@@ -212,7 +154,7 @@ void main() {
     );
     expect(find.text('직전 45kg × 8회'), findsOneWidget);
     expect(find.text('9'), findsOneWidget);
-    await _capture(tester, 'sets');
+    await captureReview(tester, 'sets');
     await tester.enterText(find.byType(TextField).first, '벤치프레스');
     await tester.pumpAndSettle();
     expect(find.text('직전 45kg × 8회'), findsNothing);
@@ -220,9 +162,9 @@ void main() {
   });
 
   testWidgets('회원은 홈부터 기록과 변화 추이로 이동한 뒤 밝은 홈으로 복귀한다', (tester) async {
-    await _openApp(tester, UserRole.member);
+    await openReviewApp(tester, UserRole.member);
     expect(find.text('16:00 PT'), findsOneWidget);
-    await _capture(tester, 'member');
+    await captureReview(tester, 'member');
     await tester.tap(find.text('기록'));
     await tester.pumpAndSettle();
     expect(
@@ -235,7 +177,7 @@ void main() {
       Theme.of(tester.element(find.text('변화 추이'))).brightness,
       Brightness.dark,
     );
-    await _capture(tester, 'progress');
+    await captureReview(tester, 'progress');
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.tap(find.text('홈'));
@@ -250,25 +192,25 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('15:50'));
     await tester.pumpAndSettle();
-    await _capture(tester, 'request');
+    await captureReview(tester, 'request');
   });
 
   testWidgets('트레이너 홈에서 같은 날짜의 일정으로 이동한다', (tester) async {
-    await _openApp(tester, UserRole.trainer);
+    await openReviewApp(tester, UserRole.trainer);
     expect(find.text('이서윤님 수업 기록'), findsOneWidget);
     expect(find.text('미작성'), findsOneWidget);
-    await _capture(tester, 'trainer');
+    await captureReview(tester, 'trainer');
     await tester.tap(find.text('일정'));
     await tester.pumpAndSettle();
     expect(find.text('기록 대기'), findsOneWidget);
-    await _capture(tester, 'calendar');
+    await captureReview(tester, 'calendar');
     await tester.tap(find.text('근무 시간'));
     await tester.pumpAndSettle();
-    await _capture(tester, 'hours');
+    await captureReview(tester, 'hours');
   });
 
   testWidgets('전체 승인 대기에서 다른 날짜를 선택하면 해당 회원의 신청을 검토한다', (tester) async {
-    await _openApp(tester, UserRole.trainer);
+    await openReviewApp(tester, UserRole.trainer);
     await tester.tap(find.text('예약 승인'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('박민우'));
@@ -322,7 +264,7 @@ void main() {
         } else {
           expect(find.text('전체 승인 대기 2건'), findsOneWidget);
         }
-        await _capture(tester, '${name}_dark');
+        await captureReview(tester, '${name}_dark');
       });
     }
     testWidgets('$name 화면은 폭 320과 큰 글자에서도 표시된다', (tester) async {

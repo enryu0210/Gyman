@@ -14,6 +14,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
 
 import '../../../core/widgets/app_shell_scaffold.dart';
 import '../../../core/theme/app_theme.dart';
@@ -51,29 +52,29 @@ class MemberShell extends ConsumerWidget {
         onTabSelected: _goBranch,
         tabs: [
           const AppShellTab(
-            icon: Icons.home_outlined,
-            selectedIcon: Icons.home,
+            icon: PhosphorIconsRegular.house,
+            selectedIcon: PhosphorIconsFill.house,
             label: '홈',
           ),
           const AppShellTab(
-            icon: Icons.event_outlined,
-            selectedIcon: Icons.event,
+            icon: PhosphorIconsRegular.calendarBlank,
+            selectedIcon: PhosphorIconsFill.calendarBlank,
             label: '일정',
           ),
           const AppShellTab(
-            icon: Icons.fitness_center_outlined,
-            selectedIcon: Icons.fitness_center,
+            icon: PhosphorIconsRegular.barbell,
+            selectedIcon: PhosphorIconsFill.barbell,
             label: '기록',
           ),
           AppShellTab(
-            icon: Icons.chat_bubble_outline,
-            selectedIcon: Icons.chat_bubble,
+            icon: PhosphorIconsRegular.chatCircle,
+            selectedIcon: PhosphorIconsFill.chatCircle,
             label: '채팅',
             badgeCount: unreadChats,
           ),
           AppShellTab(
-            icon: Icons.person_outline,
-            selectedIcon: Icons.person,
+            icon: PhosphorIconsRegular.user,
+            selectedIcon: PhosphorIconsFill.user,
             label: '내 정보',
             badgeCount: unreadNotices,
           ),

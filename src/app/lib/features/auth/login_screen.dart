@@ -553,8 +553,10 @@ class _SocialConsentNotice extends StatelessWidget {
           style: style,
           textAlign: TextAlign.center,
         ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        // 글자 확대 시 두 약관 링크가 화면 밖으로 밀리지 않게 버튼 단위로 줄을 바꾼다.
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 4,
           children: [
             TextButton(
               onPressed: () => context.push(LegalDoc.terms.route),
@@ -564,7 +566,6 @@ class _SocialConsentNotice extends StatelessWidget {
               ),
               child: const Text('이용약관'),
             ),
-            Text('·', style: style),
             TextButton(
               onPressed: () => context.push(LegalDoc.privacy.route),
               style: TextButton.styleFrom(

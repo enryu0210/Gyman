@@ -8,6 +8,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/util/date_format_ko.dart';
@@ -62,7 +63,7 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
         actions: [
           IconButton(
             tooltip: '설정',
-            icon: const Icon(Icons.settings_outlined),
+            icon: const Icon(PhosphorIconsRegular.gear),
             // 설정(문의·약관·탈퇴·로그아웃)으로 push — 뒤로가기로 홈 복귀.
             onPressed: () => context.push('/settings'),
           ),
@@ -210,7 +211,7 @@ class _InboxCard extends ConsumerWidget {
           children: [
             if (unreadChats > 0)
               _InboxRow(
-                icon: Icons.chat_bubble_outline,
+                icon: PhosphorIconsRegular.chatCircle,
                 title: '트레이너 메시지 $unreadChats건',
                 subtitle: '읽지 않은 대화가 있어요.',
                 // 채팅은 탭 루트 → go(셸 위에 같은 화면을 겹쳐 쌓지 않는다).
@@ -220,7 +221,7 @@ class _InboxCard extends ConsumerWidget {
               const Divider(height: 1, indent: 16, endIndent: 16),
             if (unreadNotices.isNotEmpty)
               _InboxRow(
-                icon: Icons.campaign_outlined,
+                icon: PhosphorIconsRegular.bell,
                 title: unreadNotices.length == 1
                     ? memberNoticeLabel(unreadNotices.first.triggerType)
                     : '새 안내 ${unreadNotices.length}건',
@@ -662,14 +663,14 @@ class _MenuCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = <AppMenuItem>[
       AppMenuItem(
-        icon: Icons.edit_note_outlined,
+        icon: PhosphorIconsDuotone.notebook,
         label: '셀프 운동 기록',
         highlight: highlightSelfLog,
         onTap: () => context.push('/member/self-log'),
       ),
       AppMenuItem(
-        // 변화 "추이" = 우상향 성장 → show_chart(밋밋한 꺾은선)보다 trending_up 이 의도가 분명.
-        icon: Icons.trending_up,
+        // 체지방률처럼 낮아질 수도 있는 지표를 함께 보므로 상승 방향을 고정하지 않는다.
+        icon: PhosphorIconsDuotone.chartLine,
         label: '변화 추이',
         onTap: () => context.push('/member/records/progress'),
       ),

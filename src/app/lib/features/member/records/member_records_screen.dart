@@ -14,6 +14,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
 
 import '../../../core/util/date_format_ko.dart';
 import '../../../core/widgets/async_state_views.dart';
@@ -36,13 +37,13 @@ class MemberRecordsScreen extends ConsumerWidget {
           // 기록·변화 추이"). PT 없는 날의 운동도 같은 탭에서 이어지도록.
           IconButton(
             tooltip: '셀프 운동 기록',
-            icon: const Icon(Icons.edit_note_outlined),
+            icon: const Icon(PhosphorIconsRegular.notebook),
             onPressed: () => context.push('/member/self-log'),
           ),
           // 변화 추이 — push(뒤로가기가 기록 화면으로).
           IconButton(
             tooltip: '변화 추이',
-            icon: const Icon(Icons.show_chart),
+            icon: const Icon(PhosphorIconsRegular.chartLine),
             onPressed: () => context.push('/member/records/progress'),
           ),
         ],
@@ -56,7 +57,7 @@ class MemberRecordsScreen extends ConsumerWidget {
         data: (records) {
           if (records.isEmpty) {
             return const AppEmptyView(
-              icon: Icons.fitness_center,
+              icon: PhosphorIconsRegular.barbell,
               message: '아직 기록된 수업이 없습니다.\n수업을 진행하면 여기에서 운동 내용을 볼 수 있어요.',
             );
           }
@@ -108,7 +109,11 @@ class _RecordCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(Icons.fitness_center, size: 18, color: colors.primary),
+                  Icon(
+                    PhosphorIconsRegular.barbell,
+                    size: 18,
+                    color: colors.primary,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(

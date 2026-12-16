@@ -5,7 +5,7 @@
 /// ([startRecordFlow] 참고).
 ///
 /// **AI 검수는 탭에 두지 않는다.** 항상 처리해야 하는 핵심 업무처럼 보이면 안 되는
-/// 기능이라, 홈의 "처리할 일"에서만 진입한다(계획서 §3.1 마지막 문단).
+/// 기능이라 홈의 바로가기와 대기가 있을 때 보이는 처리할 일에서 진입한다.
 ///
 /// **상태 보존:** [StatefulShellRoute.indexedStack] 이 탭별 Navigator 를 살려 두므로
 /// 탭을 오갔다 돌아와도 스크롤 위치와 목록 상태가 그대로다(계획서 §4.2).
@@ -14,6 +14,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
 
 import '../../../core/widgets/app_shell_scaffold.dart';
 import '../chat/trainer_chat_providers.dart';
@@ -44,7 +45,7 @@ class TrainerShell extends ConsumerWidget {
       currentIndex: navigationShell.currentIndex,
       onTabSelected: _goBranch,
       centerAction: AppShellAction(
-        icon: Icons.edit_note_outlined,
+        icon: PhosphorIconsRegular.userList,
         label: '회원 선택',
         onTap: () => startRecordFlow(
           context,
@@ -55,24 +56,24 @@ class TrainerShell extends ConsumerWidget {
       ),
       tabs: [
         const AppShellTab(
-          icon: Icons.home_outlined,
-          selectedIcon: Icons.home,
+          icon: PhosphorIconsRegular.house,
+          selectedIcon: PhosphorIconsFill.house,
           label: '홈',
         ),
         const AppShellTab(
-          icon: Icons.groups_outlined,
-          selectedIcon: Icons.groups,
+          icon: PhosphorIconsRegular.usersThree,
+          selectedIcon: PhosphorIconsFill.usersThree,
           label: '회원',
         ),
         AppShellTab(
-          icon: Icons.event_outlined,
-          selectedIcon: Icons.event,
+          icon: PhosphorIconsRegular.calendarBlank,
+          selectedIcon: PhosphorIconsFill.calendarBlank,
           label: '일정',
           badgeCount: pendingRequests,
         ),
         AppShellTab(
-          icon: Icons.chat_bubble_outline,
-          selectedIcon: Icons.chat_bubble,
+          icon: PhosphorIconsRegular.chatCircle,
+          selectedIcon: PhosphorIconsFill.chatCircle,
           label: '채팅',
           badgeCount: unreadChats,
         ),

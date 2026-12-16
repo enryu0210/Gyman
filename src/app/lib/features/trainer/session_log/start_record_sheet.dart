@@ -18,6 +18,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
 
 import '../../../core/util/date_format_ko.dart';
 import '../../../core/widgets/async_state_views.dart';
@@ -175,10 +176,12 @@ class _SheetBody extends ConsumerWidget {
           ),
           data: (members) {
             if (members.isEmpty) {
-              return _EmptyMembersHint(onOpenMembersTab: () {
-                Navigator.of(context).pop();
-                onOpenMembersTab();
-              });
+              return _EmptyMembersHint(
+                onOpenMembersTab: () {
+                  Navigator.of(context).pop();
+                  onOpenMembersTab();
+                },
+              );
             }
             // 타이핑에 반응하는 건 이 목록뿐 — 시트 전체를 setState 로 다시 그리면
             // 무겁고 한글 IME 조합에도 불리하다(CLAUDE.md UI 패턴).
@@ -192,8 +195,8 @@ class _SheetBody extends ConsumerWidget {
                     child: Text(
                       '"${value.text.trim()}" 와 일치하는 회원이 없습니다.',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   );
                 }
@@ -270,8 +273,9 @@ class _TodaySessionRow extends StatelessWidget {
               item.memo!,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: colors.onSurfaceVariant),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
             ),
       trailing: TodayStateChip(state: item.state),
       onTap: onTap,
@@ -311,11 +315,12 @@ class _MemberRow extends StatelessWidget {
               member.goal!,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: colors.onSurfaceVariant),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
             )
           : null,
-      trailing: Icon(Icons.edit_note_outlined, color: colors.outline),
+      trailing: Icon(PhosphorIconsRegular.notePencil, color: colors.outline),
       onTap: onTap,
     );
   }
@@ -335,10 +340,7 @@ class _EmptyMembersHint extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            '등록된 회원이 없습니다.',
-            style: theme.textTheme.bodyMedium,
-          ),
+          Text('등록된 회원이 없습니다.', style: theme.textTheme.bodyMedium),
           const SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: onOpenMembersTab,

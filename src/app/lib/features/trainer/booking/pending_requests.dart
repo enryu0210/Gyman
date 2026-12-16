@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
 
 import '../../../core/widgets/async_state_views.dart';
 import '../../booking/booking_time.dart';
@@ -33,7 +34,10 @@ class PendingRequests extends ConsumerWidget {
               color: style.bg,
               borderRadius: BorderRadius.circular(14),
               child: ListTile(
-                leading: Icon(Icons.pending_actions_outlined, color: style.fg),
+                leading: Icon(
+                  PhosphorIconsRegular.calendarCheck,
+                  color: style.fg,
+                ),
                 title: Text(
                   '전체 승인 대기 ${requests.length}건',
                   style: TextStyle(color: style.fg),
