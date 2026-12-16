@@ -1,0 +1,196 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 920 974" width="920" height="974" color="#16181D" font-family="Pretendard, Apple SD Gothic Neo, Malgun Gothic, Noto Sans KR, sans-serif" role="img" aria-labelledby="title desc">
+  <title id="title">Gyman 바로가기 아이콘 비교</title>
+  <desc id="desc">회원과 트레이너의 여섯 기능을 세 가지 스타일로 비교했다. 아래는 회원의 2열 카드와 가로형 버튼, 트레이너의 처리할 일, 두 역할의 하단 메뉴 예시다.</desc>
+  <!-- 같은 아이콘이 서로 다른 크기로 쓰일 때도 도형을 유지하기 위해 원본 좌표계를 공유한다. -->
+  <defs>
+    <g id="notebook-duotone" fill="currentColor"><path d="M80,40V216H48a8,8,0,0,1-8-8V48a8,8,0,0,1,8-8Z" opacity="0.2"/><path d="M184,112a8,8,0,0,1-8,8H112a8,8,0,0,1,0-16h64A8,8,0,0,1,184,112Zm-8,24H112a8,8,0,0,0,0,16h64a8,8,0,0,0,0-16Zm48-88V208a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V48A16,16,0,0,1,48,32H208A16,16,0,0,1,224,48ZM48,208H72V48H48Zm160,0V48H88V208H208Z"/></g>
+    <g id="chart-line-duotone" fill="currentColor"><path d="M224,64V208H32V48H208A16,16,0,0,1,224,64Z" opacity="0.2"/><path d="M232,208a8,8,0,0,1-8,8H32a8,8,0,0,1-8-8V48a8,8,0,0,1,16,0v94.37L90.73,98a8,8,0,0,1,10.07-.38l58.81,44.11L218.73,90a8,8,0,1,1,10.54,12l-64,56a8,8,0,0,1-10.07.38L96.39,114.29,40,163.63V200H224A8,8,0,0,1,232,208Z"/></g>
+    <g id="calendar-check-duotone" fill="currentColor"><path d="M216,48V88H40V48a8,8,0,0,1,8-8H208A8,8,0,0,1,216,48Z" opacity="0.2"/><path d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Zm-38.34-85.66a8,8,0,0,1,0,11.32l-48,48a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L116,164.69l42.34-42.35A8,8,0,0,1,169.66,122.34Z"/></g>
+    <g id="note-pencil-duotone" fill="currentColor"><path d="M200,88l-72,72H96V128l72-72Z" opacity="0.2"/><path d="M229.66,58.34l-32-32a8,8,0,0,0-11.32,0l-96,96A8,8,0,0,0,88,128v32a8,8,0,0,0,8,8h32a8,8,0,0,0,5.66-2.34l96-96A8,8,0,0,0,229.66,58.34ZM124.69,152H104V131.31l64-64L188.69,88ZM200,76.69,179.31,56,192,43.31,212.69,64ZM224,128v80a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V48A16,16,0,0,1,48,32h80a8,8,0,0,1,0,16H48V208H208V128a8,8,0,0,1,16,0Z"/></g>
+    <g id="file-magnifying-glass-duotone" fill="currentColor"><path d="M208,88H152V32Z" opacity="0.2"/><path d="M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Zm-45.54-48.85a36.05,36.05,0,1,0-11.31,11.31l11.19,11.2a8,8,0,0,0,11.32-11.32ZM104,148a20,20,0,1,1,20,20A20,20,0,0,1,104,148Z"/></g>
+    <g id="user-list-duotone" fill="currentColor"><path d="M120,104A40,40,0,1,1,80,64,40,40,0,0,1,120,104Z" opacity="0.2"/><path d="M152,80a8,8,0,0,1,8-8h88a8,8,0,0,1,0,16H160A8,8,0,0,1,152,80Zm96,40H160a8,8,0,0,0,0,16h88a8,8,0,0,0,0-16Zm0,48H184a8,8,0,0,0,0,16h64a8,8,0,0,0,0-16Zm-96.25,22a8,8,0,0,1-5.76,9.74,7.55,7.55,0,0,1-2,.26,8,8,0,0,1-7.75-6c-6.16-23.94-30.34-42-56.25-42s-50.09,18.05-56.25,42a8,8,0,0,1-15.5-4c5.59-21.71,21.84-39.29,42.46-48a48,48,0,1,1,58.58,0C129.91,150.71,146.16,168.29,151.75,190ZM80,136a32,32,0,1,0-32-32A32,32,0,0,0,80,136Z"/></g>
+    <g id="notebook-fill" fill="currentColor"><path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM80,208H48V48H80Zm96-56H112a8,8,0,0,1,0-16h64a8,8,0,0,1,0,16Zm0-32H112a8,8,0,0,1,0-16h64a8,8,0,0,1,0,16Z"/></g>
+    <g id="chart-line-fill" fill="currentColor"><path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM200,176a8,8,0,0,1,0,16H56a8,8,0,0,1-8-8V72a8,8,0,0,1,16,0v62.92l34.88-29.07a8,8,0,0,1,9.56-.51l43,28.69,43.41-36.18a8,8,0,0,1,10.24,12.3l-48,40a8,8,0,0,1-9.56.51l-43-28.69L64,155.75V176Z"/></g>
+    <g id="calendar-check-fill" fill="currentColor"><path d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM169.66,133.66l-48,48a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L116,164.69l42.34-42.35a8,8,0,0,1,11.32,11.32ZM48,80V48H72v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80Z"/></g>
+    <g id="note-pencil-fill" fill="currentColor"><path d="M224,128v80a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V48A16,16,0,0,1,48,32h80a8,8,0,0,1,0,16H48V208H208V128a8,8,0,0,1,16,0Zm5.66-58.34-96,96A8,8,0,0,1,128,168H96a8,8,0,0,1-8-8V128a8,8,0,0,1,2.34-5.66l96-96a8,8,0,0,1,11.32,0l32,32A8,8,0,0,1,229.66,69.66Zm-17-5.66L192,43.31,179.31,56,200,76.69Z"/></g>
+    <g id="file-magnifying-glass-fill" fill="currentColor"><path d="M144,148a20,20,0,1,1-20-20A20,20,0,0,1,144,148Zm72-60V216a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V40A16,16,0,0,1,56,24h96a8,8,0,0,1,5.66,2.34l56,56A8,8,0,0,1,216,88Zm-50.34,90.34-11.2-11.19a36.05,36.05,0,1,0-11.31,11.31l11.19,11.2a8,8,0,0,0,11.32-11.32ZM196,88,152,44V88Z"/></g>
+    <g id="user-list-fill" fill="currentColor"><path d="M152,80a8,8,0,0,1,8-8h88a8,8,0,0,1,0,16H160A8,8,0,0,1,152,80Zm96,40H160a8,8,0,0,0,0,16h88a8,8,0,0,0,0-16Zm0,48H184a8,8,0,0,0,0,16h64a8,8,0,0,0,0-16ZM109.29,142a48,48,0,1,0-58.58,0c-20.62,8.73-36.87,26.3-42.46,48A8,8,0,0,0,16,200H144a8,8,0,0,0,7.75-10C146.16,168.29,129.91,150.72,109.29,142Z"/></g>
+    <g id="house-fill" fill="currentColor"><path d="M224,120v96a8,8,0,0,1-8,8H160a8,8,0,0,1-8-8V164a4,4,0,0,0-4-4H108a4,4,0,0,0-4,4v52a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V120a16,16,0,0,1,4.69-11.31l80-80a16,16,0,0,1,22.62,0l80,80A16,16,0,0,1,224,120Z"/></g>
+    <g id="calendar-check" fill="currentColor"><path d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Zm-38.34-85.66a8,8,0,0,1,0,11.32l-48,48a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L116,164.69l42.34-42.35A8,8,0,0,1,169.66,122.34Z"/></g>
+    <g id="note-pencil" fill="currentColor"><path d="M229.66,58.34l-32-32a8,8,0,0,0-11.32,0l-96,96A8,8,0,0,0,88,128v32a8,8,0,0,0,8,8h32a8,8,0,0,0,5.66-2.34l96-96A8,8,0,0,0,229.66,58.34ZM124.69,152H104V131.31l64-64L188.69,88ZM200,76.69,179.31,56,192,43.31,212.69,64ZM224,128v80a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V48A16,16,0,0,1,48,32h80a8,8,0,0,1,0,16H48V208H208V128a8,8,0,0,1,16,0Z"/></g>
+    <g id="file-magnifying-glass" fill="currentColor"><path d="M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Zm-45.54-48.85a36.05,36.05,0,1,0-11.31,11.31l11.19,11.2a8,8,0,0,0,11.32-11.32ZM104,148a20,20,0,1,1,20,20A20,20,0,0,1,104,148Z"/></g>
+    <g id="user-list" fill="currentColor"><path d="M152,80a8,8,0,0,1,8-8h88a8,8,0,0,1,0,16H160A8,8,0,0,1,152,80Zm96,40H160a8,8,0,0,0,0,16h88a8,8,0,0,0,0-16Zm0,48H184a8,8,0,0,0,0,16h64a8,8,0,0,0,0-16Zm-96.25,22a8,8,0,0,1-5.76,9.74,7.55,7.55,0,0,1-2,.26,8,8,0,0,1-7.75-6c-6.16-23.94-30.34-42-56.25-42s-50.09,18.05-56.25,42a8,8,0,0,1-15.5-4c5.59-21.71,21.84-39.29,42.46-48a48,48,0,1,1,58.58,0C129.91,150.71,146.16,168.29,151.75,190ZM80,136a32,32,0,1,0-32-32A32,32,0,0,0,80,136Z"/></g>
+    <g id="users-three" fill="currentColor"><path d="M244.8,150.4a8,8,0,0,1-11.2-1.6A51.6,51.6,0,0,0,192,128a8,8,0,0,1-7.37-4.89,8,8,0,0,1,0-6.22A8,8,0,0,1,192,112a24,24,0,1,0-23.24-30,8,8,0,1,1-15.5-4A40,40,0,1,1,219,117.51a67.94,67.94,0,0,1,27.43,21.68A8,8,0,0,1,244.8,150.4ZM190.92,212a8,8,0,1,1-13.84,8,57,57,0,0,0-98.16,0,8,8,0,1,1-13.84-8,72.06,72.06,0,0,1,33.74-29.92,48,48,0,1,1,58.36,0A72.06,72.06,0,0,1,190.92,212ZM128,176a32,32,0,1,0-32-32A32,32,0,0,0,128,176ZM72,120a8,8,0,0,0-8-8A24,24,0,1,1,87.24,82a8,8,0,1,0,15.5-4A40,40,0,1,0,37,117.51,67.94,67.94,0,0,0,9.6,139.19a8,8,0,1,0,12.8,9.61A51.6,51.6,0,0,1,64,128,8,8,0,0,0,72,120Z"/></g>
+    <g id="calendar-blank" fill="currentColor"><path d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Z"/></g>
+    <g id="chat-circle" fill="currentColor"><path d="M128,24A104,104,0,0,0,36.18,176.88L24.83,210.93a16,16,0,0,0,20.24,20.24l34.05-11.35A104,104,0,1,0,128,24Zm0,192a87.87,87.87,0,0,1-44.06-11.81,8,8,0,0,0-6.54-.67L40,216,52.47,178.6a8,8,0,0,0-.66-6.54A88,88,0,1,1,128,216Z"/></g>
+    <g id="barbell" fill="currentColor"><path d="M248,120h-8V88a16,16,0,0,0-16-16H208V64a16,16,0,0,0-16-16H168a16,16,0,0,0-16,16v56H104V64A16,16,0,0,0,88,48H64A16,16,0,0,0,48,64v8H32A16,16,0,0,0,16,88v32H8a8,8,0,0,0,0,16h8v32a16,16,0,0,0,16,16H48v8a16,16,0,0,0,16,16H88a16,16,0,0,0,16-16V136h48v56a16,16,0,0,0,16,16h24a16,16,0,0,0,16-16v-8h16a16,16,0,0,0,16-16V136h8a8,8,0,0,0,0-16ZM32,168V88H48v80Zm56,24H64V64H88V192Zm104,0H168V64h24V175.82c0,.06,0,.12,0,.18s0,.12,0,.18V192Zm32-24H208V88h16Z"/></g>
+    <g id="user" fill="currentColor"><path d="M230.92,212c-15.23-26.33-38.7-45.21-66.09-54.16a72,72,0,1,0-73.66,0C63.78,166.78,40.31,185.66,25.08,212a8,8,0,1,0,13.85,8c18.84-32.56,52.14-52,89.07-52s70.23,19.44,89.07,52a8,8,0,1,0,13.85-8ZM72,96a56,56,0,1,1,56,56A56.06,56.06,0,0,1,72,96Z"/></g>
+    <g id="lucide-notebook-text" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h4" /><path d="M2 10h4" /><path d="M2 14h4" /><path d="M2 18h4" /><rect width="16" height="20" x="4" y="2" rx="2" /><path d="M9.5 8h5" /><path d="M9.5 12H16" /><path d="M9.5 16H14" /></g>
+    <g id="lucide-chart-line" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16" /><path d="m19 9-5 5-4-4-3 3" /></g>
+    <g id="lucide-calendar-check" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v3" /><path d="M16 2v3" /><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 9h18" /><path d="m9 15 2 2 4-4" /></g>
+    <g id="lucide-square-pen" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z" /></g>
+    <g id="lucide-file-search" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /><path d="M14 2v5a1 1 0 0 0 1 1h5" /><circle cx="11.5" cy="14.5" r="2.5" /><path d="M13.3 16.3 15 18" /></g>
+    <g id="lucide-user-round-search" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="5" /><path d="M2 21a8 8 0 0 1 10.434-7.62" /><circle cx="18" cy="18" r="3" /><path d="m22 22-1.9-1.9" /></g>
+  </defs>
+  <rect x="0" y="0" width="920" height="974" rx="0" fill="#F4F5F2" stroke="none"/>
+  <g aria-label="바로가기 아이콘 비교">
+    <rect x="0" y="0" width="920" height="103" rx="0" fill="#16181D" stroke="none"/>
+    <text x="36" y="36" font-size="14" font-weight="700" fill="#C6FF00" text-anchor="start">GYMAN    /    DESIGN REVIEW</text>
+    <text x="36" y="78" font-size="30" font-weight="800" fill="white" text-anchor="start">바로가기 아이콘 비교</text>
+    <text x="884" y="76" font-size="14" font-weight="600" fill="#D6DAD6" text-anchor="end">탐색안     ·     2026. 12. 16</text>
+  </g>
+  <g aria-label="기능별 후보">
+    <text x="56" y="158" font-size="14" font-weight="600" fill="#565F5C" text-anchor="start">스타일   /   28 px</text>
+    <text x="276" y="158" font-size="14" font-weight="700" fill="#16181D" text-anchor="middle">셀프 운동 기록</text>
+    <text x="387" y="158" font-size="14" font-weight="700" fill="#16181D" text-anchor="middle">변화 추이</text>
+    <text x="498" y="158" font-size="14" font-weight="700" fill="#16181D" text-anchor="middle">예약 승인</text>
+    <text x="609" y="158" font-size="14" font-weight="700" fill="#16181D" text-anchor="middle">미작성</text>
+    <text x="720" y="158" font-size="14" font-weight="700" fill="#16181D" text-anchor="middle">AI 검수</text>
+    <text x="831" y="158" font-size="14" font-weight="700" fill="#16181D" text-anchor="middle">회원 선택</text>
+  </g>
+  <g aria-label="Lucide">
+    <rect x="36" y="180" width="848" height="62" rx="14" fill="#fff" stroke="#E0E4DD"/>
+    <text x="56" y="217" font-size="17" font-weight="700" fill="#16181D" text-anchor="start">Lucide</text>
+    <use xlink:href="#lucide-notebook-text" transform="translate(262 197) scale(1.1666667)"/>
+    <use xlink:href="#lucide-chart-line" transform="translate(373 197) scale(1.1666667)"/>
+    <use xlink:href="#lucide-calendar-check" transform="translate(484 197) scale(1.1666667)"/>
+    <use xlink:href="#lucide-square-pen" transform="translate(595 197) scale(1.1666667)"/>
+    <use xlink:href="#lucide-file-search" transform="translate(706 197) scale(1.1666667)"/>
+    <use xlink:href="#lucide-user-round-search" transform="translate(817 197) scale(1.1666667)"/>
+  </g>
+  <g aria-label="Phosphor Duotone">
+    <rect x="36" y="249" width="848" height="62" rx="14" fill="#F1FBD6" stroke="#C5E58E"/>
+    <text x="56" y="286" font-size="17" font-weight="700" fill="#16181D" text-anchor="start">Phosphor Duotone</text>
+    <use xlink:href="#notebook-duotone" transform="translate(262 266) scale(0.109375)"/>
+    <use xlink:href="#chart-line-duotone" transform="translate(373 266) scale(0.109375)"/>
+    <use xlink:href="#calendar-check-duotone" transform="translate(484 266) scale(0.109375)"/>
+    <use xlink:href="#note-pencil-duotone" transform="translate(595 266) scale(0.109375)"/>
+    <use xlink:href="#file-magnifying-glass-duotone" transform="translate(706 266) scale(0.109375)"/>
+    <use xlink:href="#user-list-duotone" transform="translate(817 266) scale(0.109375)"/>
+  </g>
+  <g aria-label="Phosphor Fill">
+    <rect x="36" y="318" width="848" height="62" rx="14" fill="#fff" stroke="#E0E4DD"/>
+    <text x="56" y="355" font-size="17" font-weight="700" fill="#16181D" text-anchor="start">Phosphor Fill</text>
+    <use xlink:href="#notebook-fill" transform="translate(262 335) scale(0.109375)"/>
+    <use xlink:href="#chart-line-fill" transform="translate(373 335) scale(0.109375)"/>
+    <use xlink:href="#calendar-check-fill" transform="translate(484 335) scale(0.109375)"/>
+    <use xlink:href="#note-pencil-fill" transform="translate(595 335) scale(0.109375)"/>
+    <use xlink:href="#file-magnifying-glass-fill" transform="translate(706 335) scale(0.109375)"/>
+    <use xlink:href="#user-list-fill" transform="translate(817 335) scale(0.109375)"/>
+  </g>
+  <g aria-label="회원 바로가기 배치">
+    <text x="36" y="442" font-size="22" font-weight="800" fill="#16181D" text-anchor="start">회원 바로가기</text>
+    <text x="884" y="441" font-size="14" font-weight="600" fill="#565F5C" text-anchor="end">Phosphor Duotone    ·    390 px 화면 예시</text>
+    <text x="52" y="501" font-size="16" font-weight="700" fill="#16181D" text-anchor="start">A    카드형</text>
+    <text x="162" y="501" font-size="14" font-weight="500" fill="#565F5C" text-anchor="start">아이콘 위, 이름 아래</text>
+    <rect x="52" y="523" width="173" height="110" rx="16" fill="white" stroke="#E0E4DD"/>
+    <rect x="66" y="537" width="44" height="44" rx="12" fill="#F1F2F1" stroke="none"/>
+    <use xlink:href="#notebook-duotone" transform="translate(74 545) scale(0.109375)"/>
+    <text x="66" y="612" font-size="16" font-weight="700" fill="#16181D" text-anchor="start">셀프 운동 기록</text>
+    <rect x="237" y="523" width="173" height="110" rx="16" fill="white" stroke="#E0E4DD"/>
+    <rect x="251" y="537" width="44" height="44" rx="12" fill="#F1F2F1" stroke="none"/>
+    <use xlink:href="#chart-line-duotone" transform="translate(259 545) scale(0.109375)"/>
+    <text x="251" y="612" font-size="16" font-weight="700" fill="#16181D" text-anchor="start">변화 추이</text>
+    <text x="510" y="501" font-size="16" font-weight="700" fill="#16181D" text-anchor="start">B    가로형</text>
+    <text x="620" y="501" font-size="14" font-weight="500" fill="#565F5C" text-anchor="start">아이콘과 이름을 한 줄에</text>
+    <rect x="510" y="523" width="173" height="62" rx="16" fill="white" stroke="#E0E4DD"/>
+    <use xlink:href="#notebook-duotone" transform="translate(523 540) scale(0.109375)"/>
+    <text x="561" y="560" font-size="15" font-weight="700" fill="#16181D" text-anchor="start">셀프 운동 기록</text>
+    <rect x="695" y="523" width="173" height="62" rx="16" fill="white" stroke="#E0E4DD"/>
+    <use xlink:href="#chart-line-duotone" transform="translate(708 540) scale(0.109375)"/>
+    <text x="746" y="560" font-size="15" font-weight="700" fill="#16181D" text-anchor="start">변화 추이</text>
+  </g>
+  <g aria-label="가로형으로 남는 높이">
+    <text x="510" y="620" font-size="14" font-weight="500" fill="#565F5C" text-anchor="start">예시 높이 110 → 62 px  ·  글자 확대 시 줄바꿈 필요</text>
+  </g>
+  <rect x="36" y="668" width="848" height="1" rx="0" fill="#E0E4DD" stroke="none"/>
+  <g aria-label="같은 아이콘의 다른 쓰임">
+    <text x="36" y="714" font-size="20" font-weight="800" fill="#16181D" text-anchor="start">회원 하단 탭</text>
+    <text x="36" y="748" font-size="14" font-weight="500" fill="#565F5C" text-anchor="start">덤벨은 PT 기록 탭에만 사용</text>
+    <rect x="36" y="777" width="390" height="70" rx="16" fill="white" stroke="#E0E4DD"/>
+    <g color="#16181D"><use xlink:href="#house-fill" transform="translate(63.5 788.5) scale(0.0898438)"/></g>
+    <text x="75" y="833" font-size="12" font-weight="700" fill="#16181D" text-anchor="middle">홈</text>
+    <g color="#565F5C"><use xlink:href="#calendar-blank" transform="translate(141.5 788.5) scale(0.0898438)"/></g>
+    <text x="153" y="833" font-size="12" font-weight="500" fill="#565F5C" text-anchor="middle">일정</text>
+    <g color="#565F5C"><use xlink:href="#barbell" transform="translate(219.5 788.5) scale(0.0898438)"/></g>
+    <text x="231" y="833" font-size="12" font-weight="500" fill="#565F5C" text-anchor="middle">기록</text>
+    <g color="#565F5C"><use xlink:href="#chat-circle" transform="translate(297.5 788.5) scale(0.0898438)"/></g>
+    <text x="309" y="833" font-size="12" font-weight="500" fill="#565F5C" text-anchor="middle">채팅</text>
+    <g color="#565F5C"><use xlink:href="#user" transform="translate(375.5 788.5) scale(0.0898438)"/></g>
+    <text x="387" y="833" font-size="12" font-weight="500" fill="#565F5C" text-anchor="middle">내 정보</text>
+    <text x="494" y="714" font-size="20" font-weight="800" fill="#16181D" text-anchor="start">트레이너 하단 탭</text>
+    <text x="494" y="748" font-size="14" font-weight="500" fill="#565F5C" text-anchor="start">사람과 목록은 회원 선택, 연필은 미작성</text>
+    <rect x="494" y="777" width="390" height="70" rx="16" fill="white" stroke="#E0E4DD"/>
+    <g color="#16181D"><use xlink:href="#house-fill" transform="translate(521.5 788.5) scale(0.0898438)"/></g>
+    <text x="533" y="833" font-size="12" font-weight="700" fill="#16181D" text-anchor="middle">홈</text>
+    <g color="#565F5C"><use xlink:href="#users-three" transform="translate(599.5 788.5) scale(0.0898438)"/></g>
+    <text x="611" y="833" font-size="12" font-weight="500" fill="#565F5C" text-anchor="middle">회원</text>
+    <rect x="666" y="785" width="46" height="30" rx="10" fill="#C6FF00" stroke="none"/>
+    <g color="#16181D"><use xlink:href="#user-list" transform="translate(679 790) scale(0.078125)"/></g>
+    <text x="689" y="833" font-size="12" font-weight="700" fill="#16181D" text-anchor="middle">회원 선택</text>
+    <g color="#565F5C"><use xlink:href="#calendar-blank" transform="translate(755.5 788.5) scale(0.0898438)"/></g>
+    <text x="767" y="833" font-size="12" font-weight="500" fill="#565F5C" text-anchor="middle">일정</text>
+    <g color="#565F5C"><use xlink:href="#chat-circle" transform="translate(833.5 788.5) scale(0.0898438)"/></g>
+    <text x="845" y="833" font-size="12" font-weight="500" fill="#565F5C" text-anchor="middle">채팅</text>
+  </g>
+  <g aria-label="트레이너가 처리할 일 예시">
+    <text x="36" y="892" fill="#565F5C" font-size="14" font-weight="600">트레이너 홈에서 대기 건수가 있을 때</text>
+    <g transform="translate(-16 274)">
+      <rect x="510" y="596" width="111" height="37" rx="11" fill="white" stroke="#E0E4DD"/>
+      <use xlink:href="#calendar-check" transform="translate(519.5 606) scale(0.0664063)"/>
+      <text x="541" y="619.5" font-size="13" font-weight="600" fill="#16181D" text-anchor="start">예약 승인</text>
+      <rect x="593" y="606" width="19" height="17" rx="8.5" fill="#FFDBD7" stroke="none"/>
+      <text x="602.5" y="618.5" font-size="11" font-weight="700" fill="#860515" text-anchor="middle">2</text>
+      <rect x="629" y="596" width="98" height="37" rx="11" fill="white" stroke="#E0E4DD"/>
+      <use xlink:href="#note-pencil" transform="translate(638.5 606) scale(0.0664063)"/>
+      <text x="660" y="619.5" font-size="13" font-weight="600" fill="#16181D" text-anchor="start">미작성</text>
+      <rect x="699" y="606" width="19" height="17" rx="8.5" fill="#FFDBD7" stroke="none"/>
+      <text x="708.5" y="618.5" font-size="11" font-weight="700" fill="#860515" text-anchor="middle">1</text>
+      <rect x="735" y="596" width="100" height="37" rx="11" fill="white" stroke="#E0E4DD"/>
+      <use xlink:href="#file-magnifying-glass" transform="translate(744.5 606) scale(0.0664063)"/>
+      <text x="766" y="619.5" font-size="13" font-weight="600" fill="#16181D" text-anchor="start">AI 검수</text>
+      <rect x="807" y="606" width="19" height="17" rx="8.5" fill="#FFDBD7" stroke="none"/>
+      <text x="816.5" y="618.5" font-size="11" font-weight="700" fill="#860515" text-anchor="middle">3</text>
+    </g>
+  </g>
+  <text x="36" y="947" font-size="13" font-weight="600" fill="#565F5C" text-anchor="start">Lucide 1.92.0    /    Phosphor Icons 2.1.1</text>
+  <text x="884" y="947" font-size="13" font-weight="500" fill="#565F5C" text-anchor="end">아이콘 비교용 예시이며 실제 앱 화면과 다릅니다.</text>
+  <metadata>
+    <license xmlns="https://spdx.org/licenses/" name="MIT"><![CDATA[MIT License
+
+Copyright (c) 2023 Phosphor Icons
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.]]></license>
+    <license xmlns="https://spdx.org/licenses/" name="ISC"><![CDATA[ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.]]></license>
+  </metadata>
+</svg>
