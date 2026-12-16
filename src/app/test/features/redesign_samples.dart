@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gyman/core/util/clock_providers.dart';
 import 'package:gyman/domain/booking_hours.dart';
+import 'package:gyman/domain/models/body_measurement.dart';
 import 'package:gyman/domain/models/enums.dart';
 import 'package:gyman/domain/models/session.dart';
 import 'package:gyman/domain/models/session_record.dart';
@@ -20,6 +21,7 @@ import 'package:gyman/features/member/chat/member_chat_providers.dart';
 import 'package:gyman/features/member/home/member_home_providers.dart';
 import 'package:gyman/features/member/home/member_home_repository.dart';
 import 'package:gyman/features/member/notices/member_notices_providers.dart';
+import 'package:gyman/features/member/notices/member_notices_repository.dart';
 import 'package:gyman/features/member/notifications/pt_reminder_providers.dart';
 import 'package:gyman/features/member/progress/member_progress_providers.dart';
 import 'package:gyman/features/member/progress/member_progress_repository.dart';
@@ -110,6 +112,8 @@ List<Override> samples({
   bool isAdmin = false,
   int pendingReviews = 0,
   WorkingHoursRepository? hours,
+  List<MemberNotice> notices = const [],
+  List<BodyMeasurement> measurements = const [],
 }) {
   final next = sampleWeek[2].session;
   return [
@@ -138,7 +142,7 @@ List<Override> samples({
     pendingMessageReviewCountProvider.overrideWithValue(pendingReviews),
     trainerUnreadCountProvider.overrideWithValue(3),
     memberUnreadTotalProvider.overrideWith((ref) async => 2),
-    myNoticesProvider.overrideWith((ref) async => []),
+    myNoticesProvider.overrideWith((ref) async => notices),
     attendanceDataProvider.overrideWith(
       (ref) async => AttendanceData(
         ptByDay: {
@@ -151,7 +155,7 @@ List<Override> samples({
     memberHomeSummaryProvider.overrideWith(
       (ref) async => MemberHomeSummary(
         memberName: '이서윤',
-        recentMeasurements: [],
+        recentMeasurements: measurements,
         nextSession: next,
         todaySessions: [next],
         contracts: [
@@ -216,7 +220,7 @@ List<Override> samples({
     ).overrideWith((ref) async => sampleRecord(16, 9)),
     myProgressProvider.overrideWith(
       (ref) async => ProgressData(
-        measurements: [],
+        measurements: measurements,
         workouts: [
           for (final (index, weight) in [30, 35, 35, 40, 37, 42, 45].indexed)
             WorkoutEntry(

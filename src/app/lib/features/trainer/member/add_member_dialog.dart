@@ -200,7 +200,8 @@ class _OfflineConsentField extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final brightness = colors.brightness;
 
-    return Container(
+    // 동의 카드의 배경이 체크 항목의 터치 효과를 덮지 않도록 같은 층에 그린다.
+    return Ink(
       decoration: BoxDecoration(
         color: AppTheme.menuTileSurface(brightness),
         // 미확인 상태를 테두리로 드러낸다 — 등록을 막고 있는 항목이 무엇인지
@@ -247,7 +248,7 @@ class _AiConsentField extends StatelessWidget {
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).colorScheme.brightness;
 
-    return Container(
+    return Ink(
       decoration: BoxDecoration(
         color: AppTheme.menuTileSurface(brightness),
         border: Border.all(color: AppTheme.menuTileBorder(brightness)),

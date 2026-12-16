@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gyman · 기능별 화면 모음</title>
+  <style>
+    @font-face{font-family:Pretendard;src:local(Pretendard),url(../../../src/app/assets/fonts/PretendardVariable.ttf);font-display:swap}
+    *{box-sizing:border-box}
+    body{margin:0;color:#15181a;background:#f4f5f2;font:16px/1.5 Pretendard,"Malgun Gothic",sans-serif;word-break:keep-all}
+    button,input,a{font:inherit;color:inherit}
+    button,a{touch-action:manipulation}
+    button{cursor:pointer;border:0;background:none;padding:0}
+    button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #397cb5;outline-offset:3px}
+    main,.bar{max-width:1280px;width:92%;margin:auto}
+    header{background:#16181b;color:white}
+    .bar{display:flex;align-items:center;gap:10px;padding:18px 0}
+    .bar b{font-size:21px;letter-spacing:-.6px;margin-right:auto}
+    .bar time{font-size:14px;color:#ced1cb;font-variant-numeric:tabular-nums}
+    .bar a{color:#c3ff00;font-size:14px;text-underline-offset:4px}
+    h1{font-size:clamp(30px,4.6vw,50px);letter-spacing:-.05em;line-height:1.2;margin:40px 0 10px}
+    p{color:#565e58;margin:0}
+    nav{display:flex;flex-wrap:wrap;gap:8px;margin:26px 0 18px}
+    nav button,input{border-radius:10px;background:white;border:1px solid #dadeD9;min-height:42px;font-weight:600;padding:8px 14px}
+    nav button[aria-pressed=true]{background:#16181b;color:white;border-color:#16181b}
+    nav button[data-key=tour]{background:#c3ff00;color:#111;border-color:#b7ef00}
+    nav button[data-key=tour][aria-pressed=true]{box-shadow:inset 0 0 0 2px #16181b}
+    nav small{margin-left:7px;font-variant-numeric:tabular-nums;opacity:.75}
+    input{margin-left:auto;max-width:100%;font-weight:400;width:210px}
+    #summary{color:#525952;margin:0 0 16px;font-size:15px}
+    #grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px 24px}
+    #grid button{display:flex;flex-direction:column;text-align:left;min-width:0}
+    #grid img{display:block;width:100%;height:auto;aspect-ratio:390/844;border:1px solid #d7dbd5;border-radius:18px;box-shadow:0 4px 12px #00000008}
+    #grid button:hover img{outline:2px solid #16181b}
+    #grid small{font-size:13px;font-weight:600;margin:10px 0 2px;color:#576254}
+    #grid strong{letter-spacing:-.025em;font-size:18px}
+    footer{margin:44px 0 22px;border-top:1px solid #d5d9d4;padding:18px 0;color:#555d56;font-size:14px}
+    dialog{border:none;color:white;background:#181a1c;border-radius:18px;padding:12px;width:min(94vw,580px);max-width:100vw;max-height:98dvh}
+    dialog::backdrop{background:#0b0d0fe8}
+    dialog img{display:block;margin:4px auto;max-width:100%;max-height:calc(96dvh - 150px);border-radius:10px}
+    dialog a{color:#c3ff00;text-underline-offset:4px}
+    dialog div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    dialog button{padding:10px 12px;min-height:44px;background:#303337;border-radius:10px}
+    #caption{padding-left:6px;flex:1}
+    body:has(dialog[open]){overflow:hidden}
+    @media(max-width:1000px){#grid{grid-template-columns:repeat(3,minmax(0,1fr))}input{margin-left:0}}
+    @media(max-width:730px){#grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}#grid strong{font-size:15px}nav button{padding:7px 10px;font-size:14px}input{width:100%}h1{margin-top:24px}#grid img{border-radius:12px}dialog{font-size:14px}}
+  </style>
+</head>
+<body>
+  <header><div class="bar"><svg aria-hidden="true" width="19" height="27" viewBox="0 0 17 24"><path fill="#c3ff00" d="M8 0H17L10 9H16L1 24L6 13H0Z"/></svg>
+    <b>GYMAN</b><time datetime="2026-12-16">2026. 12. 16</time><a href="business.html">사업성 평가 ↗</a></div></header>
+  <main>
+    <h1>기능별 화면 모음</h1>
+    <p>가상 데이터로 실행한 Flutter 앱 화면입니다. 이미지를 누르면 크게 볼 수 있습니다.</p>
+    <nav aria-label="역할별 화면"><input type="search" aria-label="화면 검색" placeholder="화면 검색"></nav>
+    <p id="summary" aria-live="polite"></p>
+    <section id="grid" aria-label="캡처 목록"></section>
+    <noscript>자바스크립트를 켜거나 같은 폴더의 README.md에서 원본을 여세요.</noscript>
+    <footer>390 × 844 모바일 화면 · 원본 1170 × 2532 PNG · 운영 계정, 실제 매출 및 회원 정보는 사용하지 않았습니다.</footer>
+  </main>
+  <dialog aria-labelledby="caption">
+    <div><strong id="caption"></strong><button id="close" autofocus>닫기</button></div>
+    <img id="preview" alt="">
+    <div><button id="prev">← 이전</button><a target="_blank" rel="noopener">원본 열기 ↗</a><button id="next">다음 →</button></div>
+  </dialog>
+  <script>
+    // 폴더를 직접 열어도 동작하도록 서버 요청 없이 원본과 이름을 연결한다.
+    const groups = [
+      ['01-access', '계정', [
+        ['01-login', '로그인과 소셜 로그인'],
+        ['02-signup', '회원가입과 동의'],
+        ['03-invitation', '초대 코드로 계정 연결'],
+        ['04-password', '비밀번호 재설정'],
+        ['05-terms', '이용약관'],
+        ['06-privacy', '개인정보 처리방침'],
+      ]],
+      ['02-trainer', '트레이너', [
+        ['01-onboarding', '첫 접속과 근무표 등록'],
+        ['02-hours', '요일별 근무 시간'],
+        ['03-copy', '다른 요일에 복사'],
+        ['04-home', '오늘 수업과 처리할 일'],
+        ['04b-renewal', '재등록 알림과 바로가기'],
+        ['04c-pitch', 'AI 재등록 문구 생성 전 확인'],
+        ['05-picker', '수업 기록할 회원 선택'],
+        ['06-calendar', '하루 수업 일정'],
+        ['07-requests', '전체 승인 대기'],
+        ['07b-approval', '일정 변경과 예약 승인'],
+        ['08-week', '주간 일정'],
+        ['08b-status', '완료·취소·노쇼 처리'],
+        ['09-members', '회원 목록과 잔여 경고'],
+        ['10-add-member', '회원 추가와 동의 확인'],
+        ['11-detail', '회원 상세와 계약 잔여 횟수'],
+        ['12-contract', 'PT 계약 등록'],
+        ['13-coaching', '체형 특이사항과 코칭'],
+        ['13b-compose', 'AI 안내 유형과 말투 선택'],
+        ['14-notes', '전용 메모와 인바디 측정'],
+        ['15-history', '셀프 운동과 최근 수업'],
+        ['15b-new-log', '새 수업 기록'],
+        ['15c-copy-record', '직전 수업 복사'],
+        ['16-sets', '직전 세트와 현재 기록 비교'],
+        ['17-review', 'AI 검수 대기와 승인 목록'],
+        ['18-draft', '안내 초안 검토와 수정'],
+        ['19-chat', '회원별 채팅 목록'],
+        ['20-settings', '트레이너 설정'],
+        ['21-edit-hours', '근무표 변경'],
+      ]],
+      ['03-member', '회원', [
+        ['01-home', '다음 수업과 주간 운동'],
+        ['01b-shortcuts', '최근 변화와 바로가기'],
+        ['02-attendance', '출석 달력과 예정 수업'],
+        ['03-bookings', '내 예약'],
+        ['04-request', '예약 가능한 50분 수업 선택'],
+        ['05-records', '내 운동 기록'],
+        ['05b-detail', '세트별 중량과 반복 횟수'],
+        ['06-progress', '종목별 최고 중량 추이'],
+        ['06b-body', '인바디 변화 추이'],
+        ['07-self-log', '셀프 운동 목록'],
+        ['08-condition', '운동과 컨디션 기록'],
+        ['09-chat', '트레이너와 채팅'],
+        ['10-profile', '내 정보와 메뉴'],
+        ['11-notices', '받은 안내와 코칭 가이드'],
+        ['12-videos', '수업 영상 목록'],
+        ['13-faq', '자주 묻는 질문'],
+        ['14-settings', '수업 알림과 AI 사용 동의'],
+        ['14b-reminder', '수업 전 알림 시간'],
+        ['15-inquiry', '문의 작성'],
+      ]],
+      ['04-admin', '관리자', [
+        ['01-dashboard', '매출·노쇼·만료 임박 현황'],
+        ['02-center', '센터 규정과 FAQ'],
+        ['03-inbox', '문의함과 처리 상태'],
+      ]],
+    ];
+    const all = groups.flatMap(([folder,role,items]) => items.map(([file,title]) => ({
+      folder, role, file, title, path: folder + '/' + file + '.png'
+    })));
+    const tour = ["01-onboarding","04-request","07b-approval","16-sets","06-progress","04b-renewal","18-draft","01-dashboard"].map(name => all.find(item => item.file === name));
+    const nav = document.querySelector('nav');
+    const search = document.querySelector('input');
+    const grid = document.querySelector('#grid');
+    const modal = document.querySelector('dialog');
+    const preview = document.querySelector('#preview');
+    const options = [['tour','수업 흐름',tour], ['all','전체',all],
+      ...groups.map(([id,role]) => [id,role,all.filter(item => item.folder === id)])];
+    let selected = [], current = 0;
+
+    for (const [key,title,items] of options) {
+      const button = document.createElement('button');
+      button.dataset.key = key;
+      button.innerHTML = title + '<small>' + items.length + '</small>';
+      button.onclick = () => { search.value = ''; location.hash = key; render(); };
+      nav.insertBefore(button,search);
+    }
+
+    function render() {
+      const query = search.value.trim().replaceAll(' ','').toLowerCase();
+      const option = options.find(([key]) => key === location.hash.slice(1)) ?? options[0];
+      // 검색은 모든 역할에 적용해 같은 이름의 회원·트레이너 화면을 함께 보여 준다.
+      selected = query ? all.filter(item => (item.role + item.title).replaceAll(' ','').toLowerCase().includes(query)) : option[2];
+      for (const button of nav.querySelectorAll('button')) {
+        button.setAttribute('aria-pressed',button.dataset.key === (query ? 'all' : option[0]));
+      }
+      document.querySelector('#summary').textContent = !query && option[0] === 'tour'
+        ? '첫 근무 설정부터 회원 예약, 수업 기록, 재등록 상담과 센터 현황까지 8장으로 살펴보세요.'
+        : selected.length ? selected.length + '장 · 확대 후 방향키로 이동할 수 있습니다.' : '검색 결과가 없습니다. 다른 단어를 입력해 보세요.';
+      grid.replaceChildren();
+      selected.forEach((item,index) => {
+        const button = document.createElement('button');
+        const img = new Image();
+        img.loading = 'lazy';
+        img.src = item.path;
+        img.alt = '';
+        const label = document.createElement('small');
+        label.textContent = String(index+1).padStart(2,'0') + '　' + item.role;
+        const title = document.createElement('strong');
+        title.textContent = item.title;
+        button.append(img,label,title);
+        button.onclick = () => { show(index); modal.showModal(); };
+        grid.append(button);
+      });
+    }
+
+    function show(index) {
+      current = (index + selected.length) % selected.length;
+      const item = selected[current];
+      preview.src = item.path;
+      preview.alt = item.title;
+      modal.querySelector('a').href = item.path;
+      document.querySelector('#caption').textContent = (current+1) + ' / ' + selected.length + '　' + item.role + ' · ' + item.title;
+    }
+    document.querySelector('#prev').onclick = () => show(current-1);
+    document.querySelector('#next').onclick = () => show(current+1);
+    document.querySelector('#close').onclick = () => modal.close();
+    modal.onkeydown = event => {
+      if (event.key === 'ArrowLeft') show(current-1);
+      if (event.key === 'ArrowRight') show(current+1);
+    };
+    search.oninput = render;
+    window.onhashchange = () => { modal.close(); render(); };
+    render();
+  </script>
+</body>
+</html>

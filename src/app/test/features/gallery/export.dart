@@ -1,0 +1,230 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gyman/domain/models/enums.dart';
+
+import '../redesign_samples.dart';
+import '../review_test_support.dart';
+import 'capture.dart';
+import 'role_data.dart';
+import 'trainer_data.dart';
+
+// 일반 테스트 때마다 대용량 PNG를 쓰지 않도록 이 파일을 직접 지정할 때만 실행한다.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(loadReviewFonts);
+
+  testWidgets('계정 · 로그인과 가입 동의', (tester) async {
+    final app = Capture(tester, '01-access');
+    await app.open(accessData());
+    await app.shot('01-login');
+    await app.tap('회원이신가요? 회원가입');
+    await app.shot('02-signup');
+  });
+  testWidgets('계정 · 회원 초대 코드', (tester) async {
+    final app = Capture(tester, '01-access');
+    await app.open(accessData(signedIn: true));
+    await app.shot('03-invitation');
+  });
+  testWidgets('계정 · 비밀번호 복구', (tester) async {
+    final app = Capture(tester, '01-access');
+    await app.open(accessData(signedIn: true, recovery: true));
+    await app.shot('04-password');
+  });
+  testWidgets('계정 · 약관과 정책', (tester) async {
+    final app = Capture(tester, '01-access');
+    await app.open(accessData());
+    await app.route('/legal/terms');
+    await app.shot('05-terms');
+    await app.back();
+    await app.route('/legal/privacy');
+    await app.shot('06-privacy');
+  });
+
+  void trainer(
+    String title,
+    Future<void> Function(Capture) steps, {
+    bool first = false,
+  }) {
+    testWidgets('트레이너 · $title', (tester) async {
+      final app = Capture(tester, '02-trainer');
+      await app.open([
+        ...samples(
+          role: UserRole.trainer,
+          isAdmin: true,
+          pendingReviews: 2,
+          hours: first ? EmptyHours() : null,
+        ),
+        ...trainerData(),
+      ]);
+      await steps(app);
+    });
+  }
+
+  trainer('첫 접속', (app) async {
+    await app.shot('01-onboarding');
+    await app.tap('월요일');
+    await app.shot('02-hours');
+    await app.tap('다른 요일에 복사');
+    await app.shot('03-copy');
+  }, first: true);
+  trainer('홈과 수업 선택', (app) async {
+    await app.shot('04-home');
+    await app.tap('회원 선택');
+    await app.shot('05-picker');
+  });
+  trainer('재등록과 바로가기', (app) async {
+    await app.scrollTo('재등록 알림');
+    await app.shot('04b-renewal');
+    await app.tester.tap(find.byTooltip('AI 재등록 멘트').first);
+    await app.shot('04c-pitch');
+  });
+  trainer('시간표와 승인 대기', (app) async {
+    await app.route('/trainer/booking', tab: true);
+    await app.shot('06-calendar');
+    await app.tap('전체 승인 대기 2건');
+    await app.shot('07-requests');
+    await app.back(sheetItem: '박민우');
+    await app.tap('주간 보기');
+    await app.shot('08-week');
+  });
+  trainer('신청 승인과 변경', (app) async {
+    await app.route('/trainer/booking', tab: true);
+    await app.tap('김다은');
+    await app.shot('07b-approval');
+  });
+  trainer('수업 처리와 차감', (app) async {
+    await app.route('/trainer/booking', tab: true);
+    await app.tap('정유진');
+    await app.shot('08b-status');
+  });
+  trainer('회원 목록 및 추가', (app) async {
+    await app.route('/trainer/members', tab: true);
+    await app.shot('09-members');
+    await app.tap('회원 추가');
+    await app.shot('10-add-member');
+  });
+  trainer('회원 상세, 계약 및 코칭', (app) async {
+    await app.route('/trainer/members', tab: true);
+    await app.route('/trainer/members/member');
+    await app.shot('11-detail');
+    await app.tap('계약 추가');
+    await app.shot('12-contract');
+    await app.back();
+    await app.scrollTo('체형 특이사항');
+    await app.shot('13-coaching');
+    await app.scrollTo('트레이너 전용 메모');
+    await app.shot('14-notes');
+    await app.scrollTo('회원 셀프 운동 기록');
+    await app.shot('15-history');
+  });
+  trainer('직전 세트 비교', (app) async {
+    await app.route('/trainer/members/member/session/이서윤-16-14');
+    await app.shot('16-sets');
+  });
+  trainer('새 수업과 이전 기록 복사', (app) async {
+    await app.route('/trainer/members/member/session/new');
+    await app.shot('15b-new-log');
+    await app.tap('직전 수업 복사');
+    await app.shot('15c-copy-record');
+  });
+  trainer('안내 문구 생성 설정', (app) async {
+    await app.route('/trainer/members/member');
+    await app.scrollTo('체형 특이사항');
+    await app.tester.tap(find.text('AI 초안 생성').first);
+    await app.shot('13b-compose');
+  });
+  trainer('AI 검수와 수정', (app) async {
+    await app.route('/trainer/ai-review');
+    await app.shot('17-review');
+    await app.tap('이서윤');
+    await app.shot('18-draft');
+  });
+  trainer('대화 목록', (app) async {
+    await app.route('/trainer/chat', tab: true);
+    await app.shot('19-chat');
+  });
+  trainer('설정과 근무표 변경', (app) async {
+    await app.route('/settings');
+    await app.shot('20-settings');
+    await app.tap('근무 시간');
+    await app.shot('21-edit-hours');
+  });
+
+  void member(String title, Future<void> Function(Capture) steps) {
+    testWidgets('회원 · $title', (tester) async {
+      final app = Capture(tester, '03-member');
+      await app.open(memberData());
+      await steps(app);
+    });
+  }
+
+  member('홈, 일정과 예약 신청', (app) async {
+    await app.shot('01-home');
+    await app.route('/member/attendance', tab: true);
+    await app.shot('02-attendance');
+    await app.route('/member/booking');
+    await app.shot('03-bookings');
+    await app.tap('새 예약 신청');
+    await app.tap('15:50');
+    await app.shot('04-request');
+  });
+  member('운동 기록과 변화 추이', (app) async {
+    await app.route('/member/records', tab: true);
+    await app.shot('05-records');
+    await app.route('/member/records/progress');
+    await app.shot('06-progress');
+    await app.tap('인바디');
+    await app.shot('06b-body');
+  });
+  member('최근 변화와 바로가기', (app) async {
+    await app.scrollTo('바로가기');
+    await app.shot('01b-shortcuts');
+  });
+  member('세트별 상세', (app) async {
+    await app.route('/member/records', tab: true);
+    await app.tap('백 스쿼트');
+    await app.shot('05b-detail');
+  });
+  member('셀프 운동과 컨디션', (app) async {
+    await app.route('/member/self-log');
+    await app.shot('07-self-log');
+    await app.tap('기록');
+    await app.shot('08-condition');
+  });
+  member('채팅', (app) async {
+    await app.route('/member/chat', tab: true);
+    await app.shot('09-chat');
+  });
+  member('내 정보, 안내, 영상과 FAQ', (app) async {
+    await app.route('/member/profile', tab: true);
+    await app.shot('10-profile');
+    await app.route('/member/notices');
+    await app.shot('11-notices');
+    await app.back();
+    await app.route('/member/videos');
+    await app.shot('12-videos');
+    await app.back();
+    await app.route('/member/faq');
+    await app.shot('13-faq');
+  });
+  member('알림, 동의와 문의', (app) async {
+    await app.route('/settings');
+    await app.shot('14-settings');
+    await app.tap('문의하기');
+    await app.shot('15-inquiry');
+  });
+  member('예약 알림 설정', (app) async {
+    await app.route('/settings');
+    await app.tap('PT 수업 알림');
+    await app.shot('14b-reminder');
+  });
+  testWidgets('관리자 · 대시보드, 센터 규정과 문의함', (tester) async {
+    final app = Capture(tester, '04-admin');
+    await app.open(adminData());
+    await app.shot('01-dashboard');
+    await app.route('/admin/center');
+    await app.shot('02-center');
+    await app.back();
+    await app.route('/admin/support');
+    await app.shot('03-inbox');
+  });
+}

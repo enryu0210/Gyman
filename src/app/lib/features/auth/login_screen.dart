@@ -526,7 +526,11 @@ class _SocialButton extends StatelessWidget {
           backgroundColor: background,
           foregroundColor: foreground,
           elevation: 0,
-          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          // 글자 크기를 조절해도 앱의 한글 글꼴을 유지한다.
+          textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
             side: border
