@@ -1,7 +1,7 @@
 /// 트레이너 앱 셸 — 고정 하단 탭 (UI 1차 개편 단계 A).
 ///
-/// 탭 구성(계획서 §3.1): 홈 · 회원 · **기록하기(강조)** · 일정 · 채팅.
-/// "기록하기"는 머무는 화면이 아니라 동작이라 탭이 아닌 가운데 강조 버튼이다
+/// 탭 구성(계획서 §3.1): 홈 · 회원 · **회원 선택(강조)** · 일정 · 채팅.
+/// "회원 선택"는 머무는 화면이 아니라 동작이라 탭이 아닌 가운데 강조 버튼이다
 /// ([startRecordFlow] 참고).
 ///
 /// **AI 검수는 탭에 두지 않는다.** 항상 처리해야 하는 핵심 업무처럼 보이면 안 되는
@@ -45,7 +45,7 @@ class TrainerShell extends ConsumerWidget {
       onTabSelected: _goBranch,
       centerAction: AppShellAction(
         icon: Icons.edit_note_outlined,
-        label: '기록하기',
+        label: '회원 선택',
         onTap: () => startRecordFlow(
           context,
           // 회원이 하나도 없을 때만 쓰는 탈출구. push 가 아니라 탭 전환이라야

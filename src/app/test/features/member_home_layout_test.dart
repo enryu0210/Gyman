@@ -91,13 +91,15 @@ Future<void> _pumpHome(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        memberHomeSummaryProvider.overrideWith((ref) async => MemberHomeSummary(
-              memberName: '홍길동',
-              nextSession: nextSession,
-              todaySessions: todaySessions,
-              contracts: contracts,
-              recentMeasurements: measurements,
-            )),
+        memberHomeSummaryProvider.overrideWith(
+          (ref) async => MemberHomeSummary(
+            memberName: '홍길동',
+            nextSession: nextSession,
+            todaySessions: todaySessions,
+            contracts: contracts,
+            recentMeasurements: measurements,
+          ),
+        ),
         attendanceDataProvider.overrideWith((ref) async => attendance),
         myNoticesProvider.overrideWith((ref) async => notices),
         memberUnreadTotalProvider.overrideWith((ref) async => unreadChats),
@@ -123,17 +125,24 @@ void main() {
   DateTime todayAt(int hour) => DateTime(now.year, now.month, now.day, hour);
 
   group('정보 우선순위 (§3.3)', () {
-    testWidgets('운동 경험(주간 현황)이 잔여 횟수보다 위에 온다', (tester) async {
-      await _pumpHome(tester, contracts: [_contract()]);
-
-      expect(_y(tester, '잔여 횟수'), greaterThan(_y(tester, '이번 주 0일 운동했어요')));
-      // 바로가기는 항상 맨 아래.
-      expect(_y(tester, '바로가기'), greaterThan(_y(tester, '잔여 횟수')));
+    testWidgets('잔여 횟수는 한 번만 표시하고 주간 운동은 새 소식보다 위에 둔다', (tester) async {
+      await _pumpHome(tester, contracts: [_contract()], unreadChats: 2);
+      expect(find.text('잔여 8회'), findsOneWidget);
+      expect(find.text('회 남음'), findsNothing);
+      expect(_y(tester, '이번 주 0일 운동했어요'), lessThan(_y(tester, '트레이너 메시지 2건')));
     });
 
-    testWidgets('잔여 횟수는 아래로 내려가도 히어로 부제로 한 번 더 보인다', (tester) async {
-      await _pumpHome(tester, contracts: [_contract(remaining: 8)]);
-      expect(find.text('잔여 8회'), findsOneWidget);
+    testWidgets('내일 신청한 수업을 확정으로 표시하지 않는다', (tester) async {
+      await _pumpHome(
+        tester,
+        nextSession: _session(
+          's',
+          todayAt(34),
+          status: SessionStatus.requested,
+        ),
+      );
+      expect(find.text('승인 대기'), findsOneWidget);
+      expect(find.text('확정'), findsNothing);
     });
   });
 
@@ -160,9 +169,7 @@ void main() {
       final next = DateTime(now.year, now.month, now.day + 2, 14);
       await _pumpHome(
         tester,
-        todaySessions: [
-          _session('s1', todayAt(0), status: SessionStatus.done),
-        ],
+        todaySessions: [_session('s1', todayAt(0), status: SessionStatus.done)],
         nextSession: _session('s2', next),
       );
 
@@ -185,8 +192,7 @@ void main() {
       return material.color;
     }
 
-    testWidgets('오늘 수업이 남았으면 히어로가 가져가고 격자 타일은 강조하지 않는다',
-        (tester) async {
+    testWidgets('오늘 수업이 남았으면 히어로가 가져가고 격자 타일은 강조하지 않는다', (tester) async {
       await _pumpHome(
         tester,
         todaySessions: [_session('s1', upcomingAt)],
@@ -198,7 +204,10 @@ void main() {
     testWidgets('오늘 할 수업이 없으면 셀프 운동 기록이 강조를 가져간다', (tester) async {
       await _pumpHome(
         tester,
-        nextSession: _session('s2', DateTime(now.year, now.month, now.day + 3, 14)),
+        nextSession: _session(
+          's2',
+          DateTime(now.year, now.month, now.day + 3, 14),
+        ),
       );
       expect(selfLogTileColor(tester), AppTheme.volt);
     });
@@ -226,22 +235,25 @@ void main() {
     });
 
     testWidgets('인바디가 있으면 최근값과 증감을 함께 적는다', (tester) async {
-      await _pumpHome(tester, measurements: [
-        BodyMeasurement(
-          id: 'm1',
-          memberId: 'member-1',
-          measuredAt: DateTime(2026, 8, 1),
-          createdAt: DateTime(2026, 8, 1),
-          weightKg: 73.2,
-        ),
-        BodyMeasurement(
-          id: 'm2',
-          memberId: 'member-1',
-          measuredAt: DateTime(2026, 8, 8),
-          createdAt: DateTime(2026, 8, 8),
-          weightKg: 72.4,
-        ),
-      ]);
+      await _pumpHome(
+        tester,
+        measurements: [
+          BodyMeasurement(
+            id: 'm1',
+            memberId: 'member-1',
+            measuredAt: DateTime(2026, 8, 1),
+            createdAt: DateTime(2026, 8, 1),
+            weightKg: 73.2,
+          ),
+          BodyMeasurement(
+            id: 'm2',
+            memberId: 'member-1',
+            measuredAt: DateTime(2026, 8, 8),
+            createdAt: DateTime(2026, 8, 8),
+            weightKg: 72.4,
+          ),
+        ],
+      );
 
       expect(find.text('최근 변화'), findsOneWidget);
       expect(find.text('72.4'), findsOneWidget);

@@ -15,6 +15,7 @@
 library;
 
 import 'models/session.dart';
+import 'models/enums.dart';
 import 'today_schedule.dart';
 
 /// 회원 홈 히어로가 말할 상황.
@@ -97,11 +98,13 @@ MemberHomeFocus buildMemberHomeFocus({
 }) {
   final schedule = buildTodaySchedule(
     inputs: todaySessions
-        .map((s) => TodaySlotInput(
-              sessionId: s.id,
-              scheduledAt: s.scheduledAt,
-              status: s.status,
-            ))
+        .map(
+          (s) => TodaySlotInput(
+            sessionId: s.id,
+            scheduledAt: s.scheduledAt,
+            status: s.status,
+          ),
+        )
         .toList(growable: false),
     now: now,
   );
@@ -123,7 +126,8 @@ MemberHomeFocus buildMemberHomeFocus({
   // 2. 오늘 이미 지나간 수업 — 여러 건이면 가장 늦게 끝난 것이 "오늘"을 대표한다.
   TodaySlot? lastFinished;
   for (final slot in schedule.slots) {
-    final isFinished = slot.state == TodaySessionState.done ||
+    final isFinished =
+        slot.state == TodaySessionState.done ||
         slot.state == TodaySessionState.awaitingRecord;
     if (!isFinished) continue;
     if (lastFinished == null ||
@@ -139,14 +143,19 @@ MemberHomeFocus buildMemberHomeFocus({
       at: lastFinished.scheduledAt,
       sessionId: lastFinished.sessionId,
       // 오늘 운동은 끝났으니, 그다음으로 회원이 궁금한 건 "언제 또 오나".
-      upNextAt: nextSession?.scheduledAt,
+      // 승인 대기인 신청을 확정된 다음 수업으로 소개하지 않는다.
+      upNextAt: nextSession?.status == SessionStatus.scheduled
+          ? nextSession?.scheduledAt
+          : null,
     );
   }
 
   // 3. 오늘은 아무 일도 없고 앞으로 예약이 있다.
   if (nextSession != null) {
     return MemberHomeFocus(
-      kind: MemberFocusKind.future,
+      kind: nextSession.status == SessionStatus.requested
+          ? MemberFocusKind.awaitingApproval
+          : MemberFocusKind.future,
       at: nextSession.scheduledAt,
       sessionId: nextSession.id,
     );

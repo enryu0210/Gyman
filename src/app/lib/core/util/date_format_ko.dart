@@ -7,6 +7,8 @@
 ///   한국어 요일/오전·오후가 정식으로 필요해지면 main.dart 초기화 후 intl 로 전환.
 library;
 
+import '../../domain/session_time.dart';
+
 const _weekdayKo = ['월', '화', '수', '목', '금', '토', '일'];
 
 /// "2026년 5월 30일 (토) 오후 2:00" 형태.
@@ -42,9 +44,8 @@ String formatHm(DateTime dt) {
 }
 
 /// 지금 기준 남은 시간을 사람 친화적으로. ("3일 뒤", "2시간 뒤", "곧 시작")
-String untilLabel(DateTime target) {
-  final now = DateTime.now();
-  final diff = target.difference(now);
+String untilLabel(DateTime target, {DateTime? now}) {
+  final diff = sessionTime(target).difference(now ?? DateTime.now());
   if (diff.isNegative) return '곧 시작';
 
   final days = diff.inDays;

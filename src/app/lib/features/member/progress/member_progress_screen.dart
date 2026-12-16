@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/async_state_views.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../domain/models/body_measurement.dart';
 import '../../../domain/weight_trend.dart';
 import 'member_progress_providers.dart';
@@ -84,7 +85,9 @@ class _WeightTabState extends State<_WeightTab> {
 
     // 종목별 시계열 + 빈도순 종목 목록(드롭다운 정렬).
     final trends = WeightTrendCalculator.byExercise(widget.data.workouts);
-    final names = WeightTrendCalculator.exercisesByFrequency(widget.data.workouts);
+    final names = WeightTrendCalculator.exercisesByFrequency(
+      widget.data.workouts,
+    );
 
     if (names.isEmpty) {
       return const _EmptyView(
@@ -103,6 +106,7 @@ class _WeightTabState extends State<_WeightTab> {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       children: [
         DropdownButtonFormField<String>(
+          isExpanded: true,
           initialValue: selected,
           decoration: const InputDecoration(
             labelText: '종목',
@@ -110,18 +114,18 @@ class _WeightTabState extends State<_WeightTab> {
             prefixIcon: Icon(Icons.list_alt),
           ),
           items: [
-            for (final n in names) DropdownMenuItem(value: n, child: Text(n)),
+            for (final n in names)
+              DropdownMenuItem(
+                value: n,
+                child: Text(n, overflow: TextOverflow.ellipsis),
+              ),
           ],
           onChanged: (v) => setState(() => _selected = v),
         ),
         const SizedBox(height: 8),
         _TrendSummary(points: points, unit: 'kg', theme: theme),
         const SizedBox(height: 8),
-        _ChartCard(
-          title: '$selected 최고 중량',
-          points: points,
-          unit: 'kg',
-        ),
+        _ChartCard(title: '$selected 최고 중량', points: points, unit: 'kg'),
         const SizedBox(height: 8),
         Text(
           '각 점은 그날 수업에서 해당 종목으로 든 가장 무거운 무게입니다.',
@@ -143,23 +147,23 @@ enum _BodyMetric { weight, fat, muscle }
 
 extension _BodyMetricX on _BodyMetric {
   String get label => switch (this) {
-        _BodyMetric.weight => '체중',
-        _BodyMetric.fat => '체지방률',
-        _BodyMetric.muscle => '골격근량',
-      };
+    _BodyMetric.weight => '체중',
+    _BodyMetric.fat => '체지방률',
+    _BodyMetric.muscle => '골격근량',
+  };
 
   String get unit => switch (this) {
-        _BodyMetric.weight => 'kg',
-        _BodyMetric.fat => '%',
-        _BodyMetric.muscle => 'kg',
-      };
+    _BodyMetric.weight => 'kg',
+    _BodyMetric.fat => '%',
+    _BodyMetric.muscle => 'kg',
+  };
 
   /// 측정 1건에서 이 지표 값(미측정이면 null).
   double? valueOf(BodyMeasurement m) => switch (this) {
-        _BodyMetric.weight => m.weightKg,
-        _BodyMetric.fat => m.bodyFatPct,
-        _BodyMetric.muscle => m.skeletalMuscleKg,
-      };
+    _BodyMetric.weight => m.weightKg,
+    _BodyMetric.fat => m.bodyFatPct,
+    _BodyMetric.muscle => m.skeletalMuscleKg,
+  };
 }
 
 class _BodyTab extends StatefulWidget {
@@ -210,7 +214,8 @@ class _BodyTabState extends State<_BodyTab> {
         if (points.isEmpty)
           _EmptyView(
             icon: Icons.show_chart,
-            message: '${_metric.label} 측정값이 없습니다.\n다른 지표를 선택하거나 트레이너에게 측정을 요청하세요.',
+            message:
+                '${_metric.label} 측정값이 없습니다.\n다른 지표를 선택하거나 트레이너에게 측정을 요청하세요.',
             embedded: true,
           )
         else ...[
@@ -287,27 +292,48 @@ class _TrendSummary extends StatelessWidget {
     final colors = theme.colorScheme;
 
     // 증가/감소/유지 — 색은 가치판단 없이 중립(체중↓이 목표일 수도, 근육↑이 목표일 수도).
-    final (arrow, diffColor) = diff > 0
-        ? ('▲', colors.primary)
-        : diff < 0
-            ? ('▼', colors.tertiary)
-            : ('–', colors.onSurfaceVariant);
-
-    return Row(
-      children: [
-        Text(
-          '현재 ${_n(latest)}$unit',
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(width: 12),
-        if (points.length > 1)
+    // 증감은 목표에 따라 의미가 달라진다. 좋고 나쁨을 색으로 단정하지 않는다.
+    final delta = diff == 0
+        ? '변화 없음'
+        : '${diff > 0 ? '+' : '−'}${_n(diff.abs())} $unit';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           Text(
-            '$arrow ${_n(diff.abs())}$unit (처음 대비)',
-            style: theme.textTheme.bodyMedium?.copyWith(color: diffColor),
+            '최근 기록 · ${points.last.date.month}월 ${points.last.date.day}일',
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
           ),
-      ],
+          Wrap(
+            spacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                _n(latest),
+                style: theme.textTheme.displayMedium
+                    ?.merge(AppTheme.figures)
+                    .copyWith(fontWeight: FontWeight.w800, letterSpacing: -1.5),
+              ),
+              Text(
+                unit,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+          if (points.length > 1)
+            Text(
+              '그래프 시작 대비 $delta',
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: colors.primary,
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -341,16 +367,20 @@ class _EmptyView extends StatelessWidget {
         Text(
           message,
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
         ),
       ],
     );
     if (embedded) {
-      return Padding(padding: const EdgeInsets.symmetric(vertical: 32), child: content);
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 32),
+        child: content,
+      );
     }
-    return Center(child: Padding(padding: const EdgeInsets.all(24), child: content));
+    return Center(
+      child: Padding(padding: const EdgeInsets.all(24), child: content),
+    );
   }
 }
-

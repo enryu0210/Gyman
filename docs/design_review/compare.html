@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gyman | 수업과 운동 기록 개편</title>
+  <style>
+    @font-face{font-family:Pretendard;src:url(../../src/app/assets/fonts/PretendardVariable.ttf)}
+    *{box-sizing:border-box}
+    body{margin:0;background:#f4f5f3;color:#16181d;font:16px/1.55 Pretendard,sans-serif;word-break:keep-all}
+    a{color:inherit;text-underline-offset:.25em}
+    header{background:#16181d;color:white}
+    main,.brand{width:min(1180px,94%);margin:auto}
+    .brand,nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .brand{padding:15px 0;font-size:14px}
+    .brand b{letter-spacing:-.03em;font-weight:900;font-size:20px;margin-right:auto}
+    .brand svg{vertical-align:middle}
+    main{padding:32px 0}
+    nav{margin-bottom:28px}
+    nav a{padding:9px 15px;text-decoration:none;border-radius:12px;font-weight:650;background:white;border:1px solid #dedfdd}
+    nav a[aria-current]{background:#c6ff00;border-color:#c6ff00}
+    nav a:hover{box-shadow:0 0 0 2px #16181d}
+    article{display:grid;grid-template-columns:minmax(220px,.95fr) 2fr;gap:32px;margin:0 0 32px}
+    article[hidden]{display:none}
+    h1{font-size:clamp(30px,3.1vw,48px);line-height:1.14;letter-spacing:-.045em;margin:12px 0 24px}
+    .tag{font-size:14px;font-weight:750;color:#555c55}
+    .info p{font-size:17px;color:#454b47;margin:14px 0}
+    .info small,footer{color:#555c55;font-size:14px}
+    .images{display:flex;gap:18px;align-items:flex-start;justify-content:center;flex-wrap:wrap}
+    figure{margin:0;width:min(calc(50% - 9px),330px)}
+    img{width:100%;display:block;border:1px solid #d6d9d4;border-radius:22px}
+    figcaption{padding:0 0 10px;font-weight:700}
+    footer{padding-top:20px;border-top:1px solid #d6d9d4}
+    @media(max-width:820px){article{grid-template-columns:1fr;gap:12px}h1{margin-bottom:12px}.info p{font-size:16px}}
+    @media(max-width:480px){main{padding-top:18px}nav a{padding:7px 11px;font-size:14px}.images{gap:8px}figure{width:calc(50% - 4px)}img{border-radius:12px}}
+  </style>
+</head>
+<body>
+  <header><div class="brand"><b><svg aria-hidden="true" width="18" height="25" viewBox="0 0 17 24"><path fill="#c6ff00" d="M8 0H17L10 9H16L1 24L6 13H0Z"/></svg> GYMAN</b>
+    <span>개편 전후 비교 · 2026.12.16</span></div></header>
+  <main>
+    <nav aria-label="화면 선택"></nav>
+    <div id="screens"></div>
+    <footer>가상 데이터로 렌더링한 Flutter 화면입니다. 각 예시의 회원과 일정은 서로 다를 수 있습니다. 이미지를 누르면 원본 크기로 열립니다.
+      <p><a href="index.html">12월 15일 디자인 검토</a>　 <a href="implementation.md">구현 및 검증 기록</a></p>
+    </footer>
+  </main>
+  <script>
+    // 주소에 선택한 화면을 남겨 뒤로 가기와 화면별 링크를 함께 지원한다.
+    const views = [
+      ['request','예약 신청','15시 50분과 16시를 한눈에','희망 날짜를 고르면 하루의 시작 시각이 한 목록에 이어집니다. 오전·오후·저녁을 누르면 선택을 유지한 채 해당 구간으로 이동합니다.','15시 50분을 선택하면 하단에서 같은 날 16시 40분에 끝난다는 점과 신청 후 승인 대기 상태를 확인할 수 있습니다.'],
+      ['calendar','트레이너 일정','수업 사이 시간을 분 단위로','하루를 기준으로 수업과 수업 사이의 간격을 표시합니다. 14시 50분에 끝나고 다음 수업이 16시라면 70분입니다.','전체 승인 대기에서 다른 날의 신청도 확인할 수 있습니다. 빈 구간이 모두 예약 가능한 것은 아닙니다.'],
+      ['member','회원 홈','다음 수업과 이번 주 운동','수업 시간과 확정 여부를 가장 먼저 보여 줍니다. 잔여 횟수는 한 번만 표시합니다. 계약이 여러 건이면 아래에서 계약별 내역을 펼칠 수 있습니다.','주간 운동을 바로 아래에 배치했습니다. 수업이 완료되면 기록을 확인할 수 있습니다.'],
+      ['trainer','트레이너 홈','누구의 수업을 기록할지 먼저','다음 수업 버튼에는 회원 이름이 표시됩니다. 미작성 항목은 기록이 필요한 수업으로 연결됩니다.','하단의 회원 선택은 다른 수업을 기록할 때 사용합니다. 전체 승인 대기는 홈에서도 바로 열립니다.'],
+      ['hours','근무 시간','일주일을 일곱 줄로','요일을 누르면 편집할 시간만 펼쳐집니다. 월요일에 설정한 시간을 화요일과 목요일에 복사해 보세요.','선택한 요일만 바뀝니다. 일주일을 확인한 뒤 근무 시간 저장을 눌러야 반영됩니다.'],
+      ['exercise','운동 기록과 추이','직전 세트와 현재 기록','백 스쿼트 두 번째 세트는 지난 수업에서 45kg으로 8회, 이번 수업에서는 같은 무게로 9회입니다. 이름이 중복된 종목은 비교에서 제외합니다.','변화 추이에는 최근 수치와 단위, 그래프 시작점 대비 차이를 표시합니다.'],
+      ['dark','다크 모드','어두운 곳에서도 같은 선택 방식','예약과 일정은 기기 화면 모드를 따릅니다. 선택한 날짜와 시각에는 라임색을 사용하고 시각에는 체크를 표시합니다.','수업 상태는 두 모드에서 같은 문구로 보여 줍니다.']
+    ];
+    const nav = document.querySelector('nav');
+    const screens = document.querySelector('#screens');
+    for (const [id, label, title, first, second] of views) {
+      const link = document.createElement('a');
+      link.href = '#' + id;
+      link.textContent = label;
+      nav.append(link);
+      const panel = document.createElement('article');
+      panel.dataset.view = id;
+      const images = id === 'exercise' ? [['after/sets','트레이너 수업 기록'],['after/progress','회원 변화 추이']]
+        : id === 'dark' ? [['after/request_dark','회원 예약'],['after/calendar_dark','트레이너 일정']]
+        : [[id,'개편 전'],['after/'+id,'개편 후']];
+      panel.innerHTML = '<div class="info"><div class="tag">'+label+'</div><h1>'+title+'</h1><p>'+first+'</p><p>'+second+'</p><small>390 × 844 기준</small></div>'
+        + '<div class="images">'+images.map(([path,caption]) => '<figure><figcaption>'+caption+'</figcaption><a href="'+path+'.png"><img src="'+path+'.png" alt="'+label+' · '+caption+'"></a></figure>').join('')+'</div>';
+      screens.append(panel);
+    }
+    function showView() {
+      const name = location.hash.slice(1);
+      const selected = views.some(([id]) => id === name) ? name : views[0][0];
+      for (const panel of screens.children) panel.hidden = panel.dataset.view !== selected;
+      for (const link of nav.children) {
+        if (link.hash === '#' + selected) link.setAttribute('aria-current','page');
+        else link.removeAttribute('aria-current');
+      }
+    }
+    window.addEventListener('hashchange',showView);
+    showView();
+  </script>
+</body>
+</html>

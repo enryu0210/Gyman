@@ -185,10 +185,20 @@ class _LineChartPainter extends CustomPainter {
     }
 
     // --- X 라벨: 처음/끝 날짜만 (가운데 라벨은 겹쳐서 생략) ---
-    _drawXLabel(canvas, pts.first.date, xFor(pts.first.date), plotBottom,
-        align: TextAlign.left);
-    _drawXLabel(canvas, pts.last.date, xFor(pts.last.date), plotBottom,
-        align: TextAlign.right);
+    _drawXLabel(
+      canvas,
+      pts.first.date,
+      xFor(pts.first.date),
+      plotBottom,
+      align: TextAlign.left,
+    );
+    _drawXLabel(
+      canvas,
+      pts.last.date,
+      xFor(pts.last.date),
+      plotBottom,
+      align: TextAlign.right,
+    );
   }
 
   /// "72" / "72.5" — 불필요한 .0 제거. 단위는 Y라벨엔 안 붙임(좁아서).
@@ -197,8 +207,13 @@ class _LineChartPainter extends CustomPainter {
     return r == r.roundToDouble() ? r.toInt().toString() : r.toString();
   }
 
-  void _drawXLabel(Canvas canvas, DateTime d, double x, double plotBottom,
-      {TextAlign align = TextAlign.center}) {
+  void _drawXLabel(
+    Canvas canvas,
+    DateTime d,
+    double x,
+    double plotBottom, {
+    TextAlign align = TextAlign.center,
+  }) {
     final label = '${d.month}/${d.day}';
     final anchorRight = align == TextAlign.right;
     final centered = align == TextAlign.center;
@@ -227,7 +242,7 @@ class _LineChartPainter extends CustomPainter {
     final tp = TextPainter(
       text: TextSpan(
         text: text,
-        style: TextStyle(color: color, fontSize: 11),
+        style: TextStyle(color: color, fontSize: 11, fontFamily: 'Pretendard'),
       ),
       textDirection: TextDirection.ltr,
       textAlign: align,
@@ -243,7 +258,5 @@ class _LineChartPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_LineChartPainter old) =>
-      old.points != points ||
-      old.lineColor != lineColor ||
-      old.unit != unit;
+      old.points != points || old.lineColor != lineColor || old.unit != unit;
 }

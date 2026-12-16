@@ -40,13 +40,13 @@ import 'favorite_exercise_providers.dart';
 import 'manage_favorites_dialog.dart';
 import 'session_providers.dart';
 import 'session_repository.dart';
+import 'previous_workout.dart';
+import '../../../core/theme/app_theme.dart';
+
+part 'exercise_editor.dart';
 
 class SessionLogScreen extends ConsumerStatefulWidget {
-  const SessionLogScreen({
-    super.key,
-    required this.memberId,
-    this.sessionId,
-  });
+  const SessionLogScreen({super.key, required this.memberId, this.sessionId});
 
   /// 회원 ID — 어떤 회원의 수업인지. 경로에서 받음.
   final String memberId;
@@ -163,9 +163,11 @@ class _SessionLogScreenState extends ConsumerState<SessionLogScreen> {
       if (_exercises.isNotEmpty &&
           _exercises.last.nameCtrl.text.trim().isEmpty &&
           // 세트도 모두 비어 있을 때만 재사용 — 사용자가 세트만 먼저 채워둔 경우 보존
-          _exercises.last.sets.every((s) =>
-              s.weightCtrl.text.trim().isEmpty &&
-              s.repsCtrl.text.trim().isEmpty)) {
+          _exercises.last.sets.every(
+            (s) =>
+                s.weightCtrl.text.trim().isEmpty &&
+                s.repsCtrl.text.trim().isEmpty,
+          )) {
         _exercises.last.nameCtrl.text = name;
       } else {
         _exercises.add(_ExerciseDraft.fromName(name));
@@ -181,20 +183,26 @@ class _SessionLogScreenState extends ConsumerState<SessionLogScreen> {
   ///   - 현재 폼에 입력된 내용이 있으면 덮어쓰기 전 확인
   ///   - 직전 수업이 없으면 안내
   Future<void> _copyFromLastSession() async {
-    final list = await ref
-        .read(recentSessionsForMemberProvider(widget.memberId).future);
-
-    // 종목이 1개 이상 있는 done 수업 중 가장 최근.
-    SessionWithRecord? source;
-    for (final sw in list) {
-      if (sw.record == null) continue;
-      if (sw.record!.exercises.isEmpty) continue;
-      source = sw;
-      break;
+    final SessionWithRecord? source;
+    try {
+      final list = await ref.read(
+        recentSessionsForMemberProvider(widget.memberId).future,
+      );
+      if (!mounted) return;
+      source = previousWorkout(
+        list,
+        before: _scheduledAt,
+        editingId: widget.sessionId,
+      );
+    } catch (_) {
+      if (mounted) {
+        ref.invalidate(recentSessionsForMemberProvider(widget.memberId));
+        _toast('직전 수업을 불러오지 못했습니다. 다시 시도해 주세요.');
+      }
+      return;
     }
-    if (!mounted) return;
-
-    if (source == null) {
+    final exercises = source?.record?.exercises;
+    if (exercises == null) {
       _toast('복사할 직전 수업 기록이 없습니다.');
       return;
     }
@@ -203,18 +211,18 @@ class _SessionLogScreenState extends ConsumerState<SessionLogScreen> {
     final hasUserInput = _exercises.any(
       (d) =>
           d.nameCtrl.text.trim().isNotEmpty ||
-          d.sets.any((s) =>
-              s.weightCtrl.text.trim().isNotEmpty ||
-              s.repsCtrl.text.trim().isNotEmpty),
+          d.sets.any(
+            (s) =>
+                s.weightCtrl.text.trim().isNotEmpty ||
+                s.repsCtrl.text.trim().isNotEmpty,
+          ),
     );
     if (hasUserInput) {
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('현재 입력 내용 덮어쓰기'),
-          content: const Text(
-            '직전 수업 종목으로 현재 입력된 내용을 덮어씁니다.\n계속할까요?',
-          ),
+          content: const Text('직전 수업 종목으로 현재 입력된 내용을 덮어씁니다.\n계속할까요?'),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
@@ -237,11 +245,9 @@ class _SessionLogScreenState extends ConsumerState<SessionLogScreen> {
       }
       _exercises
         ..clear()
-        ..addAll(
-          source!.record!.exercises.map(_ExerciseDraft.fromExercise),
-        );
+        ..addAll(exercises.map(_ExerciseDraft.fromExercise));
     });
-    _toast('직전 수업 종목 ${source.record!.exercises.length}개를 복사했습니다.');
+    _toast('직전 수업 종목 ${exercises.length}개를 복사했습니다.');
   }
 
   void _removeExercise(int index) {
@@ -355,10 +361,9 @@ class _SessionLogScreenState extends ConsumerState<SessionLogScreen> {
     );
     if (ok != true || !mounted) return;
 
-    await ref.read(saveSessionControllerProvider.notifier).delete(
-          sessionId: widget.sessionId!,
-          memberId: widget.memberId,
-        );
+    await ref
+        .read(saveSessionControllerProvider.notifier)
+        .delete(sessionId: widget.sessionId!, memberId: widget.memberId);
     if (!mounted) return;
     final state = ref.read(saveSessionControllerProvider);
     if (state.hasError) {
@@ -398,7 +403,9 @@ class _SessionLogScreenState extends ConsumerState<SessionLogScreen> {
       );
     }
 
-    final contractsAsync = ref.watch(contractsForMemberProvider(widget.memberId));
+    final contractsAsync = ref.watch(
+      contractsForMemberProvider(widget.memberId),
+    );
     return contractsAsync.when(
       loading: () => _scaffoldLoading('수업 기록'),
       error: (e, _) => _scaffoldError('수업 기록', e),
@@ -426,10 +433,7 @@ class _SessionLogScreenState extends ConsumerState<SessionLogScreen> {
   Widget _scaffoldError(String title, Object e) {
     return Scaffold(
       appBar: AppBar(title: Text(title)),
-      body: AppErrorView(
-        message: '정보를 불러오지 못했습니다.',
-        detail: e.toString(),
-      ),
+      body: AppErrorView(message: '정보를 불러오지 못했습니다.', detail: e.toString()),
     );
   }
 
@@ -460,9 +464,9 @@ class _SessionLogScreenState extends ConsumerState<SessionLogScreen> {
               Text(
                 '회원 상세에서 [계약 추가] 후 다시 시도해 주세요.',
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
               ),
             ],
           ),
@@ -483,6 +487,13 @@ class _SessionLogScreenState extends ConsumerState<SessionLogScreen> {
     // 한국어 요일 표기는 intl 의 locale data 초기화가 필요해서 일단 ASCII 포맷만.
     // (한국어 요일 필요해지면 main.dart 에서 initializeDateFormatting('ko') 호출)
     final dtFmt = DateFormat('yyyy-MM-dd HH:mm');
+    // 이력이 없거나 조회가 실패해도 직접 입력과 저장은 계속 사용할 수 있다.
+    final previous = previousWorkout(
+      ref.watch(recentSessionsForMemberProvider(widget.memberId)).valueOrNull ??
+          [],
+      before: _scheduledAt,
+      editingId: widget.sessionId,
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -526,15 +537,11 @@ class _SessionLogScreenState extends ConsumerState<SessionLogScreen> {
           ),
           const SizedBox(height: 20),
 
-          // ----- 운동 종목 -----
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Expanded(
-                child: _SectionHeader(
-                  icon: Icons.fitness_center,
-                  title: '운동 종목',
-                ),
-              ),
+              const _SectionHeader(icon: Icons.fitness_center, title: '운동 종목'),
               // 직전 수업 복사는 신규 모드 전용 — 수정 모드에선 이미 본인 데이터 표시 중.
               if (!widget.isEditMode)
                 TextButton.icon(
@@ -555,8 +562,9 @@ class _SessionLogScreenState extends ConsumerState<SessionLogScreen> {
           // 다시 그리면 무겁고 한글 IME 조합에도 불리). 그래서 이름 컨트롤러들만
           // 묶어 이 배너 블록만 갱신한다.
           ListenableBuilder(
-            listenable:
-                Listenable.merge([for (final e in _exercises) e.nameCtrl]),
+            listenable: Listenable.merge([
+              for (final e in _exercises) e.nameCtrl,
+            ]),
             builder: (context, _) => _SessionCueBanner(
               memberId: widget.memberId,
               exerciseNames: [for (final e in _exercises) e.nameCtrl.text],
@@ -564,10 +572,7 @@ class _SessionLogScreenState extends ConsumerState<SessionLogScreen> {
           ),
           // 즐겨찾기 칩 row — 1탭으로 종목 추가. 빈 즐겨찾기면 안내 + 관리 진입 칩.
           const SizedBox(height: 4),
-          _FavoritesRow(
-            enabled: !saving,
-            onPick: _addExerciseFromFavorite,
-          ),
+          _FavoritesRow(enabled: !saving, onPick: _addExerciseFromFavorite),
           const SizedBox(height: 8),
           for (var i = 0; i < _exercises.length; i++)
             Padding(
@@ -575,6 +580,8 @@ class _SessionLogScreenState extends ConsumerState<SessionLogScreen> {
               child: _ExerciseCard(
                 key: ValueKey(_exercises[i].key),
                 draft: _exercises[i],
+                names: [for (final exercise in _exercises) exercise.nameCtrl],
+                previous: previous?.record?.exercises ?? const [],
                 enabled: !saving,
                 onRemove: () => _removeExercise(i),
                 onChanged: () => setState(() {}),
@@ -649,116 +656,6 @@ class _SessionLogScreenState extends ConsumerState<SessionLogScreen> {
 }
 
 // =====================================================================
-// 종목 1개 폼 상태 — TextEditingController 보관 + dispose 위해 객체화
-// =====================================================================
-
-class _ExerciseDraft {
-  /// Widget key 안정성을 위한 고유 식별자. setState 후에도 카드가 같은 entity 로 인식됨.
-  final int key;
-  final TextEditingController nameCtrl;
-  final List<_SetDraft> sets;
-
-  _ExerciseDraft._({
-    required this.key,
-    required this.nameCtrl,
-    required this.sets,
-  });
-
-  factory _ExerciseDraft.empty() {
-    final k = _nextKey();
-    return _ExerciseDraft._(
-      key: k,
-      nameCtrl: TextEditingController(),
-      sets: [_SetDraft.empty()],
-    );
-  }
-
-  /// 이름만 미리 채운 빈 세트 1개짜리 카드 — 즐겨찾기 칩 탭 진입점.
-  factory _ExerciseDraft.fromName(String name) {
-    return _ExerciseDraft._(
-      key: _nextKey(),
-      nameCtrl: TextEditingController(text: name),
-      sets: [_SetDraft.empty()],
-    );
-  }
-
-  factory _ExerciseDraft.fromExercise(Exercise e) {
-    return _ExerciseDraft._(
-      key: _nextKey(),
-      nameCtrl: TextEditingController(text: e.name),
-      sets: e.sets.isEmpty
-          ? [_SetDraft.empty()]
-          : e.sets.map((s) => _SetDraft.fromSet(s)).toList(),
-    );
-  }
-
-  static int _keyCounter = 0;
-  static int _nextKey() => ++_keyCounter;
-
-  /// 입력 검증 후 Exercise 반환. 이름이 비어 있으면 null (저장 시 자동 제거).
-  Exercise? toExercise() {
-    final name = nameCtrl.text.trim();
-    if (name.isEmpty) return null;
-    final builtSets = <ExerciseSet>[];
-    for (final s in sets) {
-      final set = s.toSet();
-      if (set != null) builtSets.add(set);
-    }
-    return Exercise(name: name, sets: builtSets);
-  }
-
-  void dispose() {
-    nameCtrl.dispose();
-    for (final s in sets) {
-      s.dispose();
-    }
-  }
-}
-
-class _SetDraft {
-  final int key;
-  final TextEditingController weightCtrl;
-  final TextEditingController repsCtrl;
-
-  _SetDraft._({
-    required this.key,
-    required this.weightCtrl,
-    required this.repsCtrl,
-  });
-
-  factory _SetDraft.empty() => _SetDraft._(
-        key: _nextKey(),
-        weightCtrl: TextEditingController(),
-        repsCtrl: TextEditingController(),
-      );
-
-  factory _SetDraft.fromSet(ExerciseSet s) => _SetDraft._(
-        key: _nextKey(),
-        weightCtrl: TextEditingController(text: s.weight.toString()),
-        repsCtrl: TextEditingController(text: s.reps.toString()),
-      );
-
-  static int _keyCounter = 0;
-  static int _nextKey() => ++_keyCounter;
-
-  /// 둘 다 비어 있으면 null (저장 시 자동 제거). 한 쪽만 비면 0 으로 채운다.
-  ExerciseSet? toSet() {
-    final w = weightCtrl.text.trim();
-    final r = repsCtrl.text.trim();
-    if (w.isEmpty && r.isEmpty) return null;
-    return ExerciseSet(
-      weight: int.tryParse(w) ?? 0,
-      reps: int.tryParse(r) ?? 0,
-    );
-  }
-
-  void dispose() {
-    weightCtrl.dispose();
-    repsCtrl.dispose();
-  }
-}
-
-// =====================================================================
 // 위젯 조각들
 // =====================================================================
 
@@ -771,13 +668,11 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Icon(icon, size: 18, color: colors.primary),
         const SizedBox(width: 8),
-        Text(
-          title,
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
+        Text(title, style: Theme.of(context).textTheme.titleMedium),
       ],
     );
   }
@@ -811,7 +706,7 @@ class _ContractPicker extends StatelessWidget {
           suffixIcon: Icon(Icons.lock_outline),
         ),
         child: Text(
-          '계약은 수정할 수 없습니다 (잔여 횟수 정합성)',
+          '잔여 횟수 보호를 위해 계약은 유지됩니다',
           style: TextStyle(color: colors.onSurfaceVariant),
         ),
       );
@@ -819,6 +714,7 @@ class _ContractPicker extends StatelessWidget {
 
     final items = contracts ?? const <PtContract>[];
     return DropdownButtonFormField<String>(
+      isExpanded: true,
       initialValue: currentContractId,
       decoration: const InputDecoration(
         border: OutlineInputBorder(),
@@ -829,7 +725,7 @@ class _ContractPicker extends StatelessWidget {
         for (final c in items)
           DropdownMenuItem(
             value: c.id,
-            child: Text(_contractLabel(c)),
+            child: Text(_contractLabel(c), overflow: TextOverflow.ellipsis),
           ),
       ],
     );
@@ -884,155 +780,6 @@ class _SessionCueBanner extends ConsumerWidget {
   }
 }
 
-class _ExerciseCard extends StatelessWidget {
-  const _ExerciseCard({
-    super.key,
-    required this.draft,
-    required this.enabled,
-    required this.onRemove,
-    required this.onChanged,
-  });
-
-  final _ExerciseDraft draft;
-  final bool enabled;
-  final VoidCallback onRemove;
-
-  /// 세트 추가/삭제 시 부모 setState 트리거용. 텍스트 변경은 controller 가 알아서.
-  final VoidCallback onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 8, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: draft.nameCtrl,
-                    enabled: enabled,
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      hintText: '종목명 (예: 스쿼트)',
-                      border: InputBorder.none,
-                    ),
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                ),
-                IconButton(
-                  tooltip: '종목 삭제',
-                  onPressed: enabled ? onRemove : null,
-                  icon: const Icon(Icons.close, size: 20),
-                ),
-              ],
-            ),
-            const Divider(height: 1),
-            const SizedBox(height: 8),
-            for (var i = 0; i < draft.sets.length; i++)
-              Padding(
-                key: ValueKey(draft.sets[i].key),
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: _SetRow(
-                  index: i + 1,
-                  set: draft.sets[i],
-                  enabled: enabled,
-                  onRemove: draft.sets.length > 1
-                      ? () {
-                          draft.sets.removeAt(i).dispose();
-                          onChanged();
-                        }
-                      : null,
-                ),
-              ),
-            const SizedBox(height: 4),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: enabled
-                    ? () {
-                        draft.sets.add(_SetDraft.empty());
-                        onChanged();
-                      }
-                    : null,
-                icon: const Icon(Icons.add, size: 16),
-                label: const Text('세트 추가'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SetRow extends StatelessWidget {
-  const _SetRow({
-    required this.index,
-    required this.set,
-    required this.enabled,
-    this.onRemove,
-  });
-
-  final int index;
-  final _SetDraft set;
-  final bool enabled;
-  final VoidCallback? onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Row(
-      children: [
-        SizedBox(
-          width: 28,
-          child: Text(
-            '$index.',
-            style: TextStyle(color: colors.onSurfaceVariant),
-          ),
-        ),
-        Expanded(
-          child: TextField(
-            controller: set.weightCtrl,
-            enabled: enabled,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: const InputDecoration(
-              isDense: true,
-              labelText: '무게',
-              suffixText: 'kg',
-              border: OutlineInputBorder(),
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: TextField(
-            controller: set.repsCtrl,
-            enabled: enabled,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: const InputDecoration(
-              isDense: true,
-              labelText: '반복',
-              suffixText: '회',
-              border: OutlineInputBorder(),
-            ),
-          ),
-        ),
-        IconButton(
-          tooltip: '세트 삭제',
-          onPressed: enabled ? onRemove : null,
-          icon: const Icon(Icons.remove_circle_outline, size: 20),
-        ),
-      ],
-    );
-  }
-}
-
 /// 즐겨찾기 종목 칩 row.
 ///
 /// 본 트레이너의 즐겨찾기를 가로로 나열. 칩 탭 → onPick(name) 콜백.
@@ -1066,8 +813,8 @@ class _FavoritesRow extends ConsumerWidget {
                 child: Text(
                   '즐겨찾기 종목을 등록하면 1탭으로 추가됩니다',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
+                    color: colors.onSurfaceVariant,
+                  ),
                 ),
               ),
               manageChip,
@@ -1079,8 +826,11 @@ class _FavoritesRow extends ConsumerWidget {
             ActionChip(
               // 즐겨찾기 별 — 팔레트 밖 amber 대신 "읽히는 볼트"(tertiary:
               // 라이트=딥올리브/다크=볼트)로 브랜드에 맞추면서 양쪽 대비 확보.
-              avatar: Icon(Icons.star,
-                  size: 16, color: Theme.of(context).colorScheme.tertiary),
+              avatar: Icon(
+                Icons.star,
+                size: 16,
+                color: Theme.of(context).colorScheme.tertiary,
+              ),
               label: Text(fav.name),
               onPressed: enabled ? () => onPick(fav.name) : null,
             ),
@@ -1105,11 +855,7 @@ class _ConditionPicker extends StatelessWidget {
   final bool enabled;
   final ValueChanged<String?> onChanged;
 
-  static const _options = [
-    ('good', '좋음 😊'),
-    ('normal', '보통 🙂'),
-    ('bad', '나쁨 😣'),
-  ];
+  static const _options = [('good', '좋음'), ('normal', '보통'), ('bad', '나쁨')];
 
   @override
   Widget build(BuildContext context) {

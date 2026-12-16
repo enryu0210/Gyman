@@ -22,10 +22,15 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/util/clock_providers.dart';
 import '../../../core/util/date_format_ko.dart';
 import '../../../core/widgets/app_menu_grid.dart';
+import '../../../core/widgets/session_status_badge.dart';
+import '../../../domain/models/enums.dart';
 import '../../../domain/today_schedule.dart';
 import '../../auth/auth_providers.dart';
 import '../ai_review/ai_review_providers.dart';
 import '../chat/trainer_chat_providers.dart';
+import '../booking/pending_requests.dart';
+import '../booking/request_action_sheet.dart';
+import '../../booking/booking_time.dart';
 import '../contract/contract_providers.dart';
 import '../renewal/renewal_alert_providers.dart';
 import '../renewal/renewal_alerts_card.dart';
@@ -49,7 +54,9 @@ class TrainerHomeScreen extends ConsumerWidget {
     // 앱을 켜둔 채 자정을 넘기면 "오늘" 조회 결과가 어제 것이 된다 → 날짜 키가
     // 바뀌는 순간 다시 불러온다. (안 하면 아침에 어제 수업이 "기록 대기"로 뜬다)
     ref.listen<String>(todayKeyProvider, (_, _) {
-      ref.invalidate(trainerBookingsProvider(TrainerBookingRange.today));
+      ref.invalidate(
+        trainerBookingsProvider(bookingMonday(ref.read(nowProvider))),
+      );
     });
 
     return Scaffold(
@@ -86,7 +93,9 @@ class TrainerHomeScreen extends ConsumerWidget {
 
   /// 당겨서 새로고침 — 홈이 보여주는 모든 소스를 한 번에 다시 불러온다.
   static void _refreshAll(WidgetRef ref) {
-    ref.invalidate(trainerBookingsProvider(TrainerBookingRange.today));
+    ref.invalidate(
+      trainerBookingsProvider(bookingMonday(ref.read(nowProvider))),
+    );
     ref.invalidate(trainerPendingRequestsProvider);
     ref.invalidate(trainerUnreadTotalProvider);
     ref.invalidate(pendingMessagesProvider);
@@ -121,7 +130,7 @@ class _TodaySummaryLine extends ConsumerWidget {
 }
 
 /// 처리할 일 총량 — 승인 대기 + AI 검수 + 안읽은 채팅 + 기록 대기.
-final _todoTotalProvider = Provider<int>((ref) {
+final _todoTotalProvider = Provider.autoDispose<int>((ref) {
   final int awaiting =
       ref.watch(trainerTodayViewProvider).valueOrNull?.awaitingRecordCount ?? 0;
   final int requests = ref.watch(trainerPendingRequestCountProvider);
@@ -182,10 +191,7 @@ class _FocusSection extends ConsumerWidget {
   }
 }
 
-/// 다음 수업(또는 진행 중 수업) 카드 — 잉크 블록(트레이너의 "집중" 요소).
-///
-/// 잉크 배경은 라이트/다크 공통. 다크에선 배경(canvas)과 명도가 가까워 경계가
-/// 흐려지므로 얇은 볼트 테두리로 분리한다(라임 테두리는 다크 배경에서만 안전).
+/// 회원 이름과 수업 시각을 확인한 자리에서 해당 수업을 바로 연다.
 class _NextSessionCard extends ConsumerWidget {
   const _NextSessionCard({required this.item});
   final TrainerTodayItem item;
@@ -193,116 +199,89 @@ class _NextSessionCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    const onInk = AppTheme.onInk;
-    final onInkMuted = onInk.withValues(alpha: 0.60);
-
-    final isPending = item.state == TodaySessionState.pending;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.ink,
-        borderRadius: BorderRadius.circular(20),
-        border: isDark
-            ? Border.all(color: AppTheme.volt.withValues(alpha: 0.22))
-            : null,
-      ),
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 오버라인 — 상태 라벨 · 시각 · 남은 시간.
-          Row(
-            children: [
-              Text(
-                _focusHeadline(item.state),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: onInkMuted,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                formatHm(item.scheduledAt),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: onInkMuted,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              // 아직 시작 전일 때만 남은 시간 — 시작 후엔 "곧 시작"이 오해를 부른다.
-              if (item.state == TodaySessionState.upcoming ||
-                  item.state == TodaySessionState.pending) ...[
-                const SizedBox(width: 8),
+    final pending = item.state == TodaySessionState.pending;
+    final label = switch (item.state) {
+      TodaySessionState.pending => '승인 대기',
+      TodaySessionState.inProgress => '진행 중',
+      _ => '다음 수업',
+    };
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(label, style: theme.textTheme.titleSmall),
                 Text(
-                  untilLabel(item.scheduledAt),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    // 남은 시간은 잉크 위 라임 — 어두운 배경이라 대비가 안전하다.
-                    color: AppTheme.volt,
-                    fontWeight: FontWeight.w700,
+                  formatBookingTime(item.scheduledAt),
+                  style: theme.textTheme.titleSmall?.merge(AppTheme.figures),
+                ),
+                if (item.state == TodaySessionState.upcoming)
+                  Text(
+                    untilLabel(item.scheduledAt, now: ref.watch(nowProvider)),
+                    style: theme.textTheme.bodySmall,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              item.memberName,
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            _FocusMetaLine(
+              item: item,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                IconButton.outlined(
+                  tooltip: '${item.memberName}님 회원 카드',
+                  onPressed: () =>
+                      context.push('/trainer/members/${item.memberId}'),
+                  icon: const Icon(Icons.person_outline),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    style: AppTheme.voltButtonStyle,
+                    onPressed: () {
+                      if (pending) {
+                        showRequestActionSheet(
+                          context,
+                          session: item.row.session,
+                          memberId: item.memberId,
+                          memberName: item.memberName,
+                        );
+                      } else {
+                        context.push(
+                          '/trainer/members/${item.memberId}/session/${item.slot.sessionId}',
+                        );
+                      }
+                    },
+                    child: Text(
+                      '${item.memberName}님 ${pending ? '예약 검토' : '수업 기록'}',
+                      textAlign: TextAlign.center,
+                    ),
                   ),
                 ),
               ],
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            item.memberName,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              color: onInk,
-              fontWeight: FontWeight.w800,
             ),
-          ),
-          const SizedBox(height: 6),
-          _FocusMetaLine(item: item, color: onInkMuted),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: _InkOutlinedButton(
-                  label: '회원 카드',
-                  onTap: () =>
-                      context.push('/trainer/members/${item.memberId}'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _InkPrimaryButton(
-                  // 승인 대기 신청이면 기록보다 승인이 먼저다.
-                  label: isPending ? '예약 승인' : '수업 기록',
-                  onTap: () {
-                    if (isPending) {
-                      context.go('/trainer/booking');
-                    } else {
-                      context.push(
-                        '/trainer/members/${item.memberId}'
-                        '/session/${item.slot.sessionId}',
-                      );
-                    }
-                  },
-                ),
-              ),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
-
-  static String _focusHeadline(TodaySessionState state) {
-    switch (state) {
-      case TodaySessionState.inProgress:
-        return '진행 중';
-      case TodaySessionState.pending:
-        return '승인 대기';
-      default:
-        return '다음 수업';
-    }
-  }
 }
 
-/// 잉크 카드 두 번째 줄 — 잔여 횟수 + 예약 메모.
+/// 다음 수업 카드 — 잔여 횟수 + 예약 메모.
 ///
 /// 잔여 횟수는 이 수업이 차감할 **그 계약**의 값이다(회원의 다른 계약과 섞이면
 /// 숫자가 틀린다). 조회는 회원 상세가 이미 쓰는 provider 재사용 — 새 쿼리 추가 X.
@@ -316,8 +295,9 @@ class _FocusMetaLine extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final statuses =
-        ref.watch(contractStatusForMemberProvider(item.memberId)).valueOrNull;
+    final statuses = ref
+        .watch(contractStatusForMemberProvider(item.memberId))
+        .valueOrNull;
 
     int? remaining;
     if (statuses != null) {
@@ -341,49 +321,6 @@ class _FocusMetaLine extends ConsumerWidget {
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
       style: theme.textTheme.bodyMedium?.copyWith(color: color),
-    );
-  }
-}
-
-/// 잉크 카드 위 보조 버튼 — 반투명 흰 테두리 + 흰 글씨.
-class _InkOutlinedButton extends StatelessWidget {
-  const _InkOutlinedButton({required this.label, required this.onTap});
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return OutlinedButton(
-      onPressed: onTap,
-      style: OutlinedButton.styleFrom(
-        foregroundColor: AppTheme.onInk,
-        side: BorderSide(color: AppTheme.onInk.withValues(alpha: 0.35)),
-        padding: const EdgeInsets.symmetric(vertical: 12),
-      ),
-      child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-    );
-  }
-}
-
-/// 잉크 카드 위 대표 버튼 — 볼트 채우기 + 잉크 글씨.
-///
-/// 하단 바의 "기록하기"와 색이 겹치지만 **같은 행동**(수업 기록 시작)이라 강조가
-/// 분산되지 않는다. 화면당 라임 강조 1개 규칙(§4.1)의 취지에 어긋나지 않음.
-class _InkPrimaryButton extends StatelessWidget {
-  const _InkPrimaryButton({required this.label, required this.onTap});
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return FilledButton(
-      onPressed: onTap,
-      style: FilledButton.styleFrom(
-        backgroundColor: AppTheme.volt,
-        foregroundColor: AppTheme.onVolt,
-        padding: const EdgeInsets.symmetric(vertical: 12),
-      ),
-      child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
     );
   }
 }
@@ -426,8 +363,9 @@ class _FocusMessageCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: theme.textTheme.titleSmall
-                      ?.copyWith(fontWeight: FontWeight.w800),
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ],
@@ -435,8 +373,9 @@ class _FocusMessageCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             message,
-            style: theme.textTheme.bodySmall
-                ?.copyWith(color: colors.onSurfaceVariant),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
           ),
           if (actionLabel != null && onAction != null) ...[
             const SizedBox(height: 12),
@@ -517,7 +456,8 @@ class _TimelineRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final done = item.state == TodaySessionState.done ||
+    final done =
+        item.state == TodaySessionState.done ||
         item.state == TodaySessionState.canceled;
 
     return InkWell(
@@ -528,7 +468,7 @@ class _TimelineRow extends StatelessWidget {
         child: Row(
           children: [
             SizedBox(
-              width: 52,
+              width: MediaQuery.textScalerOf(context).scale(52),
               child: Text(
                 formatHm(item.scheduledAt),
                 style: theme.textTheme.titleSmall?.copyWith(
@@ -554,17 +494,21 @@ class _TimelineRow extends StatelessWidget {
                       item.memo!,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: colors.onSurfaceVariant),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
                 ],
               ),
             ),
             const SizedBox(width: 8),
-            TodayStateChip(state: item.state),
+            if (item.row.session.status == SessionStatus.lateCancel)
+              const SessionStatusBadge(status: SessionStatus.lateCancel)
+            else
+              TodayStateChip(state: item.state),
             if (item.slot.canRecordNow)
               IconButton(
-                tooltip: '수업 기록',
+                tooltip: '${item.memberName}님 수업 기록',
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.edit_note_outlined, size: 22),
                 onPressed: () => context.push(
@@ -590,6 +534,43 @@ class _TimelineRow extends StatelessWidget {
 class _TodoSection extends ConsumerWidget {
   const _TodoSection();
 
+  Future<void> _openMissing(BuildContext context, WidgetRef ref) async {
+    final items =
+        ref
+            .read(trainerTodayViewProvider)
+            .valueOrNull
+            ?.items
+            .where((item) => item.state == TodaySessionState.awaitingRecord)
+            .toList() ??
+        [];
+    if (items.isEmpty) return;
+    final item = items.length == 1
+        ? items.first
+        : await showModalBottomSheet<TrainerTodayItem>(
+            context: context,
+            showDragHandle: true,
+            builder: (context) => SafeArea(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  const ListTile(title: Text('오늘 미작성 수업')),
+                  for (final row in items)
+                    ListTile(
+                      title: Text(row.memberName),
+                      subtitle: Text(formatBookingTime(row.scheduledAt)),
+                      trailing: const Icon(Icons.edit_note_outlined),
+                      onTap: () => Navigator.pop(context, row),
+                    ),
+                ],
+              ),
+            ),
+          );
+    if (item == null || !context.mounted) return;
+    context.push(
+      '/trainer/members/${item.memberId}/session/${item.slot.sessionId}',
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final pendingRequests = ref.watch(trainerPendingRequestCountProvider);
@@ -597,7 +578,7 @@ class _TodoSection extends ConsumerWidget {
     final unreadChats = ref.watch(trainerUnreadCountProvider);
     final awaitingRecord =
         ref.watch(trainerTodayViewProvider).valueOrNull?.awaitingRecordCount ??
-            0;
+        0;
 
     final chips = <Widget>[
       if (pendingRequests > 0)
@@ -605,15 +586,14 @@ class _TodoSection extends ConsumerWidget {
           icon: Icons.pending_actions_outlined,
           label: '예약 승인',
           count: pendingRequests,
-          onTap: () => context.go('/trainer/booking'),
+          onTap: () => showPendingRequests(context),
         ),
       if (awaitingRecord > 0)
         _TodoChip(
           icon: Icons.edit_note_outlined,
-          label: '수업 기록',
+          label: '미작성',
           count: awaitingRecord,
-          // 어느 수업인지는 타임라인이 이미 보여주므로 일정 탭으로 보낸다.
-          onTap: () => context.go('/trainer/booking'),
+          onTap: () => _openMissing(context, ref),
         ),
       if (pendingReview > 0)
         _TodoChip(
@@ -673,8 +653,9 @@ class _TodoChip extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
-            border:
-                Border.all(color: AppTheme.menuTileBorder(theme.brightness)),
+            border: Border.all(
+              color: AppTheme.menuTileBorder(theme.brightness),
+            ),
           ),
           padding: const EdgeInsets.fromLTRB(12, 9, 10, 9),
           child: Row(
@@ -684,13 +665,13 @@ class _TodoChip extends StatelessWidget {
               const SizedBox(width: 7),
               Text(
                 label,
-                style: theme.textTheme.bodyMedium
-                    ?.copyWith(fontWeight: FontWeight.w600),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               const SizedBox(width: 6),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                 constraints: const BoxConstraints(minWidth: 20),
                 decoration: BoxDecoration(
                   color: colors.errorContainer,

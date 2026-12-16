@@ -1,16 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/async_state_views.dart';
 import '../../../domain/booking_hours.dart';
-import '../../booking/booking_time.dart';
 
-/// 최대 140개인 시작 시각을 시간대별로 나눠 작은 화면에서도 선택하기 쉽게 한다.
+/// 구간 버튼은 목록 안에서 이동만 한다. 경계에 있는 두 시간도 함께 비교할 수 있다.
 class AvailableTimes extends StatefulWidget {
   const AvailableTimes({
     super.key,
     required this.result,
-    required this.day,
     required this.minutes,
     required this.selected,
     required this.onSelect,
@@ -19,10 +18,9 @@ class AvailableTimes extends StatefulWidget {
   });
 
   final AsyncValue<BookingAvailability> result;
-  final DateTime day;
   final List<int> minutes;
   final int? selected;
-  final ValueChanged<int?> onSelect;
+  final ValueChanged<int> onSelect;
   final VoidCallback onRefresh;
   final bool saving;
 
@@ -31,7 +29,27 @@ class AvailableTimes extends StatefulWidget {
 }
 
 class _AvailableTimesState extends State<AvailableTimes> {
-  int? _hour;
+  final _anchors = {
+    for (final label in ['오전', '오후', '저녁']) label: GlobalKey(),
+  };
+
+  String _period(int minute) => minute < 720
+      ? '오전'
+      : minute < 1080
+      ? '오후'
+      : '저녁';
+
+  void _jump(String label) {
+    final target = _anchors[label]?.currentContext;
+    if (target != null) {
+      Scrollable.ensureVisible(
+        target,
+        alignment: 0.15,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOut,
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -42,8 +60,11 @@ class _AvailableTimesState extends State<AvailableTimes> {
         onRetry: widget.onRefresh,
       );
     }
-    final hours = widget.minutes.map((m) => m ~/ 60).toSet();
-    final hour = hours.contains(_hour) ? _hour : hours.firstOrNull;
+    final first = <String, int>{};
+    for (final minute in widget.minutes) {
+      first.putIfAbsent(_period(minute), () => minute);
+    }
+    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -51,62 +72,117 @@ class _AvailableTimesState extends State<AvailableTimes> {
           children: [
             Expanded(
               child: Text(
-                '신청 가능한 시간',
-                style: Theme.of(context).textTheme.titleSmall,
+                '시작 시간',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            Text(
+              'PT 50분',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
             IconButton(
               tooltip: '가능한 시간 새로고침',
               onPressed: widget.saving ? null : widget.onRefresh,
-              icon: const Icon(Icons.refresh),
+              icon: const Icon(Icons.refresh, size: 20),
             ),
           ],
         ),
         if (!widget.result.requireValue.configured)
           const Text('트레이너가 아직 근무 시간을 등록하지 않았습니다. 담당 트레이너에게 문의해 주세요.')
-        else if (hour == null)
+        else if (widget.minutes.isEmpty)
           const Text('이 날짜에는 신청 가능한 시간이 없습니다. 다른 날짜를 선택해 주세요.')
         else ...[
-          DropdownButtonFormField<int>(
-            key: ValueKey(hour),
-            isExpanded: true,
-            initialValue: hour,
-            menuMaxHeight: 320,
-            decoration: const InputDecoration(
-              labelText: '시작 시간대',
-              border: OutlineInputBorder(),
+          if (first.length > 1)
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final label in first.keys)
+                  TextButton.icon(
+                    onPressed: () => _jump(label),
+                    icon: const Icon(Icons.south, size: 15),
+                    label: Text(label),
+                  ),
+              ],
             ),
-            items: [
-              for (final h in hours)
-                DropdownMenuItem(value: h, child: Text('$h시')),
-            ],
-            onChanged: widget.saving
-                ? null
-                : (value) {
-                    setState(() => _hour = value);
-                    widget.onSelect(null);
-                  },
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final minWidth =
+                  MediaQuery.textScalerOf(context).scale(14) * 4 + 20;
+              final columns = ((constraints.maxWidth + 8) / (minWidth + 8))
+                  .floor()
+                  .clamp(1, 6);
+              final width =
+                  (constraints.maxWidth - (columns - 1) * 8) / columns;
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final m in widget.minutes)
+                    SizedBox(
+                      key: first[_period(m)] == m ? _anchors[_period(m)] : null,
+                      width: width,
+                      child: _TimeButton(
+                        label: minuteLabel(m),
+                        selected: widget.selected == m,
+                        onPressed: widget.saving
+                            ? null
+                            : () => widget.onSelect(m),
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              for (final m in widget.minutes.where((m) => m ~/ 60 == hour))
-                ChoiceChip(
-                  label: Text(minuteLabel(m)),
-                  selected: widget.selected == m,
-                  showCheckmark: false,
-                  onSelected: widget.saving ? null : (_) => widget.onSelect(m),
-                ),
-            ],
-          ),
-          if (widget.selected case final m?)
-            Text('수업 시간 ${formatBookingTime(bookingStart(widget.day, m))}')
-          else
-            const Text('원하는 시작 시각을 선택해 주세요.'),
         ],
       ],
+    );
+  }
+}
+
+class _TimeButton extends StatelessWidget {
+  const _TimeButton({
+    required this.label,
+    required this.selected,
+    required this.onPressed,
+  });
+  final String label;
+  final bool selected;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      selected: selected,
+      child: OutlinedButton(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: selected ? AppTheme.ink : colors.onSurface,
+          backgroundColor: selected ? AppTheme.volt : colors.surface,
+          side: BorderSide(
+            color: selected ? AppTheme.volt : colors.outlineVariant,
+          ),
+          minimumSize: const Size(0, 48),
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          textStyle: AppTheme.figures.copyWith(
+            fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily,
+            fontSize: 14,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (selected) const Icon(Icons.check, size: 14),
+            Flexible(
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

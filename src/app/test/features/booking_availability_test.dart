@@ -191,8 +191,9 @@ void main() {
     expect(coach.week!.first!.end, 1080);
     expect(coach.week!.skip(1).every((day) => day == null), isTrue);
     await _tap(tester, '열기');
-    expect(find.text('09:10'), findsOneWidget);
-    await _tap(tester, '월요일');
+    expect(find.text('09:10 – 18:00'), findsOneWidget);
+    await tester.tap(find.byType(Switch).first);
+    await tester.pumpAndSettle();
     await _tap(tester, '모든 요일 휴무로 저장');
     expect(coach.week!.every((day) => day == null), isTrue);
   });
@@ -226,12 +227,10 @@ void main() {
     expect(find.text('15:00'), findsNothing);
     await _tap(tester, '15:50');
     expect(find.textContaining('15:50~16:40'), findsOneWidget);
-    await _tap(tester, '15시');
-    await _tap(tester, '16시');
-    expect(
-      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
-      isNull,
-    );
+    // 정시가 바뀌어도 옆 후보를 누르면 바로 선택을 바꿀 수 있다.
+    expect(find.text('16:00').hitTestable(), findsOneWidget);
+    await _tap(tester, '16:00');
+    expect(find.text('16:00~16:50'), findsOneWidget);
     await _tap(tester, '16:10');
     await _tap(tester, '신청');
     expect(member.requested, bookingStart(member.queries.last.day, 970));
@@ -244,10 +243,10 @@ void main() {
     expect(member.queries, isEmpty);
     await tester.tap(find.byType(DropdownButtonFormField<String>));
     await tester.pumpAndSettle();
-    await _tap(tester, '1회 PT · 잔여 1');
+    await _tap(tester, '1회 PT · 잔여 1회');
     await _tap(tester, '15:50');
-    await _tap(tester, '1회 PT · 잔여 1');
-    await _tap(tester, '2회 PT · 잔여 2');
+    await _tap(tester, '1회 PT · 잔여 1회');
+    await _tap(tester, '2회 PT · 잔여 2회');
     expect(member.queries.map((q) => q.contractId), ['1', '2']);
     expect(
       tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
@@ -266,5 +265,54 @@ void main() {
     expect(find.textContaining('다른 날짜를 선택'), findsOneWidget);
     expect(find.textContaining('지금은 신청할 수 없는 시간'), findsOneWidget);
     expect(find.textContaining('내부 정보'), findsNothing);
+  });
+
+  testWidgets('한 요일의 시간을 선택한 요일에만 복사하고 저장 전까지는 원본을 유지한다', (tester) async {
+    final coach = _Week()
+      ..week = [
+        WorkingHours(600, 1120),
+        WorkingHours(540, 1080),
+        null,
+        null,
+        null,
+        null,
+        null,
+      ];
+    await _open(tester, trainer: coach);
+    await _tap(tester, '월요일');
+    await _tap(tester, '다른 요일에 복사');
+    await _tap(tester, '화요일');
+    await _tap(tester, '취소');
+    expect(find.text('09:00 – 18:00'), findsOneWidget);
+    await _tap(tester, '다른 요일에 복사');
+    await _tap(tester, '화요일');
+    await _tap(tester, '목요일');
+    await _tap(tester, '복사');
+    expect(find.text('10:00 – 18:40'), findsNWidgets(3));
+    expect(coach.week![1]!.start, 540);
+    expect(coach.week![3], isNull);
+    await _tap(tester, '근무 시간 저장');
+    expect(coach.week![1]!.start, 600);
+    expect(coach.week![3]!.end, 1120);
+    expect(coach.week![2], isNull);
+  });
+
+  testWidgets('50개 시간에서 구간을 이동해도 선택과 신청 버튼 위치가 유지된다', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final member = _Member()
+      ..result = BookingAvailability(
+        configured: true,
+        minutes: List.generate(50, (i) => 540 + 10 * i),
+      );
+    await _open(tester, member: member);
+    await _tap(tester, '09:00');
+    final buttonPosition = tester.getCenter(find.text('신청'));
+    await _tap(tester, '오후');
+    expect(find.text('12:00').hitTestable(), findsOneWidget);
+    expect(find.text('09:00~09:50'), findsOneWidget);
+    expect(tester.getCenter(find.text('신청')), buttonPosition);
+    await _tap(tester, '17:10');
+    expect(find.text('17:10~18:00'), findsOneWidget);
   });
 }

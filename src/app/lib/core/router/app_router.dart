@@ -35,6 +35,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'auth_redirect.dart';
+import '../theme/app_theme.dart';
 import '../../features/admin/center/center_settings_screen.dart';
 import '../../features/admin/dashboard/admin_dashboard_screen.dart';
 import '../../features/admin/support/support_inbox_screen.dart';
@@ -78,10 +79,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     refreshListenable: refresh,
     redirect: _redirect(ref),
     routes: [
-      GoRoute(
-        path: '/login',
-        builder: (context, state) => const LoginScreen(),
-      ),
+      GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
       GoRoute(
         // 로그인됐지만 프로필 미연결 → 초대 코드 입력(회원 연결).
         path: '/member/claim',
@@ -153,7 +151,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             path: 'session/new',
             builder: (context, state) {
               final memberId = state.pathParameters['id']!;
-              return SessionLogScreen(memberId: memberId);
+              return Theme(
+                data: AppTheme.dark,
+                child: SessionLogScreen(memberId: memberId),
+              );
             },
           ),
           GoRoute(
@@ -161,9 +162,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             builder: (context, state) {
               final memberId = state.pathParameters['id']!;
               final sid = state.pathParameters['sid']!;
-              return SessionLogScreen(
-                memberId: memberId,
-                sessionId: sid,
+              return Theme(
+                data: AppTheme.dark,
+                child: SessionLogScreen(memberId: memberId, sessionId: sid),
               );
             },
           ),
@@ -244,7 +245,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         // 변화 추이 — 기록 탭에서 push. 경로는 개편 전 그대로(`/member/records/progress`)
         // 지만 라우트 계층상 형제라, 어느 탭에서 눌러도 탭이 튀지 않는다.
         path: '/member/records/progress',
-        builder: (context, state) => const MemberProgressScreen(),
+        builder: (context, state) =>
+            Theme(data: AppTheme.dark, child: const MemberProgressScreen()),
       ),
       GoRoute(
         // 예약 신청 — 일정 탭(출석 달력)의 FAB 에서 push. 뒤로가기로 달력 복귀.
@@ -269,7 +271,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         // 셀프 운동 기록 — 홈에서 push 진입(뒤로가기 생성). S4 / 2.5.
         path: '/member/self-log',
-        builder: (context, state) => const SelfLogScreen(),
+        builder: (context, state) =>
+            Theme(data: AppTheme.dark, child: const SelfLogScreen()),
       ),
       GoRoute(
         // 관리자 대시보드 (C1) — Phase 3.1-B. 역할 admin 만 진입(아래 redirect).
@@ -353,10 +356,7 @@ class _RouterRefresh extends ChangeNotifier {
       (_, _) => notifyListeners(),
     );
     // 비번 재설정 딥링크 복귀 플래그가 바뀌면 redirect 재평가(→ /reset-password).
-    ref.listen<bool>(
-      passwordRecoveryProvider,
-      (_, _) => notifyListeners(),
-    );
+    ref.listen<bool>(passwordRecoveryProvider, (_, _) => notifyListeners());
   }
 }
 
@@ -391,10 +391,7 @@ class _PlaceholderScreen extends ConsumerWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(
-                title,
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
+              Text(title, style: Theme.of(context).textTheme.headlineMedium),
               const SizedBox(height: 12),
               Text(
                 subtitle,

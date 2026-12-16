@@ -59,7 +59,8 @@ class MemberProgressRepository {
           session_records(exercises)
         ''')
         .eq('status', 'done')
-        .order('scheduled_at', ascending: true)
+        // 기록이 200건을 넘어도 가장 최근 수업이 그래프에서 빠지지 않게 한다.
+        .order('scheduled_at', ascending: false)
         .limit(limit);
 
     final entries = <WorkoutEntry>[];
@@ -77,18 +78,20 @@ class MemberProgressRepository {
       final rawExercises = recRow['exercises'];
       final exercises = (rawExercises is List)
           ? rawExercises
-              .whereType<Map<String, dynamic>>()
-              .map(Exercise.fromJson)
-              .toList(growable: false)
+                .whereType<Map<String, dynamic>>()
+                .map(Exercise.fromJson)
+                .toList(growable: false)
           : const <Exercise>[];
       if (exercises.isEmpty) continue;
 
-      entries.add(WorkoutEntry(
-        date: DateTime.parse(r['scheduled_at'] as String),
-        exercises: exercises,
-      ));
+      entries.add(
+        WorkoutEntry(
+          date: DateTime.parse(r['scheduled_at'] as String),
+          exercises: exercises,
+        ),
+      );
     }
-    return entries;
+    return entries.reversed.toList(growable: false);
   }
 
   /// 본인 인바디 측정 — 측정일 오름차순.
@@ -96,7 +99,8 @@ class MemberProgressRepository {
     final rows = await _client
         .from('body_measurements')
         .select(
-            'id, member_id, weight_kg, body_fat_pct, skeletal_muscle_kg, measured_at, recorded_by, created_at')
+          'id, member_id, weight_kg, body_fat_pct, skeletal_muscle_kg, measured_at, recorded_by, created_at',
+        )
         .order('measured_at', ascending: true);
     return (rows as List)
         .cast<Map<String, dynamic>>()

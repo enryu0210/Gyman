@@ -16,6 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/widgets/app_shell_scaffold.dart';
+import '../../../core/theme/app_theme.dart';
 import '../chat/member_chat_providers.dart';
 import '../notices/member_notices_providers.dart';
 
@@ -40,39 +41,45 @@ class MemberShell extends ConsumerWidget {
     // 받은 안내는 "내 정보" 안에 있어 눈에 안 띄므로, 안 읽은 게 있으면 탭에 알린다.
     final unreadNotices = ref.watch(unreadNoticeCountProvider);
 
-    return AppShellScaffold(
-      currentIndex: navigationShell.currentIndex,
-      onTabSelected: _goBranch,
-      tabs: [
-        const AppShellTab(
-          icon: Icons.home_outlined,
-          selectedIcon: Icons.home,
-          label: '홈',
-        ),
-        const AppShellTab(
-          icon: Icons.event_outlined,
-          selectedIcon: Icons.event,
-          label: '일정',
-        ),
-        const AppShellTab(
-          icon: Icons.fitness_center_outlined,
-          selectedIcon: Icons.fitness_center,
-          label: '기록',
-        ),
-        AppShellTab(
-          icon: Icons.chat_bubble_outline,
-          selectedIcon: Icons.chat_bubble,
-          label: '채팅',
-          badgeCount: unreadChats,
-        ),
-        AppShellTab(
-          icon: Icons.person_outline,
-          selectedIcon: Icons.person,
-          label: '내 정보',
-          badgeCount: unreadNotices,
-        ),
-      ],
-      child: navigationShell,
+    // 탭을 바꿔도 내부 내비게이터를 재생성하지 않도록 같은 위치에서 테마만 바꾼다.
+    return Theme(
+      data: navigationShell.currentIndex == MemberTab.records
+          ? AppTheme.dark
+          : Theme.of(context),
+      child: AppShellScaffold(
+        currentIndex: navigationShell.currentIndex,
+        onTabSelected: _goBranch,
+        tabs: [
+          const AppShellTab(
+            icon: Icons.home_outlined,
+            selectedIcon: Icons.home,
+            label: '홈',
+          ),
+          const AppShellTab(
+            icon: Icons.event_outlined,
+            selectedIcon: Icons.event,
+            label: '일정',
+          ),
+          const AppShellTab(
+            icon: Icons.fitness_center_outlined,
+            selectedIcon: Icons.fitness_center,
+            label: '기록',
+          ),
+          AppShellTab(
+            icon: Icons.chat_bubble_outline,
+            selectedIcon: Icons.chat_bubble,
+            label: '채팅',
+            badgeCount: unreadChats,
+          ),
+          AppShellTab(
+            icon: Icons.person_outline,
+            selectedIcon: Icons.person,
+            label: '내 정보',
+            badgeCount: unreadNotices,
+          ),
+        ],
+        child: navigationShell,
+      ),
     );
   }
 

@@ -30,7 +30,7 @@ class MemberRecordsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('기록'),
+        title: const Text('운동 기록'),
         actions: [
           // 셀프 운동 기록 — 기록 탭의 짝(계획서 §3.3 "기록 | 수업 기록·셀프 운동
           // 기록·변화 추이"). PT 없는 날의 운동도 같은 탭에서 이어지도록.
@@ -97,10 +97,10 @@ class _RecordCard extends StatelessWidget {
         onTap: record == null
             ? null
             : () => _showRecordDetailSheet(
-                  context,
-                  scheduledAt: item.scheduledAt,
-                  record: record,
-                ),
+                context,
+                scheduledAt: item.scheduledAt,
+                record: record,
+              ),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -178,7 +178,10 @@ class _RecordCard extends StatelessWidget {
 
   /// "스쿼트, 데드리프트 외 3개" 한 줄 요약.
   static String _exercisePreview(List<Exercise> exercises) {
-    final names = exercises.map((e) => e.name).where((n) => n.isNotEmpty).toList();
+    final names = exercises
+        .map((e) => e.name)
+        .where((n) => n.isNotEmpty)
+        .toList();
     if (names.isEmpty) return '운동 종목 없음';
     if (names.length <= 2) return names.join(', ');
     return '${names.take(2).join(', ')} 외 ${names.length - 2}개';
@@ -201,10 +204,8 @@ Future<void> _showRecordDetailSheet(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (context) => _RecordDetailSheet(
-      scheduledAt: scheduledAt,
-      record: record,
-    ),
+    builder: (context) =>
+        _RecordDetailSheet(scheduledAt: scheduledAt, record: record),
   );
 }
 
@@ -327,9 +328,27 @@ class _ExerciseBlock extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Text(
-                      '${exercise.sets[i].weight}kg × ${exercise.sets[i].reps}회',
-                      style: theme.textTheme.bodyMedium,
+                    Expanded(
+                      child: Wrap(
+                        spacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            '${exercise.sets[i].weight}',
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text('kg ×', style: theme.textTheme.bodySmall),
+                          Text(
+                            '${exercise.sets[i].reps}',
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text('회', style: theme.textTheme.bodySmall),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -369,9 +388,7 @@ class _InfoRow extends StatelessWidget {
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-          Expanded(
-            child: Text(value, style: theme.textTheme.bodyMedium),
-          ),
+          Expanded(child: Text(value, style: theme.textTheme.bodyMedium)),
         ],
       ),
     );

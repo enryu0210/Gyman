@@ -22,7 +22,10 @@ class SessionStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = sessionStatusBadgeStyle(status, Theme.of(context).colorScheme);
+    final style = sessionStatusBadgeStyle(
+      status,
+      Theme.of(context).colorScheme,
+    );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
@@ -50,8 +53,16 @@ class SessionStatusBadge extends StatelessWidget {
   switch (s) {
     case SessionStatus.requested: // 승인 대기 = 주의(앰버)
       return isDark
-          ? (label: '승인대기', bg: const Color(0xFF33290A), fg: const Color(0xFFE7C15A))
-          : (label: '승인대기', bg: const Color(0xFFFFF0C8), fg: const Color(0xFF8A6400));
+          ? (
+              label: '승인 대기',
+              bg: const Color(0xFF33290A),
+              fg: const Color(0xFFE7C15A),
+            )
+          : (
+              label: '승인 대기',
+              bg: const Color(0xFFFFF0C8),
+              fg: const Color(0xFF8A6400),
+            );
     case SessionStatus.done:
       return (
         label: '완료',
@@ -60,14 +71,22 @@ class SessionStatusBadge extends StatelessWidget {
       );
     case SessionStatus.scheduled:
       return (
-        label: '예약',
+        label: '확정',
         bg: colors.surfaceContainerHighest,
         fg: colors.onSurfaceVariant,
       );
     case SessionStatus.noShow: // 노쇼 = 경고(빨강)
       return isDark
-          ? (label: '노쇼', bg: const Color(0xFF3A1D1F), fg: const Color(0xFFFF8A8F))
-          : (label: '노쇼', bg: const Color(0xFFFDE7E8), fg: const Color(0xFFC62828));
+          ? (
+              label: '노쇼',
+              bg: const Color(0xFF3A1D1F),
+              fg: const Color(0xFFFF8A8F),
+            )
+          : (
+              label: '노쇼',
+              bg: const Color(0xFFFDE7E8),
+              fg: const Color(0xFFC62828),
+            );
     case SessionStatus.canceled:
       return (
         label: '취소',
@@ -76,7 +95,15 @@ class SessionStatusBadge extends StatelessWidget {
       );
     case SessionStatus.lateCancel: // 지각취소 = 주의(주황)
       return isDark
-          ? (label: '지각취소', bg: const Color(0xFF352712), fg: const Color(0xFFFFB870))
-          : (label: '지각취소', bg: const Color(0xFFFFF3E0), fg: const Color(0xFFE65100));
+          ? (
+              label: '지각취소',
+              bg: const Color(0xFF352712),
+              fg: const Color(0xFFFFB870),
+            )
+          : (
+              label: '지각취소',
+              bg: const Color(0xFFFFF3E0),
+              fg: const Color(0xFFA14300),
+            );
   }
 }

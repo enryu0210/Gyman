@@ -2,26 +2,7 @@
 ///
 /// 라우트: `/member/home` (회원 셸의 첫 번째 탭)
 ///
-/// **정보 우선순위 (계획서 §3.3 — 잔여 횟수보다 운동 경험을 먼저):**
-///   1. 다음 PT 또는 오늘의 운동   — [_TodayHeroSection]
-///   2. 트레이너 메시지 또는 안내   — [_InboxCard] (있을 때만)
-///   3. 이번 주 운동 현황          — [_WeeklyActivityCard]
-///   4. 최근 변화 요약             — [_RecentChangeCard] (측정이 있을 때만)
-///   5. 계약 잔여 횟수와 보조 메뉴  — [_RemainingCard] · [_MenuCard]
-///
-/// 개편 전에는 잔여 횟수가 상단이었고 출석 스트릭이 화면 유일의 볼트 블록이었다.
-/// 회원이 앱을 여는 이유는 "오늘 운동을 어떻게 하지"이지 "몇 회 남았지"가 아니라서
-/// 순서를 뒤집었다. 잔여 횟수는 사라지지 않고 히어로의 부제로도 한 번 더 보인다.
-///
-/// **볼트 라임 강조는 화면에 하나(§4.1).** 누가 가져갈지는 상황이 정한다 —
-/// 오늘 수업이 남았으면 히어로가, 그렇지 않으면 격자의 "셀프 운동 기록"이 가져간다
-/// (판정은 `MemberHomeFocus.takesVoltAccent`).
-///
-/// 모두 **읽기 전용**(회원은 본인 데이터를 보기만). 조회/권한 분리는 repository + RLS가
-/// 담당하고, 본 화면은 provider 의 AsyncValue 를 로딩/에러/데이터로 분기해 그린다.
-///
-/// 날짜 표기는 `intl` 한국어 로케일 대신 `core/util/date_format_ko.dart` 수동 포맷 사용
-/// (프로젝트 지침 — main.dart 가 initializeDateFormatting 미호출).
+/// 다음 수업과 주간 운동을 먼저 보여 주고, 계약별 상세는 여러 계약이 있을 때만 표시한다.
 library;
 
 import 'package:flutter/material.dart';
@@ -30,9 +11,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/util/date_format_ko.dart';
+import '../../../core/util/clock_providers.dart';
+import '../../booking/booking_time.dart';
 import '../../../core/widgets/app_menu_grid.dart';
 import '../../../core/widgets/async_state_views.dart';
 import '../../../domain/body_change_summary.dart';
+import '../../../domain/session_time.dart';
 import '../../../domain/member_home_focus.dart';
 import '../../../domain/weekly_activity.dart';
 import '../attendance/member_attendance_providers.dart';
@@ -43,6 +27,8 @@ import '../notices/member_notices_repository.dart';
 import '../notifications/pt_reminder_providers.dart';
 import 'member_home_repository.dart';
 import 'member_home_providers.dart';
+
+part 'member_session_card.dart';
 
 class MemberHomeScreen extends ConsumerStatefulWidget {
   const MemberHomeScreen({super.key});
@@ -65,6 +51,10 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final summary = ref.watch(memberHomeSummaryProvider);
+    ref.listen(todayKeyProvider, (_, _) {
+      ref.invalidate(memberHomeSummaryProvider);
+      ref.invalidate(attendanceDataProvider);
+    });
 
     return Scaffold(
       appBar: AppBar(
@@ -101,17 +91,23 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
 }
 
 /// 데이터가 도착한 뒤의 본문 — 우선순위 순서대로 섹션을 쌓는다.
-class _HomeBody extends StatelessWidget {
+class _HomeBody extends ConsumerWidget {
   const _HomeBody({required this.data});
   final MemberHomeSummary data;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = ref.watch(nowProvider);
     // 히어로 분기와 "이 화면의 볼트를 누가 가져가는가"를 한 번에 정한다.
     final focus = buildMemberHomeFocus(
       todaySessions: data.todaySessions,
-      nextSession: data.nextSession,
-      now: DateTime.now(),
+      // 화면을 열어 둔 채 수업이 끝나면 방금 끝난 시간을 다음 수업으로 다시 안내하지 않는다.
+      nextSession:
+          data.nextSession != null &&
+              sessionTime(data.nextSession!.scheduledAt).isAfter(now)
+          ? data.nextSession
+          : null,
+      now: now,
     );
     final change = buildBodyChangeSummary(data.recentMeasurements);
 
@@ -122,16 +118,23 @@ class _HomeBody extends StatelessWidget {
         const SizedBox(height: 16),
         // ① 오늘의 운동 / 다음 PT
         _TodayHeroSection(focus: focus, summary: data),
-        // ② 트레이너 메시지·안내 (없으면 스스로 사라진다)
-        const _InboxCard(),
         const SizedBox(height: 16),
-        // ③ 이번 주 운동 현황
         const _WeeklyActivityCard(),
-        // ④ 최근 변화 요약 (측정 없으면 스스로 사라진다)
+        const _InboxCard(),
         _RecentChangeCard(change: change),
-        const SizedBox(height: 16),
-        // ⑤ 잔여 횟수 + 보조 메뉴
-        _RemainingCard(summary: data),
+        if (data.contracts.length > 1) ...[
+          const SizedBox(height: 16),
+          Card(
+            child: ExpansionTile(
+              title: const Text('계약별 잔여 횟수'),
+              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              children: [
+                for (final contract in data.contracts)
+                  _ContractRow(status: contract),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         _MenuCard(highlightSelfLog: !focus.takesVoltAccent),
       ],
@@ -143,12 +146,12 @@ class _HomeBody extends StatelessWidget {
 // 인사말
 // =====================================================================
 
-class _GreetingHeader extends StatelessWidget {
+class _GreetingHeader extends ConsumerWidget {
   const _GreetingHeader({required this.name});
   final String name;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     // 이름 조회 실패(빈 문자열) 시엔 호칭만.
     final greeting = name.isEmpty ? '안녕하세요' : '$name님, 안녕하세요';
@@ -157,7 +160,7 @@ class _GreetingHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          formatKoreanDateHeader(DateTime.now()),
+          formatKoreanDateHeader(ref.watch(nowProvider)),
           style: theme.textTheme.bodySmall?.copyWith(
             fontWeight: FontWeight.w700,
             color: theme.colorScheme.onSurfaceVariant,
@@ -176,321 +179,7 @@ class _GreetingHeader extends StatelessWidget {
 }
 
 // =====================================================================
-// ① 오늘의 운동 / 다음 PT — 히어로
-// =====================================================================
-
-/// 상황별로 모습이 갈리는 최상단 카드.
-///
-/// 오늘 수업이 진행 중이거나 남아 있으면 **볼트 블록**(오늘의 주인공), 그 밖에는
-/// 차분한 카드로 알리기만 한다. 예약이 아예 없을 때만 카드 안에 볼트 버튼
-/// ("예약 신청")을 둔다 — 예약이 없다는 사실 자체를 라임으로 축하하듯 칠하면
-/// 메시지가 뒤집히기 때문에 블록은 쓰지 않는다.
-class _TodayHeroSection extends StatelessWidget {
-  const _TodayHeroSection({required this.focus, required this.summary});
-
-  final MemberHomeFocus focus;
-  final MemberHomeSummary summary;
-
-  @override
-  Widget build(BuildContext context) {
-    // 잔여 횟수는 히어로의 부제로도 한 번 보여 준다 — 순서상 아래로 내려간 정보라
-    // "몇 회 남았더라"를 확인하려고 스크롤하지 않게.
-    final remainingLabel =
-        summary.hasContract ? '잔여 ${summary.totalRemaining}회' : null;
-
-    return switch (focus.kind) {
-      MemberFocusKind.inProgress => _VoltHeroCard(
-          overline: '지금 수업 중',
-          headline: focus.at == null ? '수업 중' : '${formatHm(focus.at!)} PT',
-          caption: remainingLabel,
-        ),
-      MemberFocusKind.todayUpcoming => _VoltHeroCard(
-          overline: '오늘 수업',
-          headline: focus.at == null ? '오늘 수업' : '${formatHm(focus.at!)} PT',
-          // 남은 시간은 라임 블록 위 잉크 글씨로 이미 대비가 확보된다.
-          badge: focus.at == null ? null : untilLabel(focus.at!),
-          caption: remainingLabel,
-        ),
-      MemberFocusKind.awaitingApproval => _PlainHeroCard(
-          icon: Icons.hourglass_empty,
-          overline: '승인 대기',
-          headline: focus.at == null
-              ? '예약 신청을 확인 중이에요'
-              : '${formatKoreanDateHeader(focus.at!)} ${formatHm(focus.at!)}',
-          message: '트레이너가 확인하면 예약이 확정돼요.',
-          caption: remainingLabel,
-        ),
-      MemberFocusKind.todayDone => _PlainHeroCard(
-          icon: Icons.check_circle_outline,
-          overline: '오늘 수업 완료',
-          headline: '오늘 운동을 마쳤어요',
-          message: _upNextMessage(focus),
-          caption: remainingLabel,
-          actionLabel: '수업 기록 보기',
-          // 기록 상세는 목록 화면의 시트라 딥링크가 없다 → 기록 탭 루트로 이동
-          // (탭 루트는 go, 드릴인은 push — shipped.md §3.8).
-          onAction: (context) => context.go('/member/records'),
-        ),
-      MemberFocusKind.todayFinished => _PlainHeroCard(
-          icon: Icons.check_circle_outline,
-          overline: '오늘 수업 종료',
-          headline: '오늘 운동을 마쳤어요',
-          message: '트레이너가 기록을 정리하면 기록 탭에서 볼 수 있어요.'
-              '${_upNextSuffix(focus)}',
-          caption: remainingLabel,
-        ),
-      MemberFocusKind.future => _PlainHeroCard(
-          icon: Icons.event_available,
-          overline: '다음 수업',
-          headline: focus.at == null
-              ? '예정된 수업'
-              : '${formatKoreanDateHeader(focus.at!)} ${formatHm(focus.at!)}',
-          badge: focus.at == null ? null : untilLabel(focus.at!),
-          caption: remainingLabel,
-        ),
-      MemberFocusKind.none => _PlainHeroCard(
-          icon: Icons.event_busy_outlined,
-          overline: '예정된 수업 없음',
-          headline: '다음 수업을 잡아 볼까요?',
-          message: '예약을 신청하면 트레이너가 확인 후 확정해 드려요.',
-          caption: remainingLabel,
-          actionLabel: '예약 신청',
-          // 예약이 없을 때는 이게 이 화면의 대표 행동 → 유일한 볼트 강조.
-          onAction: (context) => context.push('/member/booking'),
-          emphasizeAction: true,
-        ),
-    };
-  }
-
-  /// 오늘 수업이 끝난 뒤 붙이는 "다음은 언제" 한 줄.
-  static String _upNextMessage(MemberHomeFocus focus) {
-    final next = focus.upNextAt;
-    if (next == null) return '다음 예약이 잡히면 여기에서 알려드릴게요.';
-    return '다음 수업은 ${formatKoreanDateHeader(next)} ${formatHm(next)}예요.';
-  }
-
-  /// 기록 대기 문구 뒤에 덧붙이는 다음 수업 안내(없으면 빈 문자열).
-  static String _upNextSuffix(MemberHomeFocus focus) {
-    final next = focus.upNextAt;
-    if (next == null) return '';
-    return '\n다음 수업은 ${formatKoreanDateHeader(next)} ${formatHm(next)}예요.';
-  }
-}
-
-/// 볼트 라임 블록 히어로 — 오늘 수업이 진행 중이거나 남아 있을 때만.
-///
-/// 라임 위 글씨/아이콘은 대비 규칙상 항상 잉크색([AppTheme.onVolt]). 라이트/다크
-/// 어느 쪽에서도 같은 모습이라 "오늘의 주인공" 자리가 흔들리지 않는다.
-class _VoltHeroCard extends StatelessWidget {
-  const _VoltHeroCard({
-    required this.overline,
-    required this.headline,
-    this.badge,
-    this.caption,
-  });
-
-  final String overline;
-  final String headline;
-  final String? badge;
-  final String? caption;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final onVoltMuted = AppTheme.onVolt.withValues(alpha: 0.72);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.volt,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(
-                overline,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: onVoltMuted,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              if (badge != null) ...[
-                const SizedBox(width: 8),
-                // 라임 위에서는 흰 배경 대신 잉크 반투명 필 — 라임끼리 겹치면 안 읽힌다.
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: AppTheme.onVolt.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    badge!,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppTheme.onVolt,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            headline,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              color: AppTheme.onVolt,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          if (caption != null) ...[
-            const SizedBox(height: 6),
-            Text(
-              caption!,
-              style: theme.textTheme.bodyMedium?.copyWith(color: onVoltMuted),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// 차분한 카드 히어로 — 알리기만 하면 되는 상황(완료·대기·다음 수업·예약 없음).
-class _PlainHeroCard extends StatelessWidget {
-  const _PlainHeroCard({
-    required this.icon,
-    required this.overline,
-    required this.headline,
-    this.message,
-    this.badge,
-    this.caption,
-    this.actionLabel,
-    this.onAction,
-    this.emphasizeAction = false,
-  });
-
-  final IconData icon;
-  final String overline;
-  final String headline;
-  final String? message;
-  final String? badge;
-  final String? caption;
-  final String? actionLabel;
-
-  /// `BuildContext` 를 받는 이유 — 라우팅에 필요.
-  final void Function(BuildContext context)? onAction;
-
-  /// true 면 볼트 채우기 버튼(화면 유일 강조), false 면 테두리 버튼.
-  final bool emphasizeAction;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(icon, size: 18, color: colors.onSurfaceVariant),
-                const SizedBox(width: 6),
-                Text(
-                  overline,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.onSurfaceVariant,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                if (badge != null) ...[
-                  const SizedBox(width: 8),
-                  // 남은 시간 = 라임 채우기 + 잉크 글씨(라임은 fill 전용 규칙).
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: AppTheme.volt,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      badge!,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.onVolt,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-            const SizedBox(height: 10),
-            Text(
-              headline,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            if (message != null) ...[
-              const SizedBox(height: 6),
-              Text(
-                message!,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-            ],
-            if (caption != null) ...[
-              const SizedBox(height: 6),
-              Text(
-                caption!,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-            if (actionLabel != null && onAction != null) ...[
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: emphasizeAction
-                    ? FilledButton(
-                        onPressed: () => onAction!(context),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppTheme.volt,
-                          foregroundColor: AppTheme.onVolt,
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                        ),
-                        child: Text(actionLabel!),
-                      )
-                    : OutlinedButton(
-                        onPressed: () => onAction!(context),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                        ),
-                        child: Text(actionLabel!),
-                      ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// =====================================================================
-// ② 트레이너 메시지·안내
+// 트레이너 소식
 // =====================================================================
 
 /// 안 읽은 채팅·안내가 있을 때만 나타나는 카드.
@@ -506,8 +195,9 @@ class _InboxCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final unreadChats = ref.watch(memberUnreadCountProvider);
     final notices = ref.watch(myNoticesProvider).valueOrNull ?? const [];
-    final unreadNotices =
-        notices.where((n) => !n.isRead).toList(growable: false);
+    final unreadNotices = notices
+        .where((n) => !n.isRead)
+        .toList(growable: false);
 
     if (unreadChats == 0 && unreadNotices.isEmpty) {
       return const SizedBox.shrink();
@@ -626,7 +316,7 @@ class _WeeklyActivityCard extends ConsumerWidget {
     final week = buildWeeklyActivity(
       workoutDays: attendance?.allDays ?? const <DateTime>{},
       plannedPtDays: _plannedDays(attendance),
-      now: DateTime.now(),
+      now: ref.watch(nowProvider),
     );
 
     return Card(
@@ -665,9 +355,7 @@ class _WeeklyActivityCard extends ConsumerWidget {
               const SizedBox(height: 14),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  for (final day in week.days) _WeekDot(day: day),
-                ],
+                children: [for (final day in week.days) _WeekDot(day: day)],
               ),
             ],
           ),
@@ -914,93 +602,7 @@ class _MetricTile extends StatelessWidget {
 }
 
 // =====================================================================
-// ⑤ 잔여 횟수
-// =====================================================================
-
-class _RemainingCard extends StatelessWidget {
-  const _RemainingCard({required this.summary});
-  final MemberHomeSummary summary;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final theme = Theme.of(context);
-    // 전체 계약 총량(게이지 분모). 0이면 게이지 생략(0으로 나누기 방지).
-    final totalAll = summary.contracts.fold<int>(
-      0,
-      (sum, c) => sum + c.totalSessions,
-    );
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.confirmation_number_outlined,
-                  color: colors.onSurfaceVariant,
-                ),
-                const SizedBox(width: 8),
-                Text('잔여 횟수', style: theme.textTheme.titleMedium),
-              ],
-            ),
-            const SizedBox(height: 12),
-            if (!summary.hasContract)
-              Text(
-                '등록된 PT 계약이 없습니다.',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
-              )
-            else ...[
-              // 전체 합계 — 가장 크게.
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Text(
-                    '${summary.totalRemaining}',
-                    style: theme.textTheme.displaySmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: colors.primary,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Text('회 남음', style: theme.textTheme.titleMedium),
-                ],
-              ),
-              // 소진 진행 게이지 — 채움은 볼트 라임(fill), 트랙은 옅은 중립.
-              if (totalAll > 0) ...[
-                const SizedBox(height: 12),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
-                  child: LinearProgressIndicator(
-                    value: (summary.totalRemaining / totalAll).clamp(0.0, 1.0),
-                    minHeight: 8,
-                    backgroundColor: colors.onSurface.withValues(alpha: 0.08),
-                    valueColor: const AlwaysStoppedAnimation<Color>(
-                      AppTheme.volt,
-                    ),
-                  ),
-                ),
-              ],
-              // 계약이 둘 이상이면 계약별 내역도 함께(소진 계약 포함).
-              if (summary.contracts.length > 1) ...[
-                const SizedBox(height: 12),
-                const Divider(height: 1),
-                const SizedBox(height: 8),
-                for (final c in summary.contracts) _ContractRow(status: c),
-              ],
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
+// 계약별 내역
 
 /// 계약 1건의 잔여/전체 한 줄 표시 (계약 여러 개일 때).
 class _ContractRow extends StatelessWidget {
@@ -1079,9 +681,9 @@ class _MenuCard extends StatelessWidget {
         Text(
           '바로가기',
           style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w800,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+            fontWeight: FontWeight.w800,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: 12),
         AppMenuGrid(items: items),

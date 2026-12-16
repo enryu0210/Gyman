@@ -11,6 +11,7 @@
 library;
 
 import 'models/enums.dart';
+import 'session_time.dart';
 
 /// 오늘 일정 한 칸이 지금 이 순간 어떤 상태인지.
 ///
@@ -134,20 +135,23 @@ TodaySchedule buildTodaySchedule({
 }) {
   if (inputs.isEmpty) return TodaySchedule.empty;
 
-  final slots = inputs
-      .map((i) => TodaySlot(
-            sessionId: i.sessionId,
-            scheduledAt: i.scheduledAt,
-            status: i.status,
-            state: _resolveState(
+  final slots =
+      inputs
+          .map(
+            (i) => TodaySlot(
+              sessionId: i.sessionId,
+              scheduledAt: sessionTime(i.scheduledAt),
               status: i.status,
-              scheduledAt: i.scheduledAt,
-              now: now,
-              sessionDuration: sessionDuration,
+              state: _resolveState(
+                status: i.status,
+                scheduledAt: sessionTime(i.scheduledAt),
+                now: now,
+                sessionDuration: sessionDuration,
+              ),
             ),
-          ))
-      .toList()
-    ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
+          )
+          .toList()
+        ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
 
   TodaySlot? firstWhereStateOrNull(TodaySessionState state) {
     for (final s in slots) {
@@ -156,7 +160,8 @@ TodaySchedule buildTodaySchedule({
     return null;
   }
 
-  final focus = firstWhereStateOrNull(TodaySessionState.inProgress) ??
+  final focus =
+      firstWhereStateOrNull(TodaySessionState.inProgress) ??
       firstWhereStateOrNull(TodaySessionState.upcoming) ??
       firstWhereStateOrNull(TodaySessionState.pending);
 

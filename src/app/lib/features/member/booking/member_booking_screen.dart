@@ -5,9 +5,9 @@
 /// **구성:**
 ///   1. "새 예약 신청" 버튼 → [showRequestBookingDialog]
 ///   2. 승인 대기(requested) 목록 — 각 항목 철회 가능
-///   3. 확정 예정(scheduled, 지금 이후) 목록 — 읽기 전용
+///   3. 확정(scheduled, 지금 이후) 목록 — 읽기 전용
 ///
-/// 트레이너가 승인하면 requested → scheduled 로 바뀌어 "확정 예정"으로 이동한다.
+/// 트레이너가 승인하면 requested → scheduled 로 바뀌어 "확정"으로 이동한다.
 /// 거절하면 신청이 사라진다(별도 알림 없음 — 베타 단순화).
 ///
 /// 날짜 표기는 `core/util/date_format_ko.dart` 공용 헬퍼 사용.
@@ -20,6 +20,7 @@ import '../../../core/util/date_format_ko.dart';
 import '../../../core/widgets/async_state_views.dart';
 import '../../../core/widgets/session_status_badge.dart';
 import '../../../domain/models/enums.dart';
+import '../../../domain/session_time.dart';
 import '../../../domain/models/session.dart';
 import '../../booking/booking_error.dart';
 import '../../booking/booking_time.dart';
@@ -34,7 +35,7 @@ class MemberBookingScreen extends ConsumerWidget {
     final async = ref.watch(myBookingsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('예약 신청')),
+      appBar: AppBar(title: const Text('내 예약')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openRequestDialog(context),
         icon: const Icon(Icons.add),
@@ -47,15 +48,17 @@ class MemberBookingScreen extends ConsumerWidget {
           onRetry: () => ref.invalidate(myBookingsProvider),
         ),
         data: (bookings) {
-          // requested(승인 대기) / 확정 예정(scheduled, 지금 이후)로 분리.
+          // requested(승인 대기) / 확정(scheduled, 지금 이후)로 분리.
           final now = DateTime.now();
           final pending = bookings
               .where((s) => s.status == SessionStatus.requested)
               .toList(growable: false);
           final confirmed = bookings
-              .where((s) =>
-                  s.status == SessionStatus.scheduled &&
-                  s.scheduledAt.isAfter(now))
+              .where(
+                (s) =>
+                    s.status == SessionStatus.scheduled &&
+                    sessionTime(s.scheduledAt).isAfter(now),
+              )
               .toList(growable: false);
 
           if (pending.isEmpty && confirmed.isEmpty) {
@@ -78,7 +81,7 @@ class MemberBookingScreen extends ConsumerWidget {
                   const SizedBox(height: 8),
                 ],
                 if (confirmed.isNotEmpty) ...[
-                  const _SectionTitle('확정 예정'),
+                  const _SectionTitle('확정'),
                   const SizedBox(height: 8),
                   for (final s in confirmed)
                     Padding(
@@ -118,10 +121,9 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text,
-      style: Theme.of(context)
-          .textTheme
-          .titleMedium
-          ?.copyWith(fontWeight: FontWeight.w700),
+      style: Theme.of(
+        context,
+      ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
     );
   }
 }
@@ -138,8 +140,7 @@ class _PendingCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final withdrawing =
-        ref.watch(memberBookingControllerProvider).isLoading;
+    final withdrawing = ref.watch(memberBookingControllerProvider).isLoading;
 
     return Card(
       margin: EdgeInsets.zero,
@@ -156,23 +157,24 @@ class _PendingCard extends ConsumerWidget {
             const SizedBox(height: 10),
             Text(
               formatBookingDateTime(session.scheduledAt),
-              style: theme.textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w700),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
             if ((session.statusMemo ?? '').isNotEmpty) ...[
               const SizedBox(height: 6),
               Text(
                 session.statusMemo!,
-                style: theme.textTheme.bodyMedium
-                    ?.copyWith(color: colors.onSurfaceVariant),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
               ),
             ],
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerRight,
               child: TextButton.icon(
-                onPressed:
-                    withdrawing ? null : () => _withdraw(context, ref),
+                onPressed: withdrawing ? null : () => _withdraw(context, ref),
                 icon: const Icon(Icons.close, size: 18),
                 label: const Text('신청 취소'),
               ),
@@ -218,7 +220,7 @@ class _PendingCard extends ConsumerWidget {
 }
 
 // =====================================================================
-// 확정 예정 카드 — 읽기 전용
+// 확정 카드 — 읽기 전용
 // =====================================================================
 
 class _ConfirmedCard extends StatelessWidget {
@@ -243,29 +245,33 @@ class _ConfirmedCard extends StatelessWidget {
                 const SizedBox(width: 6),
                 Text(
                   '확정',
-                  style: theme.textTheme.labelLarge
-                      ?.copyWith(color: colors.primary),
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: colors.primary,
+                  ),
                 ),
                 const Spacer(),
                 Text(
                   untilLabel(session.scheduledAt),
-                  style: theme.textTheme.bodySmall
-                      ?.copyWith(color: colors.onSurfaceVariant),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 10),
             Text(
               formatBookingDateTime(session.scheduledAt),
-              style: theme.textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w700),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
             if ((session.statusMemo ?? '').isNotEmpty) ...[
               const SizedBox(height: 6),
               Text(
                 session.statusMemo!,
-                style: theme.textTheme.bodyMedium
-                    ?.copyWith(color: colors.onSurfaceVariant),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
               ),
             ],
           ],
@@ -302,12 +308,11 @@ class _EmptyView extends StatelessWidget {
           '아래 [새 예약 신청] 으로 원하는 시간을 신청해 보세요.\n'
           '트레이너가 승인하면 확정됩니다.',
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
         ),
       ],
     );
   }
 }
-

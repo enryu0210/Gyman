@@ -1,12 +1,10 @@
-/// 오늘 타임라인의 상태 배지 — 예정 / 진행 중 / 기록 대기 / 완료 …
+/// 오늘 타임라인의 상태 배지 — 확정 / 진행 중 / 기록 대기 / 완료 …
 ///
 /// **왜 [SessionStatusBadge] 를 그대로 안 쓰나:** 그 배지는 DB 상태(예약·완료·노쇼)를
-/// 보여준다. 오늘 타임라인은 같은 "예약"이라도 시각에 따라 예정 / 진행 중 / 기록 대기로
+/// 보여준다. 오늘 타임라인은 같은 "예약"이라도 시각에 따라 확정 / 진행 중 / 기록 대기로
 /// 갈리므로, 화면 상태([TodaySessionState])를 그리는 배지가 따로 필요하다.
 ///
-/// **강조 방향(계획서 §4.1):** 손이 필요한 상태(진행 중·기록 대기)를 눈에 띄게 하고,
-/// 이미 끝난 상태(완료·취소)는 가라앉힌다. 볼트 라임은 쓰지 않는다 — 화면의 유일한
-/// 라임 강조는 하단 바의 "기록하기" 버튼 하나로 유지한다.
+/// 수업 중이거나 아직 기록이 필요한 상태를 강조한다. 예약 승인은 별도의 색으로 구분한다.
 ///
 /// **다크 대응:** 의미색(앰버/주황/빨강)은 밝은 shade 를 고정하면 다크 카드 위에서
 /// 밝은 블록으로 떠 깨진다(프로젝트 반복 함정) → 밝기별로 배경/글씨를 뒤집는다.
@@ -28,16 +26,16 @@ import '../../../domain/today_schedule.dart';
           ? (
               label: '승인 대기',
               bg: const Color(0xFF33290A),
-              fg: const Color(0xFFE7C15A)
+              fg: const Color(0xFFE7C15A),
             )
           : (
               label: '승인 대기',
               bg: const Color(0xFFFFF0C8),
-              fg: const Color(0xFF8A6400)
+              fg: const Color(0xFF8A6400),
             );
     case TodaySessionState.upcoming:
       return (
-        label: '예정',
+        label: '확정',
         bg: colors.surfaceContainerHighest,
         fg: colors.onSurfaceVariant,
       );
@@ -53,12 +51,12 @@ import '../../../domain/today_schedule.dart';
           ? (
               label: '기록 대기',
               bg: const Color(0xFF352712),
-              fg: const Color(0xFFFFB870)
+              fg: const Color(0xFFFFB870),
             )
           : (
               label: '기록 대기',
               bg: const Color(0xFFFFF3E0),
-              fg: const Color(0xFFE65100)
+              fg: const Color(0xFFA14300),
             );
     case TodaySessionState.done:
       // 끝난 일은 가라앉힌다 — 손이 필요한 상태만 시선을 가져가도록.
@@ -72,12 +70,12 @@ import '../../../domain/today_schedule.dart';
           ? (
               label: '노쇼',
               bg: const Color(0xFF3A1D1F),
-              fg: const Color(0xFFFF8A8F)
+              fg: const Color(0xFFFF8A8F),
             )
           : (
               label: '노쇼',
               bg: const Color(0xFFFDE7E8),
-              fg: const Color(0xFFC62828)
+              fg: const Color(0xFFC62828),
             );
     case TodaySessionState.canceled:
       return (

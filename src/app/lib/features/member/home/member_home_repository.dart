@@ -172,13 +172,13 @@ class MemberHomeRepository {
 
   /// 다가오는 예약 수업 중 가장 가까운 1건.
   ///
-  /// 조건: status=scheduled(아직 진행 전) + scheduled_at >= 지금.
+  /// 내일 이후 신청도 홈에서 승인 대기로 구분할 수 있게 함께 조회한다.
   /// RLS가 본인 계약 수업만 노출하므로 계약 join 없이 안전하게 조회.
   Future<Session?> _fetchNextSession(DateTime now) async {
     final row = await _client
         .from(_sessionsTable)
         .select()
-        .eq('status', 'scheduled')
+        .inFilter('status', ['scheduled', 'requested'])
         .gte('scheduled_at', _toDbTimestamp(now))
         .order('scheduled_at', ascending: true)
         .limit(1)
@@ -264,7 +264,7 @@ class MemberHomeRepository {
     );
   }
 
-  /// PG ENUM session_status → 도메인 enum. 본 화면은 scheduled만 조회하지만,
+  /// PG ENUM session_status → 도메인 enum. 승인 대기와 확정을 구별한다.
   /// 알 수 없는 값이 오면 조용히 넘기지 않고 명시적으로 실패시킨다.
   static SessionStatus _statusFromDb(String raw) {
     switch (raw) {

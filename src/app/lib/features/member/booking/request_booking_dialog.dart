@@ -1,11 +1,4 @@
-/// 회원 예약 신청 다이얼로그 (회원 로드맵 ⑤).
-///
-/// 회원이 계약/날짜/시각/메모를 골라 예약을 "신청"한다. 확정이 아니라 신청이며,
-/// 트레이너 승인 후에야 확정(scheduled)된다. 신청 시점엔 잔여 횟수가 차감되지 않는다.
-///
-/// 잔여 0인 계약은 신청 시 한 번 더 확인(트레이너가 새 계약 등 판단할 여지는 남김).
-///
-/// UI 패턴은 트레이너 측 add_booking_dialog 와 일관되게 유지.
+/// 회원이 희망 시간을 신청하면 트레이너의 승인 후에만 예약이 확정된다.
 library;
 
 import 'package:flutter/material.dart';
@@ -13,6 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/util/clock_providers.dart';
 import '../../../core/util/date_format_ko.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../booking/booking_time.dart';
+import '../../booking/booking_week.dart';
 import '../../../core/widgets/async_state_views.dart';
 import '../../../domain/booking_hours.dart';
 import '../../booking/booking_error.dart';
@@ -20,28 +16,28 @@ import 'available_times.dart';
 import 'member_booking_providers.dart';
 import 'member_booking_repository.dart';
 
-/// 다이얼로그 호출 — 신청 성공 시 true 반환.
-Future<bool?> showRequestBookingDialog(BuildContext context) {
-  return showDialog<bool>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => const _RequestBookingDialog(),
-  );
-}
+// 셸의 하단 탭과 신청 버튼이 경쟁하지 않도록 전체 화면으로 연다.
+Future<bool?> showRequestBookingDialog(BuildContext context) =>
+    Navigator.of(context, rootNavigator: true).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => const RequestBookingScreen(),
+        fullscreenDialog: true,
+      ),
+    );
 
-class _RequestBookingDialog extends ConsumerStatefulWidget {
-  const _RequestBookingDialog();
+class RequestBookingScreen extends ConsumerStatefulWidget {
+  const RequestBookingScreen({super.key});
 
   @override
-  ConsumerState<_RequestBookingDialog> createState() =>
-      _RequestBookingDialogState();
+  ConsumerState<RequestBookingScreen> createState() =>
+      _RequestBookingScreenState();
 }
 
-class _RequestBookingDialogState extends ConsumerState<_RequestBookingDialog> {
+class _RequestBookingScreenState extends ConsumerState<RequestBookingScreen> {
   String? _contractId;
   Object? _error;
   // 시간은 회원이 직접 선택한다. 첫 후보를 실수로 신청하는 상황을 피한다.
-  DateTime _day = DateUtils.addDaysToDate(DateTime.now(), 1);
+  late DateTime _day = DateUtils.addDaysToDate(ref.read(nowProvider), 1);
   int? _selectedMinute;
   final _memoCtrl = TextEditingController();
 
@@ -61,19 +57,11 @@ class _RequestBookingDialogState extends ConsumerState<_RequestBookingDialog> {
     ref.invalidate(bookingAvailabilityProvider(key));
   }
 
-  Future<void> _pickDate() async {
-    final today = DateUtils.dateOnly(DateTime.now());
-    final date = await showDatePicker(
-      context: context,
-      initialDate: _day.isBefore(today) ? today : _day,
-      firstDate: today,
-      lastDate: DateUtils.addDaysToDate(today, 365),
-      helpText: '희망 수업 일자',
-    );
-    if (date == null || !mounted) return;
+  void _selectDay(DateTime day) {
+    if (DateUtils.isSameDay(day, _day)) return;
     setState(() {
+      _day = day;
       _clearTime();
-      _day = date;
     });
   }
 
@@ -148,6 +136,14 @@ class _RequestBookingDialogState extends ConsumerState<_RequestBookingDialog> {
   Widget build(BuildContext context) {
     final contractsAsync = ref.watch(memberBookableContractsProvider);
     final saving = ref.watch(memberBookingControllerProvider).isLoading;
+    final now = ref.watch(nowProvider);
+    final today = DateUtils.dateOnly(now);
+    // 밤새 화면을 열어 뒀다면 지난 날짜의 시간은 다시 선택해야 한다.
+    if (_day.isBefore(today)) {
+      _day = today;
+      _clearTime();
+    }
+    String? interval;
     VoidCallback? submit;
 
     Widget body;
@@ -181,10 +177,13 @@ class _RequestBookingDialogState extends ConsumerState<_RequestBookingDialog> {
         // 새로고침 중 이전 응답이 남아 있어도 저장 버튼을 활성화하지 않는다.
         final minutes = result == null || result.isLoading || result.hasError
             ? const <int>[]
-            : result.requireValue.upcoming(_day, ref.watch(nowProvider));
+            : result.requireValue.upcoming(_day, now);
         final selected = minutes.contains(_selectedMinute)
             ? _selectedMinute
             : null;
+        if (selected != null) {
+          interval = formatBookingTime(bookingStart(_day, selected));
+        }
         if (!saving && key != null && selected != null) {
           submit = () => _submit(contracts, key, selected);
         }
@@ -217,22 +216,20 @@ class _RequestBookingDialogState extends ConsumerState<_RequestBookingDialog> {
               ],
             ),
             const SizedBox(height: 12),
-            InkWell(
-              onTap: saving ? null : _pickDate,
-              child: InputDecorator(
-                decoration: const InputDecoration(
-                  border: OutlineInputBorder(),
-                  labelText: '희망 날짜 *',
-                  suffixIcon: Icon(Icons.calendar_today_outlined),
-                ),
-                child: Text('${_day.year}년 ${formatKoreanDateHeader(_day)}'),
-              ),
+            BookingWeek(
+              selected: _day,
+              today: today,
+              first: today,
+              last: DateUtils.addDaysToDate(today, 365),
+              enabled: !saving,
+              onSelect: _selectDay,
             ),
-            if (_error case final error?) BookingError(error),
+            const SizedBox(height: 16),
+            const Divider(),
+            const SizedBox(height: 8),
             if (key != null && result != null)
               AvailableTimes(
                 key: ValueKey(key),
-                day: _day,
                 result: result,
                 minutes: minutes,
                 selected: selected,
@@ -245,10 +242,11 @@ class _RequestBookingDialogState extends ConsumerState<_RequestBookingDialog> {
               )
             else
               const Text('계약을 선택하면 신청 가능한 시간을 확인할 수 있습니다.'),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             TextField(
               controller: _memoCtrl,
               enabled: !saving,
+              minLines: 1,
               maxLines: 2,
               decoration: const InputDecoration(
                 border: OutlineInputBorder(),
@@ -258,9 +256,8 @@ class _RequestBookingDialogState extends ConsumerState<_RequestBookingDialog> {
             ),
             const SizedBox(height: 8),
             Text(
-              '승인 대기 중에도 이 시간은 확보됩니다.\n'
-              '트레이너가 승인하면 예약이 확정됩니다.\n'
-              '신청만으로는 잔여 횟수가 차감되지 않습니다.',
+              '신청 즉시 시간을 확보하며 횟수는 차감되지 않습니다.\n'
+              '트레이너가 승인하면 예약이 확정됩니다.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
@@ -270,32 +267,120 @@ class _RequestBookingDialogState extends ConsumerState<_RequestBookingDialog> {
       }
     }
 
-    return AlertDialog(
-      title: const Text('예약 신청'),
-      // 휴대폰에서도 계약과 날짜, 시작 시각을 읽기 충분한 폭을 확보한다.
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      content: SizedBox(width: 440, child: SingleChildScrollView(child: body)),
-      actions: [
-        TextButton(
-          onPressed: saving ? null : () => Navigator.of(context).pop(false),
-          child: const Text('취소'),
+    return PopScope(
+      canPop: !saving,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('예약 신청')),
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: SingleChildScrollView(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                      child: body,
+                    ),
+                  ),
+                  if (contractsAsync.valueOrNull?.isNotEmpty == true)
+                    _RequestFooter(
+                      day: _day,
+                      interval: interval,
+                      error: _error,
+                      saving: saving,
+                      submit: submit,
+                    ),
+                ],
+              ),
+            ),
+          ),
         ),
-        FilledButton(
-          onPressed: submit,
-          child: saving
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Text('신청'),
-        ),
-      ],
+      ),
     );
   }
 
   static String _contractLabel(BookableContract c) {
-    final remaining = c.isExhausted ? '소진' : '잔여 ${c.remainingSessions}';
+    final remaining = c.isExhausted ? '소진' : '잔여 ${c.remainingSessions}회';
     return '${c.totalSessions}회 PT · $remaining';
+  }
+}
+
+class _RequestFooter extends StatelessWidget {
+  const _RequestFooter({
+    required this.day,
+    required this.interval,
+    required this.error,
+    required this.saving,
+    required this.submit,
+  });
+  final DateTime day;
+  final String? interval;
+  final Object? error;
+  final bool saving;
+  final VoidCallback? submit;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    // 키보드나 큰 글자가 있어도 메모와 오류 메시지를 모두 읽을 수 있게 한다.
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * .34,
+      ),
+      child: Material(
+        color: theme.colorScheme.surface,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (error case final failure?) BookingError(failure),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                children: [
+                  if (interval == null)
+                    const Text('시작 시간을 선택해 주세요')
+                  else
+                    Text(
+                      interval!,
+                      style: theme.textTheme.titleLarge?.merge(
+                        AppTheme.figures,
+                      ),
+                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      if (interval != null)
+                        Text(
+                          formatKoreanDateHeader(day),
+                          style: theme.textTheme.labelLarge,
+                        ),
+                      Text(
+                        '신청 후 승인 대기',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              FilledButton(
+                style: AppTheme.voltButtonStyle,
+                onPressed: submit,
+                child: Text(saving ? '신청 중' : '신청'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

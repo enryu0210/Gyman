@@ -61,6 +61,12 @@ class AppTheme {
   static const String _fontFamily = 'Pretendard';
 
   /// 라이트 모드 테마.
+  // 시간과 무게를 바꿔도 숫자 폭 때문에 인접한 열이 흔들리지 않게 한다.
+  static const figures = TextStyle(
+    fontFeatures: [FontFeature.tabularFigures()],
+    fontWeight: FontWeight.w700,
+  );
+
   static ThemeData get light => _build(Brightness.light);
 
   /// 다크 모드 테마 (시스템 설정에 따라 자동 적용).
@@ -219,8 +225,23 @@ class AppTheme {
       brightness: brightness,
     );
 
+    // 시드에서 파생되는 보라색을 제거해 선택 칸과 입력 표면을 한 계열로 맞춘다.
+    final neutral = base.copyWith(
+      surfaceContainerLowest: isDark ? _canvasDark : _surfaceLight,
+      surfaceContainerLow: surface,
+      surfaceContainer: isDark ? _tileSurfaceDark : _canvasLight,
+      surfaceContainerHigh: isDark ? _lineDark : const Color(0xFFEDEFEA),
+      surfaceContainerHighest: isDark ? _tileBorderDark : _lineLight,
+      onSurfaceVariant: isDark
+          ? const Color(0xFFBCC2BC)
+          : const Color(0xFF555C55),
+      outlineVariant: isDark ? _tileBorderDark : _lineLight,
+      secondaryContainer: volt,
+      onSecondaryContainer: ink,
+      surfaceTint: Colors.transparent,
+    );
     if (isDark) {
-      return base.copyWith(
+      return neutral.copyWith(
         primary: volt,
         onPrimary: ink,
         primaryContainer: const Color(0xFF2C3300),
@@ -235,7 +256,7 @@ class AppTheme {
         onError: ink,
       );
     }
-    return base.copyWith(
+    return neutral.copyWith(
       primary: ink,
       onPrimary: Colors.white,
       primaryContainer: const Color(0xFFE9EBE6),

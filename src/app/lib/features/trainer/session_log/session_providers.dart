@@ -32,104 +32,68 @@ final sessionRepositoryProvider = Provider<SessionRepository>((ref) {
 /// .family 로 memberId 별 분리 캐시. 다른 회원 상세 진입 시 새로 fetch.
 /// 본 화면(회원 상세)에서는 5건 정도면 충분 — 기본값 [limit]=20 은 향후 확장 여지.
 final recentSessionsForMemberProvider =
-    FutureProvider.family<List<SessionWithRecord>, String>(
-        (ref, memberId) async {
-  if (!ref.watch(isSupabaseReadyProvider)) return const [];
-  final user = ref.watch(authStateProvider).value;
-  if (user == null) return const [];
+    FutureProvider.family<List<SessionWithRecord>, String>((
+      ref,
+      memberId,
+    ) async {
+      if (!ref.watch(isSupabaseReadyProvider)) return const [];
+      final user = ref.watch(authStateProvider).value;
+      if (user == null) return const [];
 
-  return ref
-      .watch(sessionRepositoryProvider)
-      .listRecentForMember(memberId, limit: 20);
-});
+      return ref
+          .watch(sessionRepositoryProvider)
+          .listRecentForMember(memberId, limit: 20);
+    });
 
 /// 수업 1건 상세. 수정 화면 진입 시 사용.
-final sessionDetailProvider =
-    FutureProvider.family<SessionWithRecord?, String>((ref, sessionId) async {
-  if (!ref.watch(isSupabaseReadyProvider)) return null;
-  final user = ref.watch(authStateProvider).value;
-  if (user == null) return null;
+final sessionDetailProvider = FutureProvider.family<SessionWithRecord?, String>(
+  (ref, sessionId) async {
+    if (!ref.watch(isSupabaseReadyProvider)) return null;
+    final user = ref.watch(authStateProvider).value;
+    if (user == null) return null;
 
-  return ref.watch(sessionRepositoryProvider).findById(sessionId);
-});
+    return ref.watch(sessionRepositoryProvider).findById(sessionId);
+  },
+);
 
-/// 트레이너 본인 예약 리스트 범위 — 예약 화면(/trainer/booking) 의 chip 필터.
-enum TrainerBookingRange { today, tomorrow, thisWeek, nextWeek }
+/// 같은 주 안에서 요일을 바꾸거나 홈으로 돌아올 때 중복 조회하지 않는다.
+DateTime bookingMonday(DateTime day) =>
+    DateTime(day.year, day.month, day.day - day.weekday + 1);
 
-extension TrainerBookingRangeBounds on TrainerBookingRange {
-  /// 현재 시각 기준 [from, to) 반환. to 는 exclusive.
-  ///
-  /// 주의: from/to 는 *로컬 자정* 기준으로 잘라서 Supabase 에 ISO8601 로 전달된다.
-  /// scheduled_at 컬럼은 timestamptz 라 서버가 알아서 비교 — 클라이언트가 UTC 변환할 필요 없음.
-  (DateTime from, DateTime to) bounds(DateTime now) {
-    final today = DateTime(now.year, now.month, now.day);
-    switch (this) {
-      case TrainerBookingRange.today:
-        return (today, today.add(const Duration(days: 1)));
-      case TrainerBookingRange.tomorrow:
-        final t = today.add(const Duration(days: 1));
-        return (t, t.add(const Duration(days: 1)));
-      case TrainerBookingRange.thisWeek:
-        // 월요일 시작 (Dart weekday: Mon=1 .. Sun=7)
-        final monday = today.subtract(Duration(days: today.weekday - 1));
-        return (monday, monday.add(const Duration(days: 7)));
-      case TrainerBookingRange.nextWeek:
-        final monday = today.subtract(Duration(days: today.weekday - 1));
-        final nextMon = monday.add(const Duration(days: 7));
-        return (nextMon, nextMon.add(const Duration(days: 7)));
-    }
-  }
+final trainerBookingsProvider = FutureProvider.autoDispose
+    .family<List<TrainerBookingRow>, DateTime>((ref, monday) async {
+      if (!ref.watch(isSupabaseReadyProvider)) return const [];
+      final user = ref.watch(authStateProvider).value;
+      if (user == null) return const [];
 
-  String get label {
-    switch (this) {
-      case TrainerBookingRange.today:
-        return '오늘';
-      case TrainerBookingRange.tomorrow:
-        return '내일';
-      case TrainerBookingRange.thisWeek:
-        return '이번 주';
-      case TrainerBookingRange.nextWeek:
-        return '다음 주';
-    }
-  }
-}
-
-/// 트레이너 본인의 예약/완료 수업 리스트 — 화면 chip 으로 범위 선택.
-///
-/// .family 키가 enum 이라 chip 변경 시 자동 분리 캐시.
-final trainerBookingsProvider = FutureProvider.family<
-    List<TrainerBookingRow>, TrainerBookingRange>((ref, range) async {
-  if (!ref.watch(isSupabaseReadyProvider)) return const [];
-  final user = ref.watch(authStateProvider).value;
-  if (user == null) return const [];
-
-  final (from, to) = range.bounds(DateTime.now());
-  return ref
-      .watch(sessionRepositoryProvider)
-      .listForCurrentTrainerBetween(from: from, to: to);
-});
+      return ref
+          .watch(sessionRepositoryProvider)
+          .listForCurrentTrainerBetween(
+            from: monday,
+            to: DateTime(monday.year, monday.month, monday.day + 7),
+          );
+    });
 
 /// 트레이너 앞으로 들어온 승인 대기(requested) 신청 전체 (날짜 무관).
 ///
 /// 예약 화면 상단 "승인 대기" 섹션 + 트레이너 홈 배지에서 함께 watch.
 final trainerPendingRequestsProvider =
     FutureProvider.autoDispose<List<TrainerBookingRow>>((ref) async {
-  if (!ref.watch(isSupabaseReadyProvider)) return const [];
-  final user = ref.watch(authStateProvider).value;
-  if (user == null) return const [];
+      if (!ref.watch(isSupabaseReadyProvider)) return const [];
+      final user = ref.watch(authStateProvider).value;
+      if (user == null) return const [];
 
-  return ref
-      .watch(sessionRepositoryProvider)
-      .listPendingRequestsForCurrentTrainer();
-});
+      return ref
+          .watch(sessionRepositoryProvider)
+          .listPendingRequestsForCurrentTrainer();
+    });
 
 /// 승인 대기 신청 건수 — 트레이너 홈 "예약" 배지용.
 /// 로딩/에러 시엔 0 으로 폴백(배지를 안 띄움).
 final trainerPendingRequestCountProvider = Provider.autoDispose<int>((ref) {
-  return ref.watch(trainerPendingRequestsProvider).maybeWhen(
-        data: (list) => list.length,
-        orElse: () => 0,
-      );
+  return ref
+      .watch(trainerPendingRequestsProvider)
+      .maybeWhen(data: (list) => list.length, orElse: () => 0);
 });
 
 /// 신규/수정/삭제 액션 컨트롤러.
@@ -160,10 +124,9 @@ class SaveSessionController extends AutoDisposeAsyncNotifier<void> {
       if (user == null) {
         throw StateError('로그인이 필요합니다. 로그아웃 후 다시 시도해 주세요.');
       }
-      await ref.read(sessionRepositoryProvider).createDoneSession(
-            input: input,
-            trainerId: user.id,
-          );
+      await ref
+          .read(sessionRepositoryProvider)
+          .createDoneSession(input: input, trainerId: user.id);
       ref.invalidate(recentSessionsForMemberProvider(memberId));
       ref.invalidate(contractStatusForMemberProvider(memberId));
       _invalidateBookings();
@@ -190,7 +153,9 @@ class SaveSessionController extends AutoDisposeAsyncNotifier<void> {
       if (user == null) {
         throw StateError('로그인이 필요합니다. 로그아웃 후 다시 시도해 주세요.');
       }
-      await ref.read(sessionRepositoryProvider).updateRecord(
+      await ref
+          .read(sessionRepositoryProvider)
+          .updateRecord(
             sessionId: sessionId,
             input: input,
             trainerId: user.id,
@@ -236,10 +201,9 @@ class SaveSessionController extends AutoDisposeAsyncNotifier<void> {
       if (user == null) {
         throw StateError('로그인이 필요합니다. 로그아웃 후 다시 시도해 주세요.');
       }
-      await ref.read(sessionRepositoryProvider).createScheduledSession(
-            input: input,
-            trainerId: user.id,
-          );
+      await ref
+          .read(sessionRepositoryProvider)
+          .createScheduledSession(input: input, trainerId: user.id);
       ref.invalidate(recentSessionsForMemberProvider(memberId));
       // scheduled 는 차감 안 되지만, view 결과의 정렬/표시는 동일하게 유지.
       ref.invalidate(contractStatusForMemberProvider(memberId));
@@ -258,11 +222,9 @@ class SaveSessionController extends AutoDisposeAsyncNotifier<void> {
   }) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
-      await ref.read(sessionRepositoryProvider).markStatus(
-            sessionId: sessionId,
-            status: status,
-            memo: memo,
-          );
+      await ref
+          .read(sessionRepositoryProvider)
+          .markStatus(sessionId: sessionId, status: status, memo: memo);
       ref.invalidate(sessionDetailProvider(sessionId));
       ref.invalidate(recentSessionsForMemberProvider(memberId));
       ref.invalidate(contractStatusForMemberProvider(memberId));
@@ -281,7 +243,9 @@ class SaveSessionController extends AutoDisposeAsyncNotifier<void> {
   }) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
-      await ref.read(sessionRepositoryProvider).cancelSession(
+      await ref
+          .read(sessionRepositoryProvider)
+          .cancelSession(
             sessionId: sessionId,
             scheduledAt: scheduledAt,
             cancelAt: DateTime.now(),
@@ -307,10 +271,9 @@ class SaveSessionController extends AutoDisposeAsyncNotifier<void> {
   }) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
-      await ref.read(sessionRepositoryProvider).approveRequest(
-            sessionId: sessionId,
-            newScheduledAt: newScheduledAt,
-          );
+      await ref
+          .read(sessionRepositoryProvider)
+          .approveRequest(sessionId: sessionId, newScheduledAt: newScheduledAt);
       ref.invalidate(recentSessionsForMemberProvider(memberId));
       _invalidateBookings();
     });
@@ -332,15 +295,9 @@ class SaveSessionController extends AutoDisposeAsyncNotifier<void> {
     });
   }
 
-  /// 트레이너 본인 예약 리스트 4개 범위 + 재등록 알림 일괄 invalidate.
-  ///
-  /// session 변동은 잔여 횟수에 영향 → 알림 단계도 바뀔 수 있음. 어느 회원의 어느
-  /// 계약인지 매번 따져서 부분 invalidate 하는 것보다 전체 갱신이 단순/안전.
-  /// 캐시 크기가 작아 부담 없음.
   void _invalidateBookings() {
-    for (final r in TrainerBookingRange.values) {
-      ref.invalidate(trainerBookingsProvider(r));
-    }
+    // 다른 주로 시간을 옮기면 출발 주와 도착 주 모두 바뀐다.
+    ref.invalidate(trainerBookingsProvider);
     ref.invalidate(trainerPendingRequestsProvider);
     ref.invalidate(trainerRenewalAlertsProvider);
   }
@@ -348,5 +305,5 @@ class SaveSessionController extends AutoDisposeAsyncNotifier<void> {
 
 final saveSessionControllerProvider =
     AutoDisposeAsyncNotifierProvider<SaveSessionController, void>(
-  SaveSessionController.new,
-);
+      SaveSessionController.new,
+    );
