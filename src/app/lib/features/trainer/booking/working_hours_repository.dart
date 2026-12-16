@@ -3,9 +3,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/supabase/supabase_client.dart';
 import '../../../domain/booking_hours.dart';
+import '../../auth/auth_providers.dart';
 
 final workingHoursRepositoryProvider = Provider<WorkingHoursRepository>(
-  (ref) => WorkingHoursRepository(ref.watch(supabaseClientProvider)),
+  (ref) => WorkingHoursRepository(
+    ref.watch(supabaseClientProvider),
+    ref.watch(authStateProvider.select((user) => user.valueOrNull?.id)),
+  ),
 );
 
 // 다시 열 때 다른 기기에서 저장한 근무표도 반영한다.
@@ -14,12 +18,16 @@ final workingWeekProvider = FutureProvider.autoDispose(
 );
 
 class WorkingHoursRepository {
-  WorkingHoursRepository(this._client);
+  WorkingHoursRepository(this._client, this._ownerId);
   final SupabaseClient _client;
+  final String? _ownerId;
 
   String get _trainerId {
     final id = _client.auth.currentUser?.id;
-    if (id == null) throw StateError('로그인 후 근무 시간을 설정해 주세요.');
+    // 인증 스트림이 계정 변경을 반영하기 전에는 이전 계정의 초안을 저장하지 않는다.
+    if (id == null || id != _ownerId) {
+      throw StateError('로그인 후 근무 시간을 설정해 주세요.');
+    }
     return id;
   }
 

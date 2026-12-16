@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gyman/core/theme/app_theme.dart';
 import 'package:gyman/core/router/app_router.dart';
 import 'package:gyman/domain/models/enums.dart';
+import 'package:gyman/features/trainer/booking/working_hours_repository.dart';
 
 import 'redesign_samples.dart';
 
@@ -57,6 +58,7 @@ Future<void> openReviewApp(
   bool dark = false,
   bool isAdmin = false,
   int pendingReviews = 0,
+  WorkingHoursRepository? hours,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = Size(width, 844);
@@ -67,6 +69,7 @@ Future<void> openReviewApp(
         role: role,
         isAdmin: isAdmin,
         pendingReviews: pendingReviews,
+        hours: hours,
       ),
       child: Consumer(
         builder: (_, ref, _) => RepaintBoundary(

@@ -19,6 +19,7 @@ void main() {
     bool roleLoading = false,
     UserRole? role,
     bool isAdmin = false,
+    bool trainerHoursReady = true,
     String? resolvedForUserId = 'user-x',
   }) {
     return computeAuthRedirect(
@@ -30,6 +31,7 @@ void main() {
       roleLoading: roleLoading,
       role: role,
       isAdmin: isAdmin,
+      trainerHoursReady: trainerHoursReady,
       resolvedForUserId: resolvedForUserId,
     );
   }
@@ -120,7 +122,11 @@ void main() {
 
     test('미로그인 + 약관 → 그대로(가입 동의 링크)', () {
       expect(
-        redirect(path: '/legal/privacy', isLoggedIn: false, currentUserId: null),
+        redirect(
+          path: '/legal/privacy',
+          isLoggedIn: false,
+          currentUserId: null,
+        ),
         isNull,
       );
     });
@@ -143,20 +149,106 @@ void main() {
 
     test('트레이너 겸 관리자(role=trainer, isAdmin=true)는 /admin/* 허용', () {
       expect(
-        redirect(path: '/admin/dashboard', role: UserRole.trainer, isAdmin: true),
+        redirect(
+          path: '/admin/dashboard',
+          role: UserRole.trainer,
+          isAdmin: true,
+        ),
         isNull,
       );
     });
 
     test('관리자 아닌 트레이너가 /admin/* 접근 → 트레이너 홈으로', () {
       expect(
-        redirect(path: '/admin/dashboard', role: UserRole.trainer, isAdmin: false),
+        redirect(
+          path: '/admin/dashboard',
+          role: UserRole.trainer,
+          isAdmin: false,
+        ),
         '/trainer/home',
       );
     });
 
     test('자기 역할 경로는 통과', () {
-      expect(redirect(path: '/trainer/members', role: UserRole.trainer), isNull);
+      expect(
+        redirect(path: '/trainer/members', role: UserRole.trainer),
+        isNull,
+      );
+    });
+  });
+
+  group('트레이너의 첫 근무표', () {
+    test('등록 전에는 직접 연 업무 화면과 겸직 경로도 먼저 설정을 거친다', () {
+      for (final path in [
+        '/login',
+        '/trainer/home',
+        '/trainer/booking',
+        '/admin/dashboard',
+      ]) {
+        expect(
+          redirect(
+            path: path,
+            role: UserRole.trainer,
+            isAdmin: true,
+            trainerHoursReady: false,
+          ),
+          trainerHoursSetupPath,
+        );
+      }
+      expect(
+        redirect(
+          path: trainerHoursSetupPath,
+          role: UserRole.trainer,
+          trainerHoursReady: false,
+        ),
+        isNull,
+      );
+      expect(
+        redirect(path: trainerHoursSetupPath, role: UserRole.trainer),
+        '/trainer/home',
+      );
+    });
+
+    test('복구와 약관을 우선하고 다른 역할은 첫 설정에 들어가지 않는다', () {
+      expect(
+        redirect(
+          path: '/login',
+          role: UserRole.trainer,
+          passwordRecovery: true,
+          trainerHoursReady: false,
+        ),
+        '/reset-password',
+      );
+      expect(
+        redirect(
+          path: '/reset-password',
+          role: UserRole.trainer,
+          trainerHoursReady: false,
+        ),
+        trainerHoursSetupPath,
+      );
+      expect(
+        redirect(path: '/reset-password', role: UserRole.trainer),
+        '/trainer/home',
+      );
+      expect(
+        redirect(
+          path: '/legal/terms',
+          role: UserRole.trainer,
+          trainerHoursReady: false,
+        ),
+        isNull,
+      );
+      for (final role in [UserRole.member, UserRole.admin]) {
+        expect(
+          redirect(
+            path: trainerHoursSetupPath,
+            role: role,
+            trainerHoursReady: false,
+          ),
+          role.homeRoute,
+        );
+      }
     });
   });
 
@@ -169,10 +261,7 @@ void main() {
     });
 
     test('이미 /reset-password 면 그대로', () {
-      expect(
-        redirect(path: '/reset-password', passwordRecovery: true),
-        isNull,
-      );
+      expect(redirect(path: '/reset-password', passwordRecovery: true), isNull);
     });
   });
 }

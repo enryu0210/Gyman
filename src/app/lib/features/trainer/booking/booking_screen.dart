@@ -9,7 +9,6 @@ import '../home/trainer_today_providers.dart';
 import '../session_log/session_providers.dart';
 import 'booking_timeline.dart';
 import 'pending_requests.dart';
-import 'working_hours_screen.dart';
 
 class BookingScreen extends ConsumerStatefulWidget {
   const BookingScreen({super.key});
@@ -40,11 +39,6 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
       appBar: AppBar(
         title: const Text('수업 일정'),
         actions: [
-          TextButton.icon(
-            onPressed: () => showWorkingHours(context),
-            icon: const Icon(Icons.schedule_outlined, size: 18),
-            label: const Text('근무 시간'),
-          ),
           IconButton(
             tooltip: '새로고침',
             icon: const Icon(Icons.refresh),

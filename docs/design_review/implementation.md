@@ -16,7 +16,7 @@
 2. **[트레이너 일정](after/calendar.png)** — 주간 날짜를 눌러 하루 일정을 보고 주간 보기로 전체를 확인한다. 전체 승인 대기에서 다른 날짜의 신청에도 바로 접근한다. 선택한 날의 신청은 시간순으로 한 번만 보인다. 수업 사이 70분은 두 수업의 간격이며 근무표와 회원별 조건을 확인한 예약 가능 시간과 다르다.
 3. **[회원 홈](after/member.png)** — 수업 시간, 상태와 잔여 횟수를 한 카드에 두고 주간 운동을 바로 아래에 배치했다. 계약이 여러 개면 계약별 내역을 펼칠 수 있다. 내일 신청한 수업도 승인 전에는 대기 상태로 보인다. 오늘 수업을 완료하면 기록 보기로 이동할 수 있다.
 4. **[트레이너 홈](after/trainer.png)** — 다음 수업은 회원 이름이 있는 버튼으로 기록한다. 미작성 항목은 오늘 기록할 수업이 한 건이면 곧바로 열고, 여러 건이면 선택한다. 하단 회원 선택은 기존 기록 시작 경로를 유지한다.
-5. **[근무 시간](after/hours.png)** — 한 요일만 펼친다. 다른 요일에 복사를 누르고 대상 요일을 선택하면 해당 요일의 근무 시간이 바뀐다. 취소하면 기존 값을 보존하며 근무 시간 저장을 눌러야 서버에 반영된다. 점심시간 분리나 특정일 예외 휴무는 이번 범위에 포함하지 않았다.
+5. **[근무 시간](after/hours.png)** — 근무표가 없으면 [첫 설정](after/hours_first.png)에서 요일을 켜고 **저장하고 시작하기**를 누른다. 이후에는 홈 오른쪽 위의 [설정 → 근무 시간](after/trainer_settings.png)에서 변경한다. 두 화면 모두 편집 중인 요일만 펼친다. **다른 요일에 복사**를 누르고 대상 요일을 선택하면 같은 시간이 입력된다. 저장을 눌러야 서버에 반영된다.
 6. **[세트 비교](after/sets.png)** — 해당 회원의 최근 수업 20건 안에서 편집 중인 수업보다 앞선 완료 기록 중 운동 종목이 있는 가장 최근 기록을 사용한다. 양쪽에 같은 이름이 한 번씩만 있고 세트 순서가 대응할 때 직전 무게와 횟수를 표시한다. 직접 입력한 값은 자동으로 바꾸지 않는다. 새 수업의 직전 수업 복사도 같은 기준을 사용한다.
 7. **[변화 추이](after/progress.png)** — 최근 수치와 단위, 그래프 시작 대비 차이를 구분했다. 중량은 최근 완료 수업 최대 200건을 가져와 시간순으로 표시한다. 기록이 200건을 넘을 때도 최근 수치가 누락되지 않는다.
 
@@ -29,10 +29,11 @@
 
 ## 검증과 재현
 
-12월 16일 별도 복사본에서 빈 테스트 설정을 사용했다. 최종 Flutter 테스트 **465건 통과**, 정적 분석 문제 0건, Windows 디버그 빌드 성공을 확인했다. 임시 폴더의 증분 빌드 관련 MSBuild 경고가 있었다. 실제 계정의 예약 저장, 실기기 키보드와 안전 영역, iOS·Android 배포 빌드는 이번 확인에 포함하지 않았다.
+12월 16일 별도 복사본에서 빈 테스트 설정을 사용했다. 첫 화면 개편 시 Flutter 테스트 465건 통과와 Windows 디버그 빌드 성공을 확인했다. 임시 폴더의 증분 빌드 관련 MSBuild 경고가 있었다. [트레이너 첫 근무 설정 추가 후](../booking_availability.md) 전체 테스트 **481건 통과**, 정적 분석 문제 0건, Android 디버그와 ARM64 릴리스 빌드 성공을 확인했다. 실제 계정의 예약 저장, 실기기 키보드와 안전 영역, 스토어 배포는 검증 범위에서 제외했다.
 
 - [예약 및 근무표 테스트](../../src/app/test/features/booking_availability_test.dart)에서 시작 후보 50개, 날짜·계약 전환, 메모 유지, 근무표 복사와 저장 실패를 확인한다.
 - [화면 테스트](../../src/app/test/features/redesign_test.dart)는 실제 앱 라우터에 가상 회원과 트레이너 데이터를 연결한다. 하단 탭 이동, 다른 날의 승인 요청 진입, 빈 주에서 오늘로 복귀, 시간 경계, 중복 종목명, 폭 320과 글자 1.4배, 키보드가 열린 상태를 검사한다.
+- [첫 근무 설정 테스트](../../src/app/test/features/trainer_hours_setup_test.dart)는 첫 접속부터 저장·재접속·설정 변경까지 확인한다. 전 요일 휴무, 조회와 저장 실패, 저장 도중 계정 전환이나 뒤로 가기도 포함한다. [두 화면 비교](compare.html#setup)에서 첫 설정과 변경 메뉴를 확인할 수 있다.
 - 비교 이미지에는 가상 데이터만 사용했다. 기본 화면은 390 × 844 논리 픽셀이다. 상태 표시줄과 기기별 여백은 생략했다. 다크 모드 [예약](after/request_dark.png)과 [일정](after/calendar_dark.png)은 화면 구성만 확인하도록 독립 렌더링했다.
 
 저장소 루트에서 아래 명령을 사용한다. 테스트에는 프로젝트의 Flutter 자산 등록에 맞는 테스트용 `.env`가 필요하다. 실제 설정 파일은 덮어쓰지 않는다. 이미지 출력은 선택 사항이며 `build/review`에 생성된다.
@@ -42,7 +43,7 @@ Set-Location -LiteralPath (Join-Path (git rev-parse --show-toplevel) 'src/app')
 flutter pub get --enforce-lockfile
 dart analyze lib test
 flutter test --no-pub
-flutter test --no-pub --dart-define=EXPORT_REVIEW=true test/features/redesign_test.dart
+flutter test --no-pub --dart-define=EXPORT_REVIEW=true test/features/redesign_test.dart test/features/trainer_hours_setup_test.dart
 flutter build windows --debug --no-pub
 ```
 

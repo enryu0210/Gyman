@@ -13,6 +13,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
 
 import '../../core/config/app_info.dart';
 import '../../domain/models/enums.dart';
@@ -20,6 +21,7 @@ import '../auth/auth_providers.dart';
 import '../legal/legal_content.dart';
 import '../member/ai_consent/ai_consent_setting_tile.dart';
 import '../member/notifications/reminder_setting_tile.dart';
+import '../trainer/booking/working_hours_screen.dart';
 import 'delete_account_dialog.dart';
 import 'inquiry_dialog.dart';
 
@@ -38,6 +40,18 @@ class SettingsScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('설정')),
       body: ListView(
         children: [
+          // 관리자를 겸하는 트레이너도 본인 근무표만 편집한다.
+          if (role == UserRole.trainer) ...[
+            const _SectionLabel('수업 예약'),
+            ListTile(
+              leading: const Icon(PhosphorIconsRegular.clock),
+              title: const Text('근무 시간'),
+              subtitle: const Text('회원이 예약할 수 있는 요일과 시간 변경'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => showWorkingHours(context),
+            ),
+            const Divider(height: 1),
+          ],
           if (isMember) ...[
             const _SectionLabel('알림'),
             const PtReminderSettingTile(),

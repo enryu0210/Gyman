@@ -203,9 +203,16 @@ void main() {
     await tester.tap(find.text('일정'));
     await tester.pumpAndSettle();
     expect(find.text('기록 대기'), findsOneWidget);
+    expect(find.text('근무 시간'), findsNothing);
     await captureReview(tester, 'calendar');
+    await tester.tap(find.text('홈'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('설정'));
+    await tester.pumpAndSettle();
+    await captureReview(tester, 'trainer_settings');
     await tester.tap(find.text('근무 시간'));
     await tester.pumpAndSettle();
+    expect(find.text('요일별 근무 시간'), findsOneWidget);
     await captureReview(tester, 'hours');
   });
 

@@ -96,10 +96,20 @@ class _SampleUser extends Fake implements User {
   String get id => 'sample';
 }
 
+// 기존 화면 예시는 이미 근무표를 저장한 계정으로 연다. 첫 접속 검증만 빈 저장소를 주입한다.
+class _SampleHours extends Fake implements WorkingHoursRepository {
+  @override
+  Future<List<WorkingHours?>?> loadWeek() async => [
+    for (var i = 0; i < 7; i++)
+      if (i < 5) WorkingHours(540, i == 4 ? 1020 : 1080) else null,
+  ];
+}
+
 List<Override> samples({
   UserRole role = UserRole.member,
   bool isAdmin = false,
   int pendingReviews = 0,
+  WorkingHoursRepository? hours,
 }) {
   final next = sampleWeek[2].session;
   return [
@@ -188,12 +198,7 @@ List<Override> samples({
         ],
       ),
     ),
-    workingWeekProvider.overrideWith(
-      (ref) async => [
-        for (var i = 0; i < 7; i++)
-          if (i < 5) WorkingHours(540, i == 4 ? 1020 : 1080) else null,
-      ],
-    ),
+    workingHoursRepositoryProvider.overrideWithValue(hours ?? _SampleHours()),
     trainerBookingsProvider.overrideWith(
       (ref, monday) async =>
           monday == bookingMonday(sampleNow) ? sampleWeek : [],

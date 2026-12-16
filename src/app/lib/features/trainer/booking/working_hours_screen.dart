@@ -26,6 +26,8 @@ class WorkingHoursScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // 조회할 때와 저장할 때 같은 계정인지 저장소가 확인할 수 있도록 인스턴스를 유지한다.
+    final repository = ref.watch(workingHoursRepositoryProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('요일별 근무 시간')),
       body: SafeArea(
@@ -37,22 +39,40 @@ class WorkingHoursScreen extends ConsumerWidget {
                 message: '근무 시간을 불러오지 못했습니다.',
                 onRetry: () => ref.invalidate(workingWeekProvider),
               ),
-              data: (week) => _WeekEditor(initial: week),
+              data: (week) => WorkingWeekEditor(
+                key: ObjectKey(repository),
+                initial: week,
+                onSave: (values) async {
+                  await repository.saveWeek(values);
+                  if (context.mounted &&
+                      ModalRoute.isCurrentOf(context) == true) {
+                    Navigator.of(context).pop(true);
+                  }
+                },
+              ),
             ),
       ),
     );
   }
 }
 
-class _WeekEditor extends ConsumerStatefulWidget {
-  const _WeekEditor({required this.initial});
+/// 첫 등록과 이후 변경에 같은 시간 범위, 복사 방식, 저장 실패 처리를 적용한다.
+class WorkingWeekEditor extends StatefulWidget {
+  const WorkingWeekEditor({
+    super.key,
+    required this.initial,
+    required this.onSave,
+    this.firstSetup = false,
+  });
   final List<WorkingHours?>? initial;
+  final Future<void> Function(List<WorkingHours?>) onSave;
+  final bool firstSetup;
 
   @override
-  ConsumerState<_WeekEditor> createState() => _WeekEditorState();
+  State<WorkingWeekEditor> createState() => _WeekEditorState();
 }
 
-class _WeekEditorState extends ConsumerState<_WeekEditor> {
+class _WeekEditorState extends State<WorkingWeekEditor> {
   static const _days = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일', '일요일'];
   // 휴무로 바꿨다가 저장 전에 다시 켜면 방금 입력한 값을 복원한다.
   late final _active = List.generate(7, (i) => widget.initial?[i] != null);
@@ -62,6 +82,13 @@ class _WeekEditorState extends ConsumerState<_WeekEditor> {
   );
   int? _editing;
   bool _saving = false;
+  bool _failed = false;
+
+  String get _saveLabel {
+    if (_saving) return '저장 중';
+    if (widget.firstSetup) return '저장하고 시작하기';
+    return _active.contains(true) ? '근무 시간 저장' : '모든 요일 휴무로 저장';
+  }
 
   void _toggle(int index, bool active) {
     setState(() {
@@ -88,18 +115,37 @@ class _WeekEditorState extends ConsumerState<_WeekEditor> {
     });
   }
 
-  bool _failed = false;
-
   Future<void> _save() async {
     if (_saving) return;
+    // 첫 화면은 전부 꺼져 있으므로 요일을 고르지 않은 채 실수로 신청을 막지 않도록 한다.
+    if (widget.firstSetup && !_active.contains(true)) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          scrollable: true,
+          title: const Text('모든 요일을 휴무로 저장할까요?'),
+          content: const Text('설정에서 근무할 요일을 켜기 전까지 회원이 새 예약을 신청할 수 없어요.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: const Text('요일 선택하기'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: const Text('휴무로 저장'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true) return;
+    }
     setState(() {
       _saving = true;
       _failed = false;
     });
     try {
       final week = List.generate(7, (i) => _active[i] ? _hours[i] : null);
-      await ref.read(workingHoursRepositoryProvider).saveWeek(week);
-      if (mounted) Navigator.of(context).pop(true);
+      await widget.onSave(week);
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -119,11 +165,31 @@ class _WeekEditorState extends ConsumerState<_WeekEditor> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (widget.initial == null)
-                  const Text('아직 근무 시간이 없어 회원 신청이 중지되어 있습니다.'),
-                const Text(
-                  '근무할 요일을 켜 주세요. 회원은 근무 시간 안에 50분 수업이 끝나는 시간만 신청할 수 있습니다. 기존 예약은 유지됩니다.',
-                ),
+                if (widget.firstSetup) ...[
+                  Text(
+                    '어느 요일에 수업하시나요?',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    '근무할 요일을 켜고 시작과 종료 시간을 선택해 주세요. 회원은 그 안에 50분 수업을 마칠 수 있는 시간만 예약할 수 있어요.',
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '나중에 설정 → 근무 시간에서 변경할 수 있어요.',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ] else ...[
+                  if (widget.initial == null)
+                    const Text('아직 근무 시간이 없어 회원 신청이 중지되어 있습니다.'),
+                  const Text(
+                    '근무할 요일을 켜 주세요. 회원은 근무 시간 안에 50분 수업이 끝나는 시간만 신청할 수 있습니다. 기존 예약은 유지됩니다.',
+                  ),
+                ],
                 const SizedBox(height: 12),
                 Card(
                   child: Column(
@@ -152,13 +218,7 @@ class _WeekEditorState extends ConsumerState<_WeekEditor> {
             child: FilledButton(
               style: AppTheme.voltButtonStyle,
               onPressed: _saving ? null : _save,
-              child: Text(
-                _saving
-                    ? '저장 중'
-                    : _active.contains(true)
-                    ? '근무 시간 저장'
-                    : '모든 요일 휴무로 저장',
-              ),
+              child: Text(_saveLabel),
             ),
           ),
         ),

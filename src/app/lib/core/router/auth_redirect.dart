@@ -9,6 +9,8 @@ library;
 
 import '../../domain/models/enums.dart';
 
+const trainerHoursSetupPath = '/trainer/setup-hours';
+
 /// 현재 상태에서 가야 할 redirect 경로. `null` = 현재 위치 유지.
 ///
 /// 파라미터는 전부 provider 에서 뽑은 원시값 — 이 함수는 I/O 를 하지 않는다.
@@ -22,6 +24,7 @@ String? computeAuthRedirect({
   required UserRole? role,
   required bool isAdmin,
   required String? resolvedForUserId,
+  required bool trainerHoursReady,
 }) {
   final isLoginPage = path == '/login';
   final isClaimPage = path == '/member/claim';
@@ -61,8 +64,19 @@ String? computeAuthRedirect({
   // 5) 로그인 + 역할 있음.
   final homeForRole = role.homeRoute;
 
-  // 5-1) 로그인/연결 페이지에 머무름 → 자기 홈으로.
-  if (isLoginPage || isClaimPage) return homeForRole;
+  // 확인 중이거나 조회에 실패해도 홈을 먼저 열면 미등록 상태로 업무를 시작하게 된다.
+  // 복구 세션과 약관 열람은 이 절차보다 우선한다.
+  if (role == UserRole.trainer && !trainerHoursReady && !isLegal) {
+    return path == trainerHoursSetupPath ? null : trainerHoursSetupPath;
+  }
+
+  // 저장이나 비밀번호 복구가 끝난 뒤 뒤로가기로 초기 화면에 다시 들어가지 않는다.
+  if (isLoginPage ||
+      isClaimPage ||
+      path == trainerHoursSetupPath ||
+      path == '/reset-password') {
+    return homeForRole;
+  }
 
   // 5-2) 다른 역할의 경로 접근 차단 — 자기 홈으로 강제.
   if (path.startsWith('/trainer/') && role != UserRole.trainer) {

@@ -3,8 +3,9 @@
 /// **redirect 정책:**
 ///   1) Auth/Role 로딩 중 → redirect 보류 (현재 위치 유지)
 ///   2) 미로그인 → /login (이미 /login이면 그대로)
-///   3) 로그인 + 역할 미정(프로필 미생성) → /no-role 안내 화면
+///   3) 로그인 + 역할 미정(프로필 미생성) → /member/claim
 ///   4) 로그인 + 역할 있음:
+///       - 트레이너는 본인의 근무표가 등록된 뒤 업무 화면으로
 ///       - /login에 머물러 있으면 역할 홈으로
 ///       - 다른 역할의 경로 접근 시 자기 홈으로 (권한 분리)
 ///
@@ -60,6 +61,8 @@ import '../../features/member/self_log/self_log_screen.dart';
 import '../../features/member/videos/member_videos_screen.dart';
 import '../../features/trainer/ai_review/ai_review_screen.dart';
 import '../../features/trainer/booking/booking_screen.dart';
+import '../../features/trainer/booking/trainer_hours_setup.dart';
+import '../../features/trainer/booking/trainer_hours_setup_screen.dart';
 import '../../features/trainer/chat/trainer_chat_list_screen.dart';
 import '../../features/trainer/chat/trainer_member_chat_screen.dart';
 import '../../features/trainer/home/trainer_home_screen.dart';
@@ -90,6 +93,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         // redirect 가 passwordRecovery 플래그를 보고 강제 — 직접 네비게이션 X.
         path: '/reset-password',
         builder: (context, state) => const ResetPasswordScreen(),
+      ),
+      // 첫 등록은 탭 바깥에서 완료해야 다른 업무 화면으로 건너뛰지 않는다.
+      GoRoute(
+        path: trainerHoursSetupPath,
+        builder: (context, state) => const TrainerHoursSetupScreen(),
       ),
       // ───────────────────────── 트레이너 앱 셸 (하단 탭 4개) ─────────────────
       StatefulShellRoute.indexedStack(
@@ -335,6 +343,8 @@ GoRouterRedirect _redirect(Ref ref) {
       role: info?.role,
       isAdmin: info?.isAdmin ?? false,
       resolvedForUserId: info?.resolvedForUserId,
+      trainerHoursReady:
+          ref.read(trainerHoursSetupProvider).asData?.value == true,
     );
   };
 }
@@ -357,6 +367,7 @@ class _RouterRefresh extends ChangeNotifier {
     );
     // 비번 재설정 딥링크 복귀 플래그가 바뀌면 redirect 재평가(→ /reset-password).
     ref.listen<bool>(passwordRecoveryProvider, (_, _) => notifyListeners());
+    ref.listen(trainerHoursSetupProvider, (_, _) => notifyListeners());
   }
 }
 

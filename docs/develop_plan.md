@@ -170,6 +170,8 @@ class RenewalCalculator {
 
 ```
 /login                       → 로그인 (역할 자동 분기)
+/trainer/setup-hours        → 근무표가 없는 트레이너의 첫 설정. 저장 후 홈으로 이동
+/settings                   → 공통 설정. 트레이너는 여기에서 근무 시간 변경
 /trainer/home               → 오늘 수업 + 재등록 알림 (M1)
 /trainer/members            → 회원 리스트
 /trainer/members/:id        → 회원 카드 (M4)
