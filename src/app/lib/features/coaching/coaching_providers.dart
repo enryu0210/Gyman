@@ -41,8 +41,9 @@ final coachingRulesWithDetailProvider =
 });
 
 /// 회원 본인의 활성 체형 제약.
-final myConditionsProvider = FutureProvider<List<MemberCondition>>((ref) async {
+final myConditionsProvider = FutureProvider.autoDispose<List<MemberCondition>>((ref) async {
   if (!ref.watch(isSupabaseReadyProvider)) return const [];
-  if (ref.watch(authStateProvider).value == null) return const [];
+  // 계정 전환 중 이전 회원의 설명을 다시 보여 주지 않는다.
+  if (ref.watch(authStateProvider).asData?.value == null) return const [];
   return ref.watch(myConditionRepositoryProvider).listMine();
 });

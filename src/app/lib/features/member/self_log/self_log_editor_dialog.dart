@@ -230,7 +230,7 @@ class _WorkoutCues extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // 로딩·에러는 조용히 통과 — 큐는 부가 정보라 기록 작성을 막으면 안 된다.
-    final conditions = ref.watch(myConditionsProvider).value ?? const [];
+    final conditions = ref.watch(myConditionsProvider).asData?.value ?? const [];
     final rules = ref.watch(coachingRulesProvider).value ?? const [];
     if (conditions.isEmpty || rules.isEmpty) return const SizedBox.shrink();
 

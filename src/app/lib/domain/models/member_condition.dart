@@ -13,8 +13,7 @@
 ///   앱의 역할은 *등록된 판단을 나르는 것*이지 판단하는 것이 아니다.
 ///
 /// **가시성:** [memberNote]는 회원에게 보이지만 [trainerNote]는 트레이너 전용이다.
-///   PG RLS 는 행 단위라 컬럼을 못 가리므로, 회원 측 조회는 SELECT 목록에서
-///   trainer_note 를 제외하는 컬럼 단위 방어로 막는다(`next_memo` 와 같은 기존 패턴).
+///   트레이너 전용 메모는 담당자용 서버 함수에서만 반환한다.
 library;
 
 /// 제약 정보의 출처 — 진단인가 관찰인가.
@@ -199,6 +198,12 @@ class MemberCondition {
       return t.isEmpty ? '기타' : t;
     }
     return ConditionCatalog.labelOf(code);
+  }
+
+  /// 공백뿐인 설명과 해제한 항목은 홈과 운동 기록에서 모두 숨긴다.
+  String? get sharedDescription {
+    final text = memberNote?.trim();
+    return active && text != null && text.isNotEmpty ? text : null;
   }
 
   /// 의료기관 진단 이력인지 — UI 배지 분기용.

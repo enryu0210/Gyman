@@ -18,6 +18,7 @@ import 'package:gyman/features/trainer/session_log/session_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'features/center_web_check.dart';
+import 'features/condition_web_check.dart';
 import 'features/handover_web_check.dart';
 import 'features/pre_session_web_check.dart';
 
@@ -345,7 +346,7 @@ void main() {
             NewMemberInput(
               name: name,
               phone: '000',
-              aiConsent: name == '나',
+              aiConsent: true,
               offlineConsentConfirmed: true,
             ),
           ),
@@ -378,6 +379,13 @@ void main() {
         message: _run,
       );
       await _checkBookings(coach, first, second);
+      await checkConditionNotes(
+        coach: coach,
+        member: first,
+        otherMember: second,
+        otherTrainer: other,
+        memberId: profiles.first.id,
+      );
       await checkHandover(
         coach: coach,
         successor: await _login('successor'),

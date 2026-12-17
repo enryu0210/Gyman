@@ -192,6 +192,8 @@ class _AddMemberConditionDialogState
                   maxLines: 2,
                   decoration: const InputDecoration(
                     labelText: '회원에게 보일 설명 (선택)',
+                    helperText: '회원의 내 PT 홈과 관련 운동 기록 화면에 표시됩니다.',
+                    helperMaxLines: 2,
                     hintText: '예: 오른쪽 어깨가 조금 낮은 편이에요',
                     border: OutlineInputBorder(),
                   ),

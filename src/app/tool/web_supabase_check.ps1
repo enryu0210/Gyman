@@ -1,7 +1,8 @@
 # 실행 중인 격리 서버에서만 테스트한다. 외부 서버 주소나 관리자 키는 브라우저로 넘기지 않는다.
 param(
   [Parameter(Mandatory)] [string] $LocalProject,
-  [string] $SupabaseCommand = 'supabase'
+  [string] $SupabaseCommand = 'supabase',
+  [switch] $PrepareFunctionsOnly
 )
 $ErrorActionPreference = 'Stop'
 $project = (Resolve-Path -LiteralPath $LocalProject).ProviderPath
@@ -9,6 +10,20 @@ $config = Join-Path $project 'supabase/config.toml'
 if (!(Select-String -LiteralPath $config -Pattern '^project_id = "gyman-webcheck"$' -Quiet)) {
   throw 'gyman-webcheck 테스트 프로젝트에서만 실행할 수 있습니다.'
 }
+# 모델 대역은 이 격리 프로젝트의 별도 함수에서만 사용한다. 배포용 함수는 수정하지 않는다.
+$backend = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../../supabase')).ProviderPath
+$mock = Join-Path $project 'supabase/functions/web-memo-check'
+New-Item -ItemType Directory -Path $mock -Force | Out-Null
+# 격리 런타임은 환경 변수 쓰기를 허용하지 않는다. 테스트 사본에서만 키 조회를 고정값으로 바꾼다.
+$handler = [IO.File]::ReadAllText("$backend/functions/generate-memo-draft/index.ts")
+$lookup = 'Deno.env.get("LLM_API_KEY")'
+if (!$handler.Contains($lookup)) { throw '테스트용 모델 설정을 확인해 주세요.' }
+[IO.File]::WriteAllText("$mock/handler.ts",$handler.Replace($lookup, '"local-test-only"'))
+Copy-Item -LiteralPath "$backend/functions/generate-memo-draft/condition_text.ts","$backend/tests/web_memo_model.ts" -Destination $mock -Force
+[IO.File]::WriteAllText("$mock/index.ts",'import "./web_memo_model.ts"; import "./handler.ts";')
+
+# 로컬 서버는 시작 시점의 함수 목록을 등록한다. 처음 실행할 때는 시작 전에 준비한다.
+if ($PrepareFunctionsOnly) { return }
 $local = & $SupabaseCommand status --workdir $project --output json | ConvertFrom-Json
 if ($local.API_URL -ne 'http://127.0.0.1:58321' -or !$local.ANON_KEY) {
   throw '로컬 Supabase 주소와 익명 키를 확인해 주세요.'

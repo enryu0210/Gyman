@@ -20,12 +20,14 @@ import '../../../domain/body_change_summary.dart';
 import '../../../domain/session_time.dart';
 import '../../../domain/member_home_focus.dart';
 import '../../../domain/weekly_activity.dart';
+import '../../coaching/coaching_providers.dart';
 import '../attendance/member_attendance_providers.dart';
 import '../attendance/member_attendance_repository.dart';
 import '../chat/member_chat_providers.dart';
 import '../notices/member_notices_providers.dart';
 import '../notices/member_notices_repository.dart';
 import '../notifications/pt_reminder_providers.dart';
+import 'member_condition_summary.dart';
 import 'member_home_repository.dart';
 import 'member_home_providers.dart';
 
@@ -80,6 +82,7 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
             ref.invalidate(memberHomeSummaryProvider);
             ref.invalidate(memberUnreadTotalProvider);
             ref.invalidate(myNoticesProvider);
+            ref.invalidate(myConditionsProvider);
             ref.invalidate(attendanceDataProvider);
             // 새로고침 시 알림도 최신 예약 기준으로 재동기화.
             await ref.read(ptReminderLeadProvider.notifier).resync();
@@ -123,6 +126,7 @@ class _HomeBody extends ConsumerWidget {
         const _WeeklyActivityCard(),
         const _InboxCard(),
         _RecentChangeCard(change: change),
+        const MemberConditionSummary(),
         if (data.contracts.length > 1) ...[
           const SizedBox(height: 16),
           Card(

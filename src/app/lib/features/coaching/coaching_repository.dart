@@ -5,12 +5,7 @@
 ///   1. [CoachingRuleRepository] — 큐 규칙(공통 시드 + 본인 센터). 역할 무관.
 ///   2. [MyConditionRepository]  — **회원 본인**의 체형 제약.
 ///
-/// **왜 회원용 제약 조회를 따로 두나:**
-///   트레이너용(`member_card/member_condition_repository.dart`)은 전 컬럼을 읽지만,
-///   회원용은 `trainer_note` 를 **SELECT 목록에서 빼야 한다.** PG RLS 는 행 단위라
-///   컬럼을 가리지 못하므로, 컬럼 단위 방어가 유일한 수단이다
-///   (`session_records.next_memo` 선례 — CLAUDE.md).
-///   같은 repository 를 공유했다면 이 구분이 사라진다.
+/// 회원용 조회는 공개 설명만 요청한다. 0051에서 전용 메모의 직접 조회 권한도 차단한다.
 library;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -63,10 +58,10 @@ class MyConditionRepository {
 
   static const _table = 'member_conditions';
 
-  /// ★ `trainer_note` 를 의도적으로 뺐다. 추가하지 말 것 — 회원 노출 금지 컬럼이다.
+  /// 회원 화면에는 설명 작성자의 계정 식별자와 전용 메모가 필요하지 않다.
   static const _columns =
       'id, member_id, code, label, source, member_note, active, '
-      'recorded_by, created_at, updated_at';
+      'created_at, updated_at';
 
   /// 본인의 활성 제약(등록 순서).
   Future<List<MemberCondition>> listMine() async {

@@ -119,12 +119,16 @@ class CoachingCue {
   final CueAction action;
   final String cue;
 
+  /// 운동에 맞는 공개 설명만 전달한다. 전용 메모가 포함된 특이사항 원본은 넘기지 않는다.
+  final String? memberNote;
+
   /// 트레이너용 상세(회원 화면에선 항상 null).
   final String? detail;
 
   const CoachingCue({
     required this.conditionCode,
     required this.conditionLabel,
+    this.memberNote,
     required this.pattern,
     required this.action,
     required this.cue,
@@ -191,6 +195,7 @@ class CoachingCueSelector {
         cues.add(CoachingCue(
           conditionCode: condition.code,
           conditionLabel: condition.displayName,
+          memberNote: condition.sharedDescription,
           pattern: pattern,
           action: rule.action,
           cue: rule.cue,

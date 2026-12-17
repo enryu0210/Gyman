@@ -4,7 +4,7 @@
 > **왜 그렇게 됐는지(과정·대안 비교)는 여기 없다** — git 이력과 각 원본 설계 문서에 있다(§5).
 > 앞으로 할 일은 여기 없다 → `docs/develop_plan.md`.
 >
-> 최종 갱신: 2026-12-17 ([전날 안내와 인수인계](pre_session_notices.md))
+> 최종 갱신: 2026-12-17 ([체형 설명과 AI 메모](member_condition_notes.md))
 
 ---
 
@@ -22,7 +22,7 @@
 | AI 검수 허브 (초안→승인→발송 게이트) | `features/trainer/ai_review/` |
 | [전날 안내](pre_session_notices.md) — 중복 생성·발송 방지, 인계 시 새 담당자 초안 재생성, 오래된 일괄 발송 차단 | `features/trainer/ai_review/`, `0050` |
 | **AI 코칭 가이드 초안** — 회원 상세 버튼 → 자세 포인트+추천 운동 초안 → 검수 큐 | `features/trainer/ai_review/ai_message_card.dart` |
-| 회원 카드 — 전용 메모·인바디·영상·셀프기록·**체형 특이사항** | `features/trainer/member_card/` |
+| 회원 카드 — 전용 메모·인바디·영상·셀프기록·**체형 특이사항**과 [AI 메모 컨디션 한글 표기](member_condition_notes.md) | `features/trainer/member_card/` |
 | 회원 1:1 채팅 + 대화 목록 + 방해금지 시간 | `features/chat/`, `features/trainer/chat/` |
 | **고정 하단 탭 셸** (홈·회원·기록하기·일정·채팅) | `features/trainer/shell/`, `core/widgets/app_shell_scaffold.dart` |
 | **홈 — 다음 수업 카드 + 오늘 타임라인 + 처리할 일** | `features/trainer/home/`, `domain/today_schedule.dart` |
@@ -35,6 +35,7 @@
 | 변화 추이 그래프 (중량 + 인바디, CustomPainter 자체 구현) | `features/member/progress/` |
 | 받은 안내 (+ 읽음 처리) | `features/member/notices/` |
 | 예약 신청·철회, 50분 수업 구간 표시, 신청 가능한 시작 시각 조회 | `features/member/booking/`, [시간 선점 규칙](booking_conflicts.md), [신청 가능 시간](booking_availability.md) |
+| [공개한 체형 설명](member_condition_notes.md) — 내 PT 홈에서 펼쳐 보기와 개인 운동 기록의 관련 동작 안내 | `features/member/home/`, `features/coaching/` |
 | 셀프 운동 기록 (컨디션 1~10) **+ 체형 특이사항 큐** | `features/member/self_log/` |
 | 출석 달력 + 스트릭 | `features/member/attendance/` |
 | 내 수업 영상 **+ 트레이너 시점 지적 표시** | `features/member/videos/` |
@@ -57,7 +58,7 @@
 
 ## 2. 백엔드 자산
 
-- **마이그레이션 `0001~0050`** — 개발 DB 적용 완료(0043~0045는 2026-12-15, 0046~0050은 2026-12-17). 목록·역할은 `src/supabase/migrations/README.md`(정본).
+- **마이그레이션 `0001~0051`** — 개발 DB 적용 완료(0043~0045는 2026-12-15, 0046~0051은 2026-12-17). 목록·역할은 `src/supabase/migrations/README.md`(정본).
 - **Edge Function 6종** — `generate-message-draft` / `generate-memo-draft` / `generate-renewal-pitch` / `generate-coaching-draft` / `delete-account` / `health`. 전부 배포·시크릿 설정 완료(`generate-coaching-draft`: 2026-10-05).
 - **Storage 버킷 3종** (전부 비공개 + 단기 서명 URL):
   | 버킷 | 용도 | object key 첫 세그먼트(=권한 키) |
@@ -77,8 +78,8 @@
 - **트레이너 전용 메모는 회원이 절대 못 본다.** RLS `notes_member_deny` + `visibility='trainer_only'` 이중.
 - **AI 안내 메시지는 `status='sent'` 만 회원 노출.** `draft → approved → sent` 게이트. 수정하면 `approved_at=null` 로 되돌아가 재검수를 강제한다.
 - **AI 체형분석은 `trainer_comment` 가 채워져야만 회원 노출.** RLS + 앱 `BodyAssessment.isVisibleToMember` 이중.
-- **PG RLS 는 행 단위라 컬럼을 못 가린다** → 회원에게 숨길 컬럼은 **SELECT 목록에서 빼는 것**이 유일한 수단.
-  현재 그렇게 방어 중인 컬럼: `session_records.next_memo`, `member_conditions.trainer_note`, `condition_coaching_rules.detail`.
+- `member_conditions.trainer_note`는 로그인 사용자의 직접 조회를 차단한다. 담당 트레이너는 `trainer_member_conditions`를 사용한다. 회원 화면은 `member_note`만 설명으로 표시한다.
+- `session_records.next_memo`와 `condition_coaching_rules.detail`은 회원용 조회 목록에서 제외한다.
 - 회원 측 RLS 는 **항상 `current_member_profile_id()` 경유** — `auth.uid()` 직접 비교 금지.
 
 ### 3.2 식별자

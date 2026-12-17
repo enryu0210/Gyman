@@ -47,6 +47,8 @@ class CoachingCueView extends StatelessWidget {
 
     // 대체 권장이 하나라도 있으면 통증 안내 문구를 덧붙인다.
     final hasModify = cues.any((c) => c.action == CueAction.modify);
+    // 한 특이사항이 여러 동작에 해당해도 같은 설명은 한 번만 읽도록 한다.
+    final explained = <(String, String?)>{};
 
     return Container(
       decoration: BoxDecoration(
@@ -80,7 +82,11 @@ class CoachingCueView extends StatelessWidget {
           for (final cue in cues)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: _CueRow(cue: cue, showDetail: showDetail),
+              child: _CueRow(
+                cue: cue,
+                showDetail: showDetail,
+                showExplanation: !showDetail && explained.add((cue.conditionLabel, cue.memberNote)),
+              ),
             ),
           if (hasModify)
             Text(
@@ -96,7 +102,13 @@ class CoachingCueView extends StatelessWidget {
 
 /// 큐 1건 — 성격 아이콘 + 문구 + 근거 제약명.
 class _CueRow extends StatelessWidget {
-  const _CueRow({required this.cue, required this.showDetail});
+  const _CueRow({
+    required this.cue,
+    required this.showDetail,
+    required this.showExplanation,
+  });
+
+  final bool showExplanation;
 
   final CoachingCue cue;
   final bool showDetail;
@@ -141,6 +153,10 @@ class _CueRow extends StatelessWidget {
                   _MetaChip(text: cue.action.label),
                 ],
               ),
+              if (showExplanation && cue.memberNote != null) ...[
+                const SizedBox(height: 6),
+                Text(cue.memberNote!, style: theme.textTheme.bodyMedium),
+              ],
               if (showDetail && cue.detail != null) ...[
                 const SizedBox(height: 4),
                 Text(

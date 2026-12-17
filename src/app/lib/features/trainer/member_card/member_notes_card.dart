@@ -195,7 +195,7 @@ class _DraftNoteTile extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 6),
-          Text(note.content, style: Theme.of(context).textTheme.bodyMedium),
+          Text(note.displayContent, style: Theme.of(context).textTheme.bodyMedium),
           const SizedBox(height: 4),
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
@@ -208,7 +208,7 @@ class _DraftNoteTile extends ConsumerWidget {
               TextButton(
                 onPressed: () async {
                   final edited = await showNoteEditDialog(context,
-                      title: '메모 수정', initial: note.content);
+                      title: '메모 수정', initial: note.displayContent);
                   if (edited == null || !context.mounted) return;
                   await controller.editContent(
                       id: note.id, memberId: memberId, content: edited.trim());
@@ -255,7 +255,7 @@ class _ConfirmedNoteTile extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(note.content,
+                Text(note.displayContent,
                     style: Theme.of(context).textTheme.bodyMedium),
                 const SizedBox(height: 2),
                 Text(
@@ -273,7 +273,7 @@ class _ConfirmedNoteTile extends ConsumerWidget {
             onSelected: (v) async {
               if (v == 'edit') {
                 final edited = await showNoteEditDialog(context,
-                    title: '메모 수정', initial: note.content);
+                    title: '메모 수정', initial: note.displayContent);
                 if (edited == null || !context.mounted) return;
                 await controller.editContent(
                     id: note.id, memberId: memberId, content: edited.trim());

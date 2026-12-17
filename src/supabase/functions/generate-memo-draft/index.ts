@@ -19,6 +19,7 @@
 // =====================================================================
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { conditionInKorean, localizeMemoConditions } from "./condition_text.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -83,7 +84,9 @@ Deno.serve(async (req: Request) => {
       id, scheduled_at, status,
       session_records(condition, pain, next_memo, exercises),
       pt_contracts!inner(member_id, member_profiles!inner(id, name, goal, ai_consent_effective))
-    `).eq("pt_contracts.member_id", memberId);
+    `).eq("pt_contracts.member_id", memberId)
+      // 센터 관리자도 직접 담당하는 수업만 개인 메모로 요약할 수 있다.
+      .eq("pt_contracts.trainer_id", trainer.id);
   q = payload.sessionId
     ? q.eq("id", payload.sessionId)
     : q.eq("status", "done").order("scheduled_at", { ascending: false });
@@ -167,14 +170,15 @@ Deno.serve(async (req: Request) => {
   const ctxLines: string[] = [`- 수업일: ${sessionDate}`];
   if (member.goal) ctxLines.push(`- 회원 목적: ${mask(member.goal)}`);
   if (exerciseNames) ctxLines.push(`- 진행 종목: ${exerciseNames}`);
-  if (rec?.condition) ctxLines.push(`- 컨디션: ${mask(rec.condition)}`);
+  const condition = conditionInKorean(rec?.condition);
+  if (condition) ctxLines.push(`- 컨디션: ${mask(condition)}`);
   if (rec?.pain) ctxLines.push(`- 통증/특이사항: ${mask(rec.pain)}`);
   if (rec?.next_memo) ctxLines.push(`- 다음 수업 메모: ${mask(rec.next_memo)}`);
 
   // 기록 내용이 비어 있으면 모델이 메모를 지어낸다(환각: 없는 비대칭/통증 등).
   // 컨디션/통증/메모/종목 중 하나도 없으면 생성을 막는다(목적은 프로필이라 제외).
   const hasRecordContent = Boolean(
-    (rec?.condition && String(rec.condition).trim()) ||
+    condition ||
       (rec?.pain && String(rec.pain).trim()) ||
       (rec?.next_memo && String(rec.next_memo).trim()) ||
       exerciseNames,
@@ -201,6 +205,7 @@ Deno.serve(async (req: Request) => {
     "- 적을 내용이 부족하면 무리하게 채우지 말고, 기록된 사실만 1~2줄로 짧게 적는다.",
     `- 회원을 지칭할 때는 정확히 ${NAME_TOKEN} 라고만 쓴다. 실제 이름을 지어내지 않는다.`,
     "- 트레이너 전용 내부 메모 본문만 출력한다(생각/설명/머리말/따옴표 금지).",
+    "- 컨디션은 기록에 적힌 한국어 표현을 유지하고 영문 코드로 바꾸지 마라.",
     "- 한국어 불릿('• '로 시작)으로, 기록에 있는 만큼만 최대 5개.",
   ].join("\n");
   const userPrompt =
@@ -265,7 +270,8 @@ Deno.serve(async (req: Request) => {
   }
 
   // ----- 실명 복원 + member_notes 적재 (ai_draft) -----
-  const finalContent = aiText.replace(/\{\{\s*NAME\s*\}\}/g, realName);
+  const finalContent = localizeMemoConditions(aiText)
+    .replace(/\{\{\s*NAME\s*\}\}/g, () => realName);
 
   const { data: inserted, error: insertErr } = await supabase
     .from("member_notes")

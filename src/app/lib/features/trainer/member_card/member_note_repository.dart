@@ -14,6 +14,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../domain/models/enums.dart';
 import '../ai_review/ai_review_repository.dart' show AiGenerationException;
+import 'memo_condition_text.dart';
 
 // =====================================================================
 // NoteSource ↔ DB ENUM 문자열
@@ -65,6 +66,10 @@ class MemberNote {
     required this.confirmedAt,
     required this.createdAt,
   });
+
+  /// 예전에 만든 초안과 확정 메모에도 한글 표기를 적용하되 원본은 유지한다.
+  String get displayContent =>
+      source == NoteSource.manual ? content : localizeMemoConditions(content);
 
   /// 트레이너 검수 대기 중인 AI 초안.
   bool get isDraft => source == NoteSource.aiDraft;
