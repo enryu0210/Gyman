@@ -22,6 +22,12 @@ Future<Set<int>?> selectWorkingDays(
             Text(
               '선택한 요일의 근무 시간을 ${minuteLabel(hours.start)} – ${minuteLabel(hours.end)}로 변경합니다.',
             ),
+            // 기존 휴게 시간도 덮어쓰므로 복사 전에 적용할 값을 명시한다.
+            Text(
+              hours.rest == null
+                  ? '휴게 시간도 없음으로 바뀝니다.'
+                  : '휴게 시간 ${hours.rest!.label}도 복사합니다.',
+            ),
             for (final (index, day) in days.indexed)
               if (index != source)
                 CheckboxListTile(

@@ -342,6 +342,7 @@ GoRouterRedirect _redirect(Ref ref) {
       roleLoading: roleInfoValue.isLoading,
       role: info?.role,
       isAdmin: info?.isAdmin ?? false,
+      supportOnly: info?.supportOnly ?? false,
       resolvedForUserId: info?.resolvedForUserId,
       trainerHoursReady:
           ref.read(trainerHoursSetupProvider).asData?.value == true,

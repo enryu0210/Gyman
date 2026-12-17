@@ -5,7 +5,7 @@ import '../../../core/widgets/async_state_views.dart';
 import '../../../core/theme/app_theme.dart';
 import 'copy_working_hours.dart';
 import '../../../domain/booking_hours.dart';
-import '../../../domain/today_schedule.dart' show kDefaultSessionDuration;
+import 'working_day_editor.dart';
 import 'working_hours_repository.dart';
 
 Future<void> showWorkingHours(BuildContext context) async {
@@ -83,6 +83,13 @@ class _WeekEditorState extends State<WorkingWeekEditor> {
   int? _editing;
   bool _saving = false;
   bool _failed = false;
+
+  int get _invalidDay {
+    for (var i = 0; i < 7; i++) {
+      if (_active[i] && !_hours[i].canBook) return i;
+    }
+    return -1;
+  }
 
   String get _saveLabel {
     if (_saving) return '저장 중';
@@ -197,7 +204,14 @@ class _WeekEditorState extends State<WorkingWeekEditor> {
                       for (var i = 0; i < 7; i++) ...[
                         if (i > 0) const Divider(),
                         _dayRow(i),
-                        if (_editing == i) _editor(i),
+                        if (_editing == i)
+                          WorkingDayEditor(
+                            hours: _hours[i],
+                            onChanged: _saving
+                                ? null
+                                : (value) => setState(() => _hours[i] = value),
+                            onCopy: _saving ? null : () => _copy(i),
+                          ),
                       ],
                     ],
                   ),
@@ -206,6 +220,11 @@ class _WeekEditorState extends State<WorkingWeekEditor> {
             ),
           ),
         ),
+        if (_invalidDay >= 0)
+          TextButton(
+            onPressed: () => setState(() => _editing = _invalidDay),
+            child: Text('${_days[_invalidDay]} 휴게 시간을 확인해 주세요.'),
+          ),
         if (_failed)
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 16),
@@ -217,7 +236,7 @@ class _WeekEditorState extends State<WorkingWeekEditor> {
             width: double.infinity,
             child: FilledButton(
               style: AppTheme.voltButtonStyle,
-              onPressed: _saving ? null : _save,
+              onPressed: _saving || _invalidDay >= 0 ? null : _save,
               child: Text(_saveLabel),
             ),
           ),
@@ -264,74 +283,15 @@ class _WeekEditorState extends State<WorkingWeekEditor> {
             Icon(editing ? Icons.expand_less : Icons.expand_more, size: 18),
         ],
       ),
+      subtitle: active && hours.rest != null
+          ? Text('휴게 ${hours.rest!.label}')
+          : null,
       trailing: Semantics(
         label: '${_days[index]} 근무',
         child: Switch(
           value: active,
           onChanged: _saving ? null : (v) => _toggle(index, v),
         ),
-      ),
-    );
-  }
-
-  Widget _editor(int index) {
-    final hours = _hours[index];
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              _timeField(
-                label: '시작',
-                minute: hours.start,
-                first: 0,
-                last: lastBookingStart,
-                onChanged: (m) => _hours[index] = hours.withStart(m),
-              ),
-              const SizedBox(width: 12),
-              _timeField(
-                label: '종료',
-                minute: hours.end,
-                first: hours.start + kDefaultSessionDuration.inMinutes,
-                last: endOfDay,
-                onChanged: (m) => _hours[index] = WorkingHours(hours.start, m),
-              ),
-            ],
-          ),
-          TextButton.icon(
-            onPressed: _saving ? null : () => _copy(index),
-            icon: const Icon(Icons.copy_outlined, size: 18),
-            label: const Text('다른 요일에 복사'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _timeField({
-    required String label,
-    required int minute,
-    required int first,
-    required int last,
-    required ValueChanged<int> onChanged,
-  }) {
-    return Expanded(
-      child: DropdownButtonFormField<int>(
-        key: ValueKey((label, minute)),
-        isExpanded: true,
-        menuMaxHeight: 320,
-        decoration: InputDecoration(labelText: label),
-        initialValue: minute,
-        items: [
-          for (var m = first; m <= last; m += bookingStep)
-            DropdownMenuItem(value: m, child: Text(minuteLabel(m))),
-        ],
-        onChanged: _saving
-            ? null
-            : (v) {
-                if (v != null) setState(() => onChanged(v));
-              },
       ),
     );
   }

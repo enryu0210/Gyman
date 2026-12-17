@@ -18,6 +18,21 @@ class _Hours extends Fake implements WorkingHoursRepository {
   List<WorkingHours?>? week;
   bool failLoad = false;
   bool failSave = false;
+  final closedDates = <DateTime>[];
+
+  @override
+  Future<List<DateTime>> loadDaysOff() async => List.of(closedDates);
+
+  @override
+  Future<void> setDayOff(DateTime date, {required bool closed}) async {
+    if (failSave) throw StateError('저장 실패');
+    if (closed) {
+      closedDates.add(date);
+    } else {
+      closedDates.remove(date);
+    }
+  }
+
   int loads = 0;
   int saves = 0;
   Completer<void>? delaySave;
@@ -131,6 +146,67 @@ void main() {
     expect(hours.week![4], isNotNull);
   });
 
+  test('휴게 시간은 10분 단위이고 앞뒤로 수업 한 회가 가능해야 한다', () {
+    expect(() => WorkBreak(705, 780), throwsArgumentError);
+    expect(() => WorkBreak(720, 720), throwsArgumentError);
+    expect(
+      () => WorkingHours(540, 720, rest: WorkBreak(720, 780)),
+      throwsArgumentError,
+    );
+    expect(WorkingHours(540, 590).suggestedBreak, isNull);
+    expect(WorkingHours(540, 640, rest: WorkBreak(580, 600)).canBook, isFalse);
+    expect(WorkingHours(540, 600).suggestedBreak!.start, 590);
+    expect(
+      koreaBookingDate(DateTime.utc(2026, 12, 31, 15)),
+      DateTime(2027, 1, 1),
+    );
+  });
+
+  testWidgets('점심시간을 복사하고 특정 요일에서만 해제할 수 있다', (tester) async {
+    final hours = _Hours();
+    await openReviewApp(tester, UserRole.trainer, hours: hours);
+    await _tap(tester, find.text('월요일'));
+    await _tap(tester, find.text('휴게 시간'));
+    expect(find.text('휴게 12:00 – 13:00'), findsOneWidget);
+    await _tap(tester, find.text('13:00'));
+    await _tap(tester, find.text('13:10').last);
+    await _tap(tester, find.text('다른 요일에 복사'));
+    expect(find.textContaining('휴게 시간 12:00'), findsOneWidget);
+    await _tap(tester, find.text('화요일').last);
+    await _tap(tester, find.text('복사'));
+    expect(find.text('휴게 12:00 – 13:10'), findsNWidgets(2));
+    await _tap(tester, find.text('월요일'));
+    await _tap(tester, find.text('휴게 시간'));
+    await _tap(tester, find.text('저장하고 시작하기'));
+    expect(hours.week!.first!.rest, isNull);
+    expect(hours.week![1]!.rest!.end, 790);
+  });
+
+  testWidgets('날짜 휴무 추가와 해제를 확인하고 실패 시 기존 목록을 유지한다', (tester) async {
+    final hours = _Hours()..week = List.filled(7, null);
+    await openReviewApp(tester, UserRole.trainer, hours: hours);
+    await _tap(tester, find.byTooltip('설정'));
+    await _tap(tester, find.text('날짜별 휴무'));
+    await _tap(tester, find.text('휴무일 추가'));
+    final target = DateUtils.addDaysToDate(koreaBookingDate(DateTime.now()), 1);
+    Navigator.of(tester.element(find.byType(DatePickerDialog))).pop(target);
+    await tester.pumpAndSettle();
+    expect(hours.closedDates, [target]);
+    await _tap(tester, find.text('휴무 해제'));
+    await _tap(tester, find.text('취소'));
+    expect(hours.closedDates, [target]);
+    hours.failSave = true;
+    await _tap(tester, find.text('휴무 해제'));
+    await _tap(tester, find.text('해제'));
+    expect(find.textContaining('변경하지 못했습니다'), findsOneWidget);
+    expect(hours.closedDates, [target]);
+    hours.failSave = false;
+    await _tap(tester, find.text('휴무 해제'));
+    await _tap(tester, find.text('해제'));
+    expect(hours.closedDates, isEmpty);
+    expect(hours.saves, 0);
+  });
+
   testWidgets('조회 실패는 새 계정으로 간주하지 않고 재시도와 로그아웃을 제공한다', (tester) async {
     final hours = _Hours()..failLoad = true;
     await openReviewApp(tester, UserRole.trainer, hours: hours);
@@ -150,6 +226,7 @@ void main() {
     await openReviewApp(tester, UserRole.member, hours: hours);
     await _tap(tester, find.byTooltip('설정'));
     expect(find.text('근무 시간'), findsNothing);
+    expect(find.text('날짜별 휴무'), findsNothing);
     expect(find.text('문의하기'), findsOneWidget);
     expect(hours.loads, 0);
   });

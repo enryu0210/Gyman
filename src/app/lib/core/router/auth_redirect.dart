@@ -23,6 +23,7 @@ String? computeAuthRedirect({
   required bool roleLoading,
   required UserRole? role,
   required bool isAdmin,
+  bool supportOnly = false,
   required String? resolvedForUserId,
   required bool trainerHoursReady,
 }) {
@@ -59,6 +60,12 @@ String? computeAuthRedirect({
   if (role == null) {
     final allowedWhenUnlinked = isClaimPage || path == '/settings' || isLegal;
     return allowedWhenUnlinked ? null : '/member/claim';
+  }
+
+  // 별도 운영자는 로그인과 직접 주소 진입에 같은 제한을 적용한다.
+  if (role == UserRole.admin && supportOnly) {
+    if (path == '/admin/support' || path == '/settings' || isLegal) return null;
+    return '/admin/support';
   }
 
   // 5) 로그인 + 역할 있음.

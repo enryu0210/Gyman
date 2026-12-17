@@ -1,22 +1,7 @@
 /// 사용자 역할 판정 repository.
 ///
-/// **판정 로직:**
-///   본인이 `trainer_profiles` 행을 가지면 [UserRole.trainer]
-///   아니면 `member_profiles` 행을 가지면 [UserRole.member]
-///   둘 다 없으면 null (계정만 있고 프로필 미생성 상태)
-///
-/// **왜 클라이언트에서 판정하나:**
-///   - DB `current_user_role()` 함수와 동일 로직을 RPC로 호출할 수도 있지만,
-///     라운드트립 1회로 충분하고 RLS가 본인 row만 보여주므로 안전
-///   - 추후 admin_profiles 추가 시 우선순위 정의도 한 곳에 모음
-///
-/// **RLS 의존성:**
-///   trainer_profiles의 `trainer_self_rw` 정책이 본인 row만 노출하므로
-///   `SELECT user_id ... WHERE user_id = auth.uid()` 가 0행 또는 1행을 반환한다.
-///   따라서 maybeSingle 사용으로 충분.
-///
-/// 참고: docs/data_model.md §3.1 current_user_role() 함수,
-///       src/supabase/migrations/0010_rls_policies.sql trainer_self_rw, member_self_rw.
+/// 트레이너 겸 관리자는 트레이너 홈을 유지한다. 센터가 없는 서비스 운영자는
+/// 센터 대시보드를 거치지 않고 문의함으로 보낸다. 실제 자료 접근은 DB 정책이 통제한다.
 library;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -70,25 +55,35 @@ class RoleRepository {
   Future<UserRoleInfo> _fetchRoleInfoOnce(String userId) async {
     try {
       // 세 프로필 존재 여부를 동시에 조회 — 같은 시점/같은 JWT 로 일관 판정.
-      final results = await Future.wait([
-        _existsProfile('trainer_profiles', userId),
-        _existsProfile('admin_profiles', userId),
-        _existsProfile('member_profiles', userId),
+      final results = await Future.wait<Map<String, dynamic>?>([
+        _profile('trainer_profiles', userId),
+        _profile(
+          'admin_profiles',
+          userId,
+          fields: 'center_id,is_service_operator',
+        ),
+        _profile('member_profiles', userId),
       ]);
-      final hasTrainer = results[0];
-      final isAdmin = results[1];
-      final hasMember = results[2];
+      final hasTrainer = results[0] != null;
+      final admin = results[1];
+      final isAdmin = admin != null;
+      final hasMember = results[2] != null;
 
       // 우선순위: trainer > admin > member (한 사람이 여러 프로필이면 상위 역할).
       final role = hasTrainer
           ? UserRole.trainer
           : isAdmin
-              ? UserRole.admin
-              : hasMember
-                  ? UserRole.member
-                  : null;
+          ? UserRole.admin
+          : hasMember
+          ? UserRole.member
+          : null;
 
-      return UserRoleInfo(role: role, isAdmin: isAdmin);
+      return UserRoleInfo(
+        role: role,
+        isAdmin: isAdmin,
+        isServiceOperator: admin?['is_service_operator'] == true,
+        hasCenter: admin?['center_id'] != null,
+      );
     } catch (_) {
       // 토큰 부착 직전의 *일시적* 401/네트워크 오류를 "영구 미연결"로 오판하지
       // 않도록 none 으로 흡수 → resolveRoleWithRetry 가 다음 시도로 넘어간다.
@@ -98,14 +93,17 @@ class RoleRepository {
   }
 
   /// 해당 프로필 테이블에 본인 row 가 있는지(RLS 로 본인 1행만 조회).
-  Future<bool> _existsProfile(String table, String userId) async {
-    final row = await _client
+  Future<Map<String, dynamic>?> _profile(
+    String table,
+    String userId, {
+    String fields = 'user_id',
+  }) async {
+    return _client
         .from(table)
-        .select('user_id')
+        .select(fields)
         .eq('user_id', userId)
         .isFilter('deleted_at', null)
         .maybeSingle();
-    return row != null;
   }
 
   /// 가입 전 초대 코드 유효성 검증 (미사용 코드가 존재하는가).
@@ -176,6 +174,12 @@ class UserRoleInfo {
 
   /// admin_profiles 보유 여부(겸직 포함). role 이 trainer 여도 true 일 수 있다.
   final bool isAdmin;
+  final bool isServiceOperator;
+  final bool hasCenter;
+
+  // 운영 권한만 있는 계정에는 매출이나 센터 설정의 진입점을 제공하지 않는다.
+  bool get supportOnly =>
+      role == UserRole.admin && isServiceOperator && !hasCenter;
 
   /// 이 판정이 **어떤 user 를 대상으로 확정됐는지**. null = 아직 특정 사용자에
   /// 대해 확정 안 된 기본값(미로그인 또는 로그인 직후 이전 값).
@@ -188,17 +192,24 @@ class UserRoleInfo {
   const UserRoleInfo({
     required this.role,
     required this.isAdmin,
+    this.isServiceOperator = false,
+    this.hasCenter = false,
     this.resolvedForUserId,
   });
 
   /// 미로그인/미설정 기본값(아직 어떤 사용자에 대해서도 확정 안 됨).
-  static const none =
-      UserRoleInfo(role: null, isAdmin: false, resolvedForUserId: null);
+  static const none = UserRoleInfo(
+    role: null,
+    isAdmin: false,
+    resolvedForUserId: null,
+  );
 
   /// 이 판정이 [userId] 사용자를 대상으로 확정됐음을 태그한 사본.
   UserRoleInfo forUser(String userId) => UserRoleInfo(
-        role: role,
-        isAdmin: isAdmin,
-        resolvedForUserId: userId,
-      );
+    role: role,
+    isAdmin: isAdmin,
+    isServiceOperator: isServiceOperator,
+    hasCenter: hasCenter,
+    resolvedForUserId: userId,
+  );
 }

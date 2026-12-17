@@ -123,6 +123,34 @@ Future<void> _checkBookings(
   final again = await _login('coach');
   final settings = WorkingHoursRepository(again, id);
   expect((await settings.loadWeek())![day.weekday - 1]!.end, 1080);
+  // 다른 세션에서 저장한 휴게 시간과 휴무일을 이전에 열어 둔 신청 창에도 강제한다.
+  week[day.weekday - 1] = WorkingHours(900, 1020, rest: WorkBreak(950, 970));
+  await settings.saveWeek(week);
+  expect((await hours.loadWeek())![day.weekday - 1]!.rest!.start, 950);
+  expect((await available()).minutes, [900, 970]);
+  final closed = throwsA(
+    isA<PostgrestException>().having((e) => e.code, '시간 변경', 'PT422'),
+  );
+  await expectLater(
+    b.requestBooking(
+      contractId: bContract,
+      scheduledAt: bookingStart(day, 910),
+    ),
+    closed,
+  );
+  await settings.setDayOff(day, closed: true);
+  await settings.setDayOff(day, closed: true);
+  expect(await hours.loadDaysOff(), [DateTime(day.year, day.month, day.day)]);
+  expect((await available()).minutes, isEmpty);
+  await expectLater(
+    b.requestBooking(
+      contractId: bContract,
+      scheduledAt: bookingStart(day, 900),
+    ),
+    closed,
+  );
+  await settings.setDayOff(day, closed: false);
+  expect((await available()).minutes, [900, 970]);
   week[day.weekday - 1] = WorkingHours(900, 1020);
   await settings.saveWeek(week);
   expect((await available()).minutes, [900, 910, 920, 930, 940, 950, 960, 970]);
@@ -266,6 +294,7 @@ Future<void> _checkDeletion(
   final consent = await fresh.from('user_consents').select().single();
   expect(consent['sensitive_version'], isNull);
   expect(consent['sensitive_agreed_at'], isNull);
+  await SettingsRepository(fresh).submitInquiry(message: 'guest-$_run');
   await SettingsRepository(fresh).deleteAccount(reason: '미연결 테스트');
 }
 
@@ -351,6 +380,7 @@ void main() {
         profiles.first.id,
         profiles.first.inviteCode!,
       );
+      await checkOperatorAccess(await _login('operator'), coach, _run);
     },
     timeout: const Timeout(Duration(minutes: 3)),
   );

@@ -12,6 +12,15 @@ import '../../../core/supabase/supabase_client.dart';
 import '../../auth/auth_providers.dart';
 import 'support_inbox_repository.dart';
 
+// 계정 전환 중 이전 사용자에게 판정된 권한으로 탈퇴 기록을 그리지 않는다.
+final serviceOperatorProvider = Provider<bool>((ref) {
+  final id = ref.watch(authStateProvider).asData?.value?.id;
+  final role = ref.watch(currentRoleInfoProvider).asData?.value;
+  return id != null &&
+      role?.resolvedForUserId == id &&
+      role?.isServiceOperator == true;
+});
+
 final supportInboxRepositoryProvider = Provider<SupportInboxRepository>((ref) {
   // 같은 브라우저에서 관리자를 교체하면 이전 센터의 캐시도 폐기한다.
   ref.watch(authStateProvider.select((user) => user.valueOrNull?.id));
@@ -21,8 +30,8 @@ final supportInboxRepositoryProvider = Provider<SupportInboxRepository>((ref) {
 /// 접근 가능한 문의 목록. 문의함 화면에서 watch.
 final supportInquiriesProvider =
     FutureProvider.autoDispose<List<SupportInquiry>>((ref) async {
-  return ref.watch(supportInboxRepositoryProvider).fetchAll();
-});
+      return ref.watch(supportInboxRepositoryProvider).fetchAll();
+    });
 
 /// 미처리 문의 건수 — 관리자 대시보드의 "문의함" 배지용.
 ///
@@ -56,5 +65,5 @@ class MarkInquiryHandledController extends AutoDisposeAsyncNotifier<void> {
 
 final markInquiryHandledControllerProvider =
     AutoDisposeAsyncNotifierProvider<MarkInquiryHandledController, void>(
-  MarkInquiryHandledController.new,
-);
+      MarkInquiryHandledController.new,
+    );

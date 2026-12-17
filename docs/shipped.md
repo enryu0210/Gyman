@@ -4,7 +4,7 @@
 > **왜 그렇게 됐는지(과정·대안 비교)는 여기 없다** — git 이력과 각 원본 설계 문서에 있다(§5).
 > 앞으로 할 일은 여기 없다 → `docs/develop_plan.md`.
 >
-> 최종 갱신: 2026-12-17 ([센터 권한·동의·탈퇴 및 예약 웹 검증](web_beta_readiness.md))
+> 최종 갱신: 2026-12-17 ([예약 휴무·휴게 시간과 운영자 화면](booking_exceptions.md))
 
 ---
 
@@ -17,7 +17,7 @@
 | 회원 CRUD + **앱 미가입 회원 등록** + 초대 코드 발급 | `features/trainer/member/` |
 | PT 계약 + 잔여 횟수 | `features/trainer/contract/` |
 | 수업 기록 (1분 입력·이전기록 복사·즐겨찾기 종목) | `features/trainer/session_log/` |
-| 예약 승인/거절·노쇼·취소, 시간 변경 시 겹침 방지, 요일별 근무 시간 설정 | `features/trainer/booking/` |
+| 예약 승인/거절·노쇼·취소, 시간 변경 시 겹침 방지, 요일별 근무·휴게 시간과 날짜별 휴무 설정 | `features/trainer/booking/` |
 | 재등록 알림 (in-app) | `features/trainer/renewal/` |
 | AI 검수 허브 (초안→승인→발송 게이트) | `features/trainer/ai_review/` |
 | **AI 코칭 가이드 초안** — 회원 상세 버튼 → 자세 포인트+추천 운동 초안 → 검수 큐 | `features/trainer/ai_review/ai_message_card.dart` |
@@ -46,7 +46,7 @@
 |---|---|
 | 대시보드 (매출·재등록·노쇼율·만료 임박) | `features/admin/dashboard/` |
 | 센터 규정 + PT FAQ 관리 | `features/admin/center/` |
-| 인앱 문의함과 미처리 건수는 본인 센터로 제한. 서비스 운영자만 전체 조회 | `features/admin/support/` |
+| 인앱 문의함과 미처리 건수는 본인 센터로 제한. 서비스 운영자만 전체 문의와 최근 탈퇴 사유 조회 | `features/admin/support/` |
 
 ### 전 역할
 설정·약관/동의·익명화 탈퇴(`features/settings/`, `features/legal/`), 소셜 로그인(카카오·구글)·비밀번호 재설정.
@@ -55,7 +55,7 @@
 
 ## 2. 백엔드 자산
 
-- **마이그레이션 `0001~0045`** — 개발 DB 적용 완료(0043~0045는 2026-12-15). 목록·역할은 `src/supabase/migrations/README.md`(정본).
+- **마이그레이션 `0001~0048`** — 개발 DB 적용 완료(0043~0045는 2026-12-15, 0046~0048은 2026-12-17). 목록·역할은 `src/supabase/migrations/README.md`(정본).
 - **Edge Function 6종** — `generate-message-draft` / `generate-memo-draft` / `generate-renewal-pitch` / `generate-coaching-draft` / `delete-account` / `health`. 전부 배포·시크릿 설정 완료(`generate-coaching-draft`: 2026-10-05).
 - **Storage 버킷 3종** (전부 비공개 + 단기 서명 URL):
   | 버킷 | 용도 | object key 첫 세그먼트(=권한 키) |

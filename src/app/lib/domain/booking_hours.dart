@@ -12,12 +12,38 @@ String minuteLabel(int minute) {
   return '$hour:$part';
 }
 
+// 기기의 시간대가 달라도 서버의 휴무 등록 가능 기간과 같은 달력 날짜를 사용한다.
+DateTime koreaBookingDate(DateTime now) {
+  final korea = now.toUtc().add(const Duration(hours: 9));
+  return DateTime(korea.year, korea.month, korea.day);
+}
+
+/// 휴게 시간은 수업보다 짧아도 된다. 근무 시간과 분리해 10분 단위만 검사한다.
+class WorkBreak {
+  final int start;
+  final int end;
+
+  WorkBreak(this.start, this.end) {
+    if (start < 0 ||
+        end > endOfDay ||
+        start >= end ||
+        start % bookingStep != 0 ||
+        end % bookingStep != 0) {
+      throw ArgumentError('휴게 시간은 10분 단위로 설정해 주세요.');
+    }
+  }
+
+  String get label => '${minuteLabel(start)} – ${minuteLabel(end)}';
+}
+
 /// 한 요일의 근무 구간. 휴무는 구간 없이 저장한다.
 class WorkingHours {
   final int start;
   final int end;
 
-  WorkingHours(this.start, this.end) {
+  final WorkBreak? rest;
+
+  WorkingHours(this.start, this.end, {this.rest}) {
     if (start < 0 ||
         end > endOfDay ||
         start % bookingStep != 0 ||
@@ -25,12 +51,48 @@ class WorkingHours {
         end - start < kDefaultSessionDuration.inMinutes) {
       throw ArgumentError('근무 시간은 10분 단위로 최소 50분이어야 합니다.');
     }
+    if (rest != null && (rest!.start < start || rest!.end > end)) {
+      throw ArgumentError('휴게 시간은 근무 시간 안에 있어야 합니다.');
+    }
+  }
+
+  // 두 시각을 차례로 편집하는 동안은 임시로 비어 있는 근무표도 보여 주고 저장만 막는다.
+  bool get canBook {
+    final pause = rest;
+    final duration = kDefaultSessionDuration.inMinutes;
+    return pause == null ||
+        pause.start - start >= duration ||
+        end - pause.end >= duration;
+  }
+
+  WorkingHours withBreak(WorkBreak? value) =>
+      WorkingHours(start, end, rest: value);
+
+  /// 일반 근무에는 점심 한 시간을 제안하고, 짧은 근무에는 수업 한 회를 남긴다.
+  WorkBreak? get suggestedBreak {
+    final duration = kDefaultSessionDuration.inMinutes;
+    if (end - start < duration + bookingStep) return null;
+    const noon = 12 * 60;
+    if (start <= noon &&
+        end >= noon + 60 &&
+        (noon - start >= duration || end - noon - 60 >= duration)) {
+      return WorkBreak(noon, noon + 60);
+    }
+    final length = (end - start - duration).clamp(bookingStep, 60);
+    final middle =
+        start + ((end - start - length) ~/ (2 * bookingStep)) * bookingStep;
+    final first = middle - start >= duration ? middle : start + duration;
+    return WorkBreak(first, first + length);
   }
 
   // 늦은 시작으로 옮길 때만 종료를 밀어 이전에 설정한 퇴근 시각을 최대한 유지한다.
   WorkingHours withStart(int minute) {
     final earliestEnd = minute + kDefaultSessionDuration.inMinutes;
-    return WorkingHours(minute, end < earliestEnd ? earliestEnd : end);
+    return WorkingHours(
+      minute,
+      end < earliestEnd ? earliestEnd : end,
+      rest: rest,
+    );
   }
 }
 

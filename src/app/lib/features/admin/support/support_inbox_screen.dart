@@ -1,14 +1,16 @@
 /// 운영자 문의함 화면 — 사용자 문의 확인·처리 (`/admin/support`).
 ///
-/// 관리자 대시보드에서 push 진입. 미처리(open) 문의가 위에, 처리완료는 아래에.
+/// 전용 운영자는 로그인 직후, 센터 관리자는 대시보드를 거쳐 진입한다. 미처리(open) 문의가 위에, 처리완료는 아래에.
 /// '처리완료' 버튼으로 상태를 바꾼다(본문은 수정하지 않음).
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/util/date_format_ko.dart';
 import '../../../core/widgets/async_state_views.dart';
+import 'deletion_reasons_screen.dart';
 import 'support_inbox_providers.dart';
 import 'support_inbox_repository.dart';
 
@@ -18,9 +20,47 @@ class SupportInboxScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(supportInquiriesProvider);
+    final operator = ref.watch(serviceOperatorProvider);
+    ref.listen(markInquiryHandledControllerProvider, (_, state) {
+      if (!state.hasError) return;
+      // 다른 담당자가 먼저 처리한 경우에도 성공한 것으로 오인하지 않게 목록을 갱신한다.
+      ref.invalidate(supportInquiriesProvider);
+      ref.invalidate(openInquiryCountProvider);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('처리 상태를 저장하지 못했습니다. 목록을 다시 확인해 주세요.')),
+      );
+    });
 
     return Scaffold(
-      appBar: AppBar(title: const Text('문의함')),
+      appBar: AppBar(
+        title: Text(operator ? '전체 문의함' : '문의함'),
+        actions: [
+          IconButton(
+            tooltip: '새로고침',
+            icon: const Icon(Icons.refresh),
+            onPressed: () {
+              ref.invalidate(supportInquiriesProvider);
+              ref.invalidate(openInquiryCountProvider);
+            },
+          ),
+          if (operator) ...[
+            IconButton(
+              tooltip: '탈퇴 사유',
+              icon: const Icon(Icons.person_remove_outlined),
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => const DeletionReasonsScreen(),
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: '설정',
+              icon: const Icon(Icons.settings_outlined),
+              onPressed: () => context.push('/settings'),
+            ),
+          ],
+        ],
+      ),
       body: async.when(
         loading: () => const AppLoadingView(),
         error: (e, _) => AppErrorView(
@@ -40,7 +80,8 @@ class SupportInboxScreen extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
               itemCount: items.length,
               separatorBuilder: (_, _) => const SizedBox(height: 12),
-              itemBuilder: (context, i) => _InquiryCard(item: items[i]),
+              itemBuilder: (context, i) =>
+                  _InquiryCard(item: items[i], operator: operator),
             ),
           );
         },
@@ -50,7 +91,8 @@ class SupportInboxScreen extends ConsumerWidget {
 }
 
 class _InquiryCard extends ConsumerWidget {
-  const _InquiryCard({required this.item});
+  const _InquiryCard({required this.item, required this.operator});
+  final bool operator;
   final SupportInquiry item;
 
   @override
@@ -66,10 +108,17 @@ class _InquiryCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 _StatusChip(isOpen: item.isOpen),
-                const SizedBox(width: 8),
+                if (operator)
+                  Text(
+                    item.centerId == null ? '센터 미확인' : '센터 접수',
+                    style: theme.textTheme.bodySmall,
+                  ),
                 if (item.role != null)
                   Text(
                     _roleLabel(item.role!),
@@ -77,7 +126,6 @@ class _InquiryCard extends ConsumerWidget {
                       color: colors.onSurfaceVariant,
                     ),
                   ),
-                const Spacer(),
                 if (item.createdAt != null)
                   Text(
                     formatKoreanDateTime(item.createdAt!),
@@ -93,10 +141,12 @@ class _InquiryCard extends ConsumerWidget {
             Row(
               children: [
                 if (item.appVersion != null)
-                  Text(
-                    'v${item.appVersion}',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
+                  Flexible(
+                    child: Text(
+                      'v${item.appVersion}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 const Spacer(),
@@ -105,8 +155,10 @@ class _InquiryCard extends ConsumerWidget {
                     onPressed: busy
                         ? null
                         : () => ref
-                            .read(markInquiryHandledControllerProvider.notifier)
-                            .markHandled(item.id),
+                              .read(
+                                markInquiryHandledControllerProvider.notifier,
+                              )
+                              .markHandled(item.id),
                     icon: const Icon(Icons.check, size: 18),
                     label: const Text('처리완료'),
                   ),
@@ -154,4 +206,3 @@ class _StatusChip extends StatelessWidget {
     );
   }
 }
-

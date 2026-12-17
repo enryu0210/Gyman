@@ -19,6 +19,7 @@ void main() {
     bool roleLoading = false,
     UserRole? role,
     bool isAdmin = false,
+    bool supportOnly = false,
     bool trainerHoursReady = true,
     String? resolvedForUserId = 'user-x',
   }) {
@@ -31,10 +32,35 @@ void main() {
       roleLoading: roleLoading,
       role: role,
       isAdmin: isAdmin,
+      supportOnly: supportOnly,
       trainerHoursReady: trainerHoursReady,
       resolvedForUserId: resolvedForUserId,
     );
   }
+
+  test('센터 없는 운영자는 문의함과 설정을 사용하고 센터 화면에는 진입하지 않는다', () {
+    String? operatorRoute(String path) => redirect(
+      path: path,
+      role: UserRole.admin,
+      isAdmin: true,
+      supportOnly: true,
+    );
+    for (final path in [
+      '/login',
+      '/admin/dashboard',
+      '/admin/center',
+      '/member/home',
+    ]) {
+      expect(operatorRoute(path), '/admin/support');
+    }
+    for (final path in ['/admin/support', '/settings', '/legal/privacy']) {
+      expect(operatorRoute(path), isNull);
+    }
+    expect(
+      redirect(path: '/login', role: UserRole.admin, isAdmin: true),
+      '/admin/dashboard',
+    );
+  });
 
   group('staleness 가드 — 콜드스타트 첫 로그인 튕김 회귀', () {
     test('로그인 직후 역할값이 이전(로그아웃) 값(resolvedForUserId=null)이면 튕기지 않고 보류', () {

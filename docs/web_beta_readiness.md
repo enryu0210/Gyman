@@ -2,6 +2,8 @@
 
 2026-12-17에 `design/app-redesign`의 `e8ba643`에서 분기한 `feature/web-beta-readiness`로 작업했다. iOS와 TestFlight 준비, 실기기 설치, 운영 서버 반영과 웹 앱 공개 배포는 범위에서 제외했다.
 
+> 후속 변경으로 [휴무·휴게 시간과 운영자 화면](booking_exceptions.md)을 추가했다. 개발 서버에서 서비스 운영자 계정은 지정하지 않았다.
+
 ## 개발 서버 상태
 
 - `gyman-dev`에서 [0046](../src/supabase/migrations/0046_center_access.sql)과 [0047](../src/supabase/migrations/0047_member_privacy.sql)을 먼저 트랜잭션 안에서 실행하고 되돌렸다. 검증 후 두 변경을 한 트랜잭션으로 적용했다. CLI의 `db query --linked`를 사용했다.

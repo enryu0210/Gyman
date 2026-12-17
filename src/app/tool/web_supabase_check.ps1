@@ -22,12 +22,20 @@ function Invoke-GymanLocalSql([string]$Sql) {
   if ($LASTEXITCODE -ne 0) { throw '로컬 테스트 DB 검증 실패' }
 }
 
-foreach ($role in 'coach','other') {
+foreach ($role in 'coach','other','operator') {
   $email = "gyman-$runId-$role@example.com"
   $user = Invoke-RestMethod -Method Post -Uri "$($local.API_URL)/auth/v1/signup" `
     -Headers @{apikey=$local.ANON_KEY} -ContentType 'application/json' `
     -Body (@{email=$email; password=$password} | ConvertTo-Json)
   $id = [guid]$user.user.id
+  # 이 계정은 격리 서버에만 만든다. 센터 또는 트레이너 권한을 함께 부여하지 않는다.
+  if ($role -eq 'operator') {
+    Invoke-GymanLocalSql @"
+      INSERT INTO public.admin_profiles (user_id,name,is_service_operator)
+      VALUES ('$id','테스트 운영자',true);
+"@
+    continue
+  }
   $center = [guid]::NewGuid()
   Invoke-GymanLocalSql @"
     BEGIN;

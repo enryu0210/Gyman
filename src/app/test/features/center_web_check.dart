@@ -5,6 +5,7 @@ import 'package:gyman/core/supabase/supabase_client.dart';
 import 'package:gyman/domain/models/center_rules.dart';
 import 'package:gyman/features/admin/center/center_settings_repository.dart';
 import 'package:gyman/features/admin/dashboard/admin_dashboard_providers.dart';
+import 'package:gyman/features/admin/support/deletion_reasons_screen.dart';
 import 'package:gyman/features/admin/support/support_inbox_providers.dart';
 import 'package:gyman/features/admin/support/support_inbox_repository.dart';
 import 'package:gyman/features/auth/auth_providers.dart';
@@ -69,4 +70,48 @@ Future<void> checkCenterAccess({
   expect(await admin.read(openInquiryCountProvider.future), 0);
   final handled = (await admin.read(supportInquiriesProvider.future)).single;
   expect(handled.handledAt, isNotNull);
+  expect(handled.centerId, center.centerId);
+  expect(admin.read(serviceOperatorProvider), isFalse);
+}
+
+Future<void> checkOperatorAccess(
+  SupabaseClient operator,
+  SupabaseClient coach,
+  String run,
+) async {
+  final app = ProviderContainer(
+    overrides: [
+      supabaseClientProvider.overrideWithValue(operator),
+      isSupabaseReadyProvider.overrideWithValue(true),
+    ],
+  );
+  addTearDown(app.dispose);
+  await app.read(authStateProvider.future);
+  final role = await app.read(currentRoleInfoProvider.future);
+  expect(role.supportOnly, isTrue);
+  expect(app.read(serviceOperatorProvider), isTrue);
+  expect(await operator.from('v_admin_contract_overview').select(), isEmpty);
+  expect(await operator.from('member_profiles').select(), isEmpty);
+  final inbox = SupportInboxRepository(operator);
+  final tickets = await inbox.fetchAll();
+  final guest = tickets.singleWhere((row) => row.message == 'guest-$run');
+  expect(guest.centerId, isNull);
+  expect(
+    tickets.any((row) => row.message == run && row.centerId != null),
+    isTrue,
+  );
+  await inbox.markHandled(guest.id);
+  expect(
+    (await inbox.fetchAll()).singleWhere((row) => row.id == guest.id).isOpen,
+    isFalse,
+  );
+  expect(
+    (await SupportInboxRepository(
+      coach,
+    ).fetchAll()).any((row) => row.id == guest.id),
+    isFalse,
+  );
+  final logs = await app.read(recentDeletionReasonsProvider.future);
+  expect(logs.any((entry) => entry.reason == 'web-$run'), isTrue);
+  expect(await coach.from('account_deletion_logs').select(), isEmpty);
 }

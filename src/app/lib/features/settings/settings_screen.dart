@@ -21,6 +21,7 @@ import '../auth/auth_providers.dart';
 import '../legal/legal_content.dart';
 import '../member/ai_consent/ai_consent_setting_tile.dart';
 import '../member/notifications/reminder_setting_tile.dart';
+import '../trainer/booking/days_off_screen.dart';
 import '../trainer/booking/working_hours_screen.dart';
 import 'delete_account_dialog.dart';
 import 'inquiry_dialog.dart';
@@ -46,9 +47,18 @@ class SettingsScreen extends ConsumerWidget {
             ListTile(
               leading: const Icon(PhosphorIconsRegular.clock),
               title: const Text('근무 시간'),
-              subtitle: const Text('회원이 예약할 수 있는 요일과 시간 변경'),
+              subtitle: const Text('요일별 근무 시간과 휴게 시간 변경'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => showWorkingHours(context),
+            ),
+            ListTile(
+              leading: const Icon(Icons.event_busy_outlined),
+              title: const Text('날짜별 휴무'),
+              subtitle: const Text('특정 날짜만 새 예약 신청 중지'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(builder: (_) => const DaysOffScreen()),
+              ),
             ),
             const Divider(height: 1),
           ],

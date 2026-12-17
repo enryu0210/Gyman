@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class SupportInquiry {
   final String id;
   final String? userId;
+  final String? centerId;
   final String? role;
   final String message;
   final String? appVersion;
@@ -20,6 +21,7 @@ class SupportInquiry {
   const SupportInquiry({
     required this.id,
     required this.userId,
+    this.centerId,
     required this.role,
     required this.message,
     required this.appVersion,
@@ -33,6 +35,7 @@ class SupportInquiry {
   static SupportInquiry _fromRow(Map<String, dynamic> r) => SupportInquiry(
         id: r['id'] as String,
         userId: r['user_id'] as String?,
+        centerId: r['center_id'] as String?,
         role: r['role'] as String?,
         message: (r['message'] as String?) ?? '',
         appVersion: r['app_version'] as String?,
@@ -53,7 +56,7 @@ class SupportInboxRepository {
   SupportInboxRepository(this._client);
 
   static const _columns =
-      'id, user_id, role, message, app_version, status, created_at, handled_at';
+      'id, user_id, center_id, role, message, app_version, status, created_at, handled_at';
 
   /// 권한 내 미처리 문의가 먼저 오도록 open을 handled보다 앞에 둔다.
   Future<List<SupportInquiry>> fetchAll() async {

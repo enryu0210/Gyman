@@ -9,16 +9,8 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../domain/deletion_reasons.dart';
 import 'settings_providers.dart';
-
-/// 탈퇴 사유 선택지 — (코드, 표시 라벨). 코드는 로그(account_deletion_logs)에 저장.
-const List<({String code, String label})> _reasons = [
-  (code: 'not_using', label: '더 이상 이용하지 않아요'),
-  (code: 'switched', label: '다른 센터/앱으로 옮겼어요'),
-  (code: 'privacy', label: '개인정보가 걱정돼요'),
-  (code: 'inconvenient', label: '사용이 불편해요'),
-  (code: 'etc', label: '기타'),
-];
 
 Future<bool?> showDeleteAccountDialog(BuildContext context) {
   return showDialog<bool>(
@@ -36,7 +28,7 @@ class _DeleteAccountDialog extends ConsumerStatefulWidget {
 }
 
 class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
-  String _reason = _reasons.first.code;
+  String _reason = deletionReasons.first.code;
   final _detailCtrl = TextEditingController();
   String? _error;
 
@@ -116,7 +108,7 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
                 onChanged: (v) => setState(() => _reason = v ?? _reason),
                 child: Column(
                   children: [
-                    for (final r in _reasons)
+                    for (final r in deletionReasons)
                       RadioListTile<String>(
                         value: r.code,
                         title: Text(r.label),
