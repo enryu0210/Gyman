@@ -316,29 +316,25 @@ SELECT current_admin_center_id();  -- NULL 이면 안 됨
 
 ## 라운드 5 — cron (§8: 1.8 수업 전날 안내)
 
-SQL Editor에서:
+2026-12-17에 [전날 안내와 인수인계](pre_session_notices.md)를 검증했다. 실제 회원의 검수 목록에 테스트용 초안이 생기지 않도록 가상 계정으로 격리 DB에서 실행한다.
 
 ```sql
--- 1) 잡 등록 확인 — 행이 없으면 pg_cron 미활성
-SELECT jobname, schedule, command FROM cron.job
+-- 기존 작업은 한국 시간 오전 9시에 실행된다.
+SELECT jobname, schedule, active FROM cron.job
 WHERE jobname = 'enqueue-pre-session-notices';
 
--- 2) 수동 실행 (반환값 = 신규 적재 건수)
-SELECT enqueue_pre_session_notices();
+-- 첫 실행에는 안내가 없는 내일 확정 수업 수만큼, 재실행에는 0건이 적재된다.
+SELECT public.enqueue_pre_session_notices();
+SELECT public.enqueue_pre_session_notices();
 
--- 3) 멱등 확인 — 반드시 0
-SELECT enqueue_pre_session_notices();
-
--- 4) 적재 결과
-SELECT target_member_id, trigger_type, status, scheduled_for, left(content, 40)
-FROM outgoing_notifications WHERE trigger_type = 'pre_session'
-ORDER BY created_at DESC;
+-- 인계로 교체된 이전 초안은 이력에만 남고 중복 검사에서 빠진다. 결과는 0행이어야 한다.
+SELECT source_session_id, count(*)
+FROM public.outgoing_notifications
+WHERE trigger_type='pre_session' AND NOT replaced_on_handover
+GROUP BY source_session_id HAVING count(*) > 1;
 ```
 
-- **선행**: **내일** 날짜의 `scheduled` 수업이 최소 1건 있어야 2)가 0이 아니다 (라운드 3.1 승인분 활용)
-- **기대**: 1) 잡 1행 / 2) ≥1 / 3) **0** / 4) `draft` 상태로 적재
-- **3)이 0이 아니면**: 멱등 깨짐 = 매일 중복 발송 → 수정 필요
-- **1)이 비면**: 대시보드 > Database > Extensions에서 `pg_cron` 활성화 후 `0016` 재실행
+직접 취소한 수업과 발송한 수업은 다시 만들지 않는다. 자세한 시나리오는 [SQL 테스트](../src/supabase/tests/pre_session_notices.sql)를 참조한다. 작업이 없으면 `pg_cron` 활성화 후 `0016`의 3번 스케줄 등록 블록만 실행한다.
 
 ---
 
@@ -486,9 +482,7 @@ SELECT count(*) FROM sessions WHERE ...;  -- 탈퇴 전 건수와 동일해야 �
 앱 UI 로 할 수 있는 검증은 아래 3개를 빼고 **전부 소진**했다. 남은 것은 전부
 "조건을 만들어야" 하거나 "SQL 이 필요"하다.
 
-1. **라운드 5 cron** — 선행 조건(내일 `scheduled` 1건)은 **이미 갖춰졌다.**
-   `SELECT enqueue_pre_session_notices();` 를 두 번 돌려 1회차 ≥1 / 2회차 **0**(멱등) 확인.
-   → SQL 접근만 있으면 바로 가능
+1. **라운드 5 cron** — 2026-12-17 [웹과 격리 DB에서 완료](pre_session_notices.md).
 2. **3.5 재등록 유도 AI 멘트** — 조건 미충족(잔여 19회 > 알림 기준 5회, 인바디 0건).
    **SQL 없이도 앱에서 뚫을 수 있다**: ① `계약 추가` 로 총 5회짜리 계약 생성 → 재등록 알림
    발생, ② `인바디 측정 → 측정 입력` 2건 → 진척 근거 확보. 검증용 데이터가 실계약에

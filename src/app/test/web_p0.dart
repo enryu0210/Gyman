@@ -7,6 +7,7 @@ import 'features/booking_availability_test.dart' as booking;
 import 'features/claim_consent_test.dart' as claim;
 import 'features/consent_record_test.dart' as consent;
 import 'features/handover_test.dart' as handover;
+import 'features/pre_session_review_test.dart' as notice;
 import 'features/privacy_ui_test.dart' as privacy;
 import 'features/service_operator_test.dart' as support;
 import 'features/trainer_hours_setup_test.dart' as hours;
@@ -16,6 +17,7 @@ void main() {
   group('역할 경로', redirect.main);
   group('운영 권한', support.main);
   group('회원 인수인계', handover.main);
+  group('전날 안내', notice.main);
   group('동의 기록', consent.main);
   group('가입·개인정보', privacy.main);
   group('계정 연결', claim.main);

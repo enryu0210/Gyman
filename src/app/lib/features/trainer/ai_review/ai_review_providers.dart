@@ -6,7 +6,7 @@
 ///   - [pendingMessageReviewCountProvider] : 홈 배지용 draft 건수 (파생)
 ///   - [messageReviewControllerProvider]   : 승인/취소/수정/일괄승인 액션
 ///
-/// 액션 성공 시 [pendingMessagesProvider] 만 invalidate — 영향 범위 최소화.
+/// 인계로 이미 처리된 초안도 검수 목록과 배지에서 즉시 뺀다.
 /// (CLAUDE.md UI/Riverpod 패턴)
 library;
 
@@ -59,69 +59,31 @@ class MessageReviewController extends AutoDisposeAsyncNotifier<void> {
     // 유휴 상태
   }
 
-  Future<void> approve(String id) async {
+  Future<void> _review(Future<void> Function(AiReviewRepository) action) async {
+    if (state.isLoading) return;
     state = const AsyncLoading();
-    state = await AsyncValue.guard(() async {
-      await ref.read(aiReviewRepositoryProvider).approve(id);
-      ref.invalidate(pendingMessagesProvider);
-    });
+    state = await AsyncValue.guard(() => action(ref.read(aiReviewRepositoryProvider)));
+    // 통신 도중 인수인계가 끝났다면 실패 응답에도 옛 초안이 목록에 남으면 안 된다.
+    ref.invalidate(pendingMessagesProvider);
   }
 
-  Future<void> approveMany(List<String> ids) async {
-    state = const AsyncLoading();
-    state = await AsyncValue.guard(() async {
-      await ref.read(aiReviewRepositoryProvider).approveMany(ids);
-      ref.invalidate(pendingMessagesProvider);
-    });
-  }
+  Future<void> approve(String id) => _review((repo) => repo.approve(id));
 
-  Future<void> cancel(String id) async {
-    state = const AsyncLoading();
-    state = await AsyncValue.guard(() async {
-      await ref.read(aiReviewRepositoryProvider).cancel(id);
-      ref.invalidate(pendingMessagesProvider);
-    });
-  }
+  Future<void> approveMany(List<String> ids) =>
+      _review((repo) => repo.approveMany(ids));
 
-  /// 발송(앱 내 전달). 승인된 건을 sent 로 전이 → 회원 "받은 안내"에 노출.
-  Future<void> markSent(String id) async {
-    state = const AsyncLoading();
-    state = await AsyncValue.guard(() async {
-      await ref.read(aiReviewRepositoryProvider).markSent(id);
-      ref.invalidate(pendingMessagesProvider);
-    });
-  }
+  Future<void> cancel(String id) => _review((repo) => repo.cancel(id));
 
-  /// 승인+발송을 한 번에 — draft → sent(회원 "받은 안내" 즉시 노출).
-  Future<void> approveAndSend(String id) async {
-    state = const AsyncLoading();
-    state = await AsyncValue.guard(() async {
-      await ref.read(aiReviewRepositoryProvider).approveAndSend(id);
-      ref.invalidate(pendingMessagesProvider);
-    });
-  }
+  Future<void> markSent(String id) => _review((repo) => repo.markSent(id));
 
-  /// 여러 건 일괄 승인+발송 ("모두 발송").
-  Future<void> approveAndSendMany(List<String> ids) async {
-    state = const AsyncLoading();
-    state = await AsyncValue.guard(() async {
-      await ref.read(aiReviewRepositoryProvider).approveAndSendMany(ids);
-      ref.invalidate(pendingMessagesProvider);
-    });
-  }
+  Future<void> approveAndSend(String id) =>
+      _review((repo) => repo.approveAndSend(id));
 
-  Future<void> editContent({
-    required String id,
-    required String content,
-  }) async {
-    state = const AsyncLoading();
-    state = await AsyncValue.guard(() async {
-      await ref
-          .read(aiReviewRepositoryProvider)
-          .editContent(id: id, content: content);
-      ref.invalidate(pendingMessagesProvider);
-    });
-  }
+  Future<void> approveAndSendMany(List<String> ids) =>
+      _review((repo) => repo.approveAndSendMany(ids));
+
+  Future<void> editContent({required String id, required String content}) =>
+      _review((repo) => repo.editContent(id: id, content: content));
 }
 
 final messageReviewControllerProvider =

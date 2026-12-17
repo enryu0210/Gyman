@@ -92,6 +92,7 @@ Future<void> _select(WidgetTester tester) async {
   );
   expect(find.textContaining('비공개 메모'), findsOneWidget);
   expect(find.textContaining('과거 대화'), findsOneWidget);
+  expect(find.textContaining('새 담당자 이름으로'), findsOneWidget);
   expect(find.textContaining('사진·영상'), findsOneWidget);
   expect(find.textContaining('초대 코드'), findsOneWidget);
   await _tap(tester, find.text('트레이너 선택'));

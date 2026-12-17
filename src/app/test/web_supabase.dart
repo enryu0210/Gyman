@@ -19,6 +19,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'features/center_web_check.dart';
 import 'features/handover_web_check.dart';
+import 'features/pre_session_web_check.dart';
 
 // Supabase는 호스트 첫 부분이 같으면 브라우저 탭 간에 로그인 세션을 공유한다.
 // 서로 다른 브라우저를 재현하려고 각 계정에 독립된 루프백 호스트를 쓴다.
@@ -344,6 +345,7 @@ void main() {
             NewMemberInput(
               name: name,
               phone: '000',
+              aiConsent: name == '나',
               offlineConsentConfirmed: true,
             ),
           ),
@@ -381,6 +383,12 @@ void main() {
         successor: await _login('successor'),
         member: first,
         profileId: profiles.first.id,
+      );
+      await checkPreSessionNotices(
+        coach: coach,
+        successor: await _login('successor'),
+        member: second,
+        profileId: profiles.last.id,
       );
       await _checkDeletion(
         coach,

@@ -63,6 +63,12 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
+const duplicateNotice = {
+  ok: false,
+  code: "notice_exists",
+  message: "이미 안내가 만들어졌거나 처리된 수업입니다. 검수 목록을 확인해 주세요.",
+};
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -183,20 +189,15 @@ Deno.serve(async (req: Request) => {
   let resolvedSessionId: string | null = payload.sessionId ?? null;
   let tomorrowSessionTime: string | null = null;
   if (triggerType === "pre_session") {
-    const tomorrowStartMs =
-      new Date(`${todayKst}T00:00:00+09:00`).getTime() + 24 * 60 * 60 * 1000;
-    const startIso = new Date(tomorrowStartMs).toISOString();
-    const endIso = new Date(tomorrowStartMs + 24 * 60 * 60 * 1000).toISOString();
-    const { data: tomRows } = await supabase
-      .from("sessions")
-      .select("id, scheduled_at, status, pt_contracts!inner(member_id)")
-      .eq("pt_contracts.member_id", memberId)
-      .eq("status", "scheduled") // 취소/노쇼/완료는 제외 — '예정' 만 안내 대상
-      .gte("scheduled_at", startIso)
-      .lt("scheduled_at", endIso)
-      .order("scheduled_at", { ascending: true })
-      .limit(1);
-    const tom = tomRows?.[0];
+    // 정기 안내와 같은 수업 및 중복 기준을 쓴다. 본문이나 이전 담당자 정보는 조회하지 않는다.
+    const { data: tom, error: lookupError } = await supabase.rpc("pre_session_candidate", {
+      p_member_id: memberId,
+      p_session_id: payload.sessionId ?? null,
+    });
+    if (lookupError) {
+      await log("failed", "schedule_check_failed");
+      return json({ ok: false, code: "schedule_check_failed", message: "내일 수업 정보를 다시 확인해 주세요." }, 503);
+    }
     if (!tom) {
       await log("blocked", "no_scheduled_session");
       return json(
@@ -209,12 +210,15 @@ Deno.serve(async (req: Request) => {
         409,
       );
     }
+    if (tom.already_handled) {
+      await log("blocked", "notice_exists");
+      return json(duplicateNotice, 409);
+    }
     resolvedSessionId = tom.id as string;
-    const kst = new Date(
-      new Date(tom.scheduled_at as string).getTime() + 9 * 3600 * 1000,
-    );
-    const hh = String(kst.getUTCHours()).padStart(2, "0");
-    const mm = String(kst.getUTCMinutes()).padStart(2, "0");
+    // 예약에 입력한 시각을 그대로 저장하므로 별도 시차를 더하면 밤 수업의 날짜가 밀린다.
+    const scheduled = new Date(tom.scheduled_at as string);
+    const hh = String(scheduled.getUTCHours()).padStart(2, "0");
+    const mm = String(scheduled.getUTCMinutes()).padStart(2, "0");
     tomorrowSessionTime = `${hh}:${mm}`;
   }
 
@@ -353,6 +357,15 @@ Deno.serve(async (req: Request) => {
     .single();
 
   if (insertErr || !inserted) {
+    // AI 응답을 기다리는 동안 정기 작업 또는 인수인계에서 먼저 처리했을 수 있다.
+    if (triggerType === "pre_session" && insertErr?.code === "23505") {
+      await log("blocked", "notice_exists");
+      return json(duplicateNotice, 409);
+    }
+    if (triggerType === "pre_session" && insertErr?.code === "PT409") {
+      await log("blocked", "schedule_changed");
+      return json({ ok: false, code: "schedule_changed", message: "수업 또는 담당자가 바뀌었습니다. 일정을 다시 확인해 주세요." }, 409);
+    }
     await log("failed", `insert_failed: ${insertErr?.message ?? "unknown"}`);
     return json(
       { ok: false, code: "save_failed", message: "초안 저장에 실패했습니다." },

@@ -107,7 +107,10 @@ class _HandoverDialogState extends ConsumerState<HandoverDialog> {
                 '새 담당자는 수업 전 회원에게 주의사항을 다시 확인해 주세요.',
               ),
               const SizedBox(height: 8),
-              const Text('이전 담당자의 미발송 안내는 취소됩니다.'),
+              const Text(
+                '이전 담당자의 미발송 안내는 취소됩니다. 내일 확정 수업의 미발송 초안은 '
+                '새 담당자 이름으로 다시 준비하며, 이미 발송했거나 직접 취소한 안내는 제외합니다.',
+              ),
               if (!member.linked) ...[
                 const SizedBox(height: 8),
                 const Text('미연결 회원의 초대 코드는 새로 발급됩니다.'),

@@ -4,7 +4,7 @@
 > **왜 그렇게 됐는지(과정·대안 비교)는 여기 없다** — git 이력과 각 원본 설계 문서에 있다(§5).
 > 앞으로 할 일은 여기 없다 → `docs/develop_plan.md`.
 >
-> 최종 갱신: 2026-12-17 ([회원 인수인계](member_handover.md))
+> 최종 갱신: 2026-12-17 ([전날 안내와 인수인계](pre_session_notices.md))
 
 ---
 
@@ -20,6 +20,7 @@
 | 예약 승인/거절·노쇼·취소, 시간 변경 시 겹침 방지, 요일별 근무·휴게 시간과 날짜별 휴무 설정 | `features/trainer/booking/` |
 | 재등록 알림 (in-app) | `features/trainer/renewal/` |
 | AI 검수 허브 (초안→승인→발송 게이트) | `features/trainer/ai_review/` |
+| [전날 안내](pre_session_notices.md) — 중복 생성·발송 방지, 인계 시 새 담당자 초안 재생성, 오래된 일괄 발송 차단 | `features/trainer/ai_review/`, `0050` |
 | **AI 코칭 가이드 초안** — 회원 상세 버튼 → 자세 포인트+추천 운동 초안 → 검수 큐 | `features/trainer/ai_review/ai_message_card.dart` |
 | 회원 카드 — 전용 메모·인바디·영상·셀프기록·**체형 특이사항** | `features/trainer/member_card/` |
 | 회원 1:1 채팅 + 대화 목록 + 방해금지 시간 | `features/chat/`, `features/trainer/chat/` |
@@ -56,7 +57,7 @@
 
 ## 2. 백엔드 자산
 
-- **마이그레이션 `0001~0049`** — 개발 DB 적용 완료(0043~0045는 2026-12-15, 0046~0049는 2026-12-17). 목록·역할은 `src/supabase/migrations/README.md`(정본).
+- **마이그레이션 `0001~0050`** — 개발 DB 적용 완료(0043~0045는 2026-12-15, 0046~0050은 2026-12-17). 목록·역할은 `src/supabase/migrations/README.md`(정본).
 - **Edge Function 6종** — `generate-message-draft` / `generate-memo-draft` / `generate-renewal-pitch` / `generate-coaching-draft` / `delete-account` / `health`. 전부 배포·시크릿 설정 완료(`generate-coaching-draft`: 2026-10-05).
 - **Storage 버킷 3종** (전부 비공개 + 단기 서명 URL):
   | 버킷 | 용도 | object key 첫 세그먼트(=권한 키) |

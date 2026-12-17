@@ -87,6 +87,7 @@ class _GenerateDraftDialogState extends ConsumerState<_GenerateDraftDialog> {
       Navigator.of(context).pop(true);
     } on AiGenerationException catch (e) {
       if (!mounted) return;
+      if (e.code == 'notice_exists') ref.invalidate(pendingMessagesProvider);
       setState(() => _error = e);
     } catch (e) {
       // 예상 못한 오류도 앱이 멈추지 않게 흡수.

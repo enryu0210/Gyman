@@ -60,6 +60,8 @@ class _MessageReviewDialogState extends ConsumerState<_MessageReviewDialog> {
     if (!mounted) return;
     final state = ref.read(messageReviewControllerProvider);
     if (state.hasError) {
+      // 권한이 바뀐 초안은 같은 창에서 재시도할 수 없도록 닫는다.
+      if (state.error is ReviewChanged) Navigator.of(context).pop(false);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
@@ -112,7 +114,7 @@ class _MessageReviewDialogState extends ConsumerState<_MessageReviewDialog> {
     final colors = Theme.of(context).colorScheme;
     final d = widget.draft;
     final scheduled =
-        DateFormat('M월 d일 HH:mm').format(d.scheduledFor);
+        DateFormat('M월 d일 HH:mm').format(d.displayTime);
 
     return AlertDialog(
       title: const Text('메시지 검수'),
