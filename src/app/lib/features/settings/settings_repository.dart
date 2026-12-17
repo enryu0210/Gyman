@@ -28,7 +28,7 @@ class SettingsRepository {
 
   /// 앱 내 문의 전송 — support_inquiries 에 본인 명의로 적재(RLS).
   ///
-  /// 운영자(관리자)가 문의함에서 확인한다. [role] 은 작성 시점 역할 라벨(참고용).
+  /// 센터 및 운영 권한은 DB가 판정한다. [role] 은 작성 시점 역할 라벨(참고용).
   Future<void> submitInquiry({required String message, String? role}) async {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) throw const SettingsFailure('로그인이 필요합니다.');
@@ -49,7 +49,7 @@ class SettingsRepository {
 
   /// 이용약관/개인정보 동의 기록(upsert). 가입 직후 호출.
   ///
-  /// 동의 기록 실패가 가입 흐름을 막지 않도록 예외를 삼킨다(UI 체크박스가 1차 게이트).
+  /// 기록 실패 후 연결을 진행하면 누가 어떤 동의를 했는지 복구할 수 없다.
   ///
   /// [sensitiveAgreed] — 민감정보(건강정보) 처리에 대한 **별도 선택 동의**(0041).
   ///   - `true`  : 동의함으로 기록
@@ -60,23 +60,23 @@ class SettingsRepository {
   ///     빼면 충돌 시 기존 값이 보존된다. (신규 INSERT 면 NULL = 미동의)
   Future<void> recordConsent({bool? sensitiveAgreed}) async {
     final uid = _client.auth.currentUser?.id;
-    if (uid == null) return;
+    if (uid == null) throw const SettingsFailure('로그인이 필요합니다.');
     try {
+      // 소셜·재시도 경로에서는 기존 선택 및 동의한 버전까지 그대로 유지한다.
       await _client
           .from('user_consents')
-          .upsert(consentPayload(userId: uid, sensitiveAgreed: sensitiveAgreed));
-    } catch (_) {
-      // 의도적 무시 — 동의 자체는 UI 에서 강제됐고, 기록은 보조.
+          .upsert(
+            consentPayload(userId: uid, sensitiveAgreed: sensitiveAgreed),
+            ignoreDuplicates: sensitiveAgreed == null,
+          );
+    } catch (e) {
+      throw SettingsFailure('동의를 저장하지 못했습니다. 다시 시도해 주세요.', cause: e);
     }
   }
 
   /// [recordConsent] 가 보내는 upsert payload.
   ///
-  /// **왜 static 순수 함수로 뺐나:** 라이브 Supabase 통합 테스트 하네스가 없어
-  /// (테스트는 전부 순수 Dart) 이 규칙을 검증할 다른 방법이 없다. 특히
-  /// "sensitiveAgreed 가 null 이면 키를 아예 넣지 않는다"가 깨지면 소셜 로그인
-  /// 경로가 기존 민감정보 동의를 조용히 지워버린다 — 화면에는 아무 흔적도
-  /// 남지 않는 종류의 사고라 테스트로 고정한다.
+  /// 선택하지 않은 경로가 기존 기록을 바꾸지 않는지 단위 테스트와 로컬 웹 통합 테스트에서 확인한다.
   ///
   /// [now] 는 테스트에서 시각을 고정하기 위한 주입점(기본값 = 현재 시각).
   static Map<String, dynamic> consentPayload({
@@ -108,7 +108,8 @@ class SettingsRepository {
         'delete-account',
         body: {
           'reason': reason,
-          if (detail != null && detail.trim().isNotEmpty) 'detail': detail.trim(),
+          if (detail != null && detail.trim().isNotEmpty)
+            'detail': detail.trim(),
         },
       );
       final data = res.data;
@@ -130,7 +131,10 @@ class SettingsRepository {
       throw SettingsFailure(msg, cause: e);
     } catch (e) {
       // 네트워크/미배포 등 — 일반 예외.
-      throw SettingsFailure('네트워크 오류로 탈퇴를 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.', cause: e);
+      throw SettingsFailure(
+        '네트워크 오류로 탈퇴를 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+        cause: e,
+      );
     }
   }
 }

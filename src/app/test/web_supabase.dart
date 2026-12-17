@@ -1,0 +1,357 @@
+// 실제 인증·저장소·DB를 쓰므로 임의 서버 주소를 받지 않는다. 매 실행마다 새 로컬 계정을 쓴다.
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gyman/core/config/app_info.dart';
+import 'package:gyman/core/supabase/supabase_client.dart';
+import 'package:gyman/domain/booking_hours.dart';
+import 'package:gyman/domain/models/enums.dart';
+import 'package:gyman/features/auth/auth_providers.dart';
+import 'package:gyman/features/auth/role_repository.dart';
+import 'package:gyman/features/member/booking/member_booking_repository.dart';
+import 'package:gyman/features/settings/settings_repository.dart';
+import 'package:gyman/features/trainer/booking/working_hours_repository.dart';
+import 'package:gyman/features/trainer/contract/contract_repository.dart';
+import 'package:gyman/features/trainer/member/member_repository.dart';
+import 'package:gyman/features/trainer/session_log/session_repository.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'features/center_web_check.dart';
+
+// Supabase는 호스트 첫 부분이 같으면 브라우저 탭 간에 로그인 세션을 공유한다.
+// 서로 다른 브라우저를 재현하려고 각 계정에 독립된 루프백 호스트를 쓴다.
+int _clientNumber = 0;
+const _anon = String.fromEnvironment('LOCAL_ANON_KEY');
+const _run = String.fromEnvironment('LOCAL_RUN');
+const _password = String.fromEnvironment('LOCAL_PASSWORD');
+
+String _email(String role) => 'gyman-$_run-$role@example.com';
+
+// 여러 계정을 동시에 열기 때문에 인증용 일회성 코드는 클라이언트마다 격리한다.
+class _SessionStorage implements GotrueAsyncStorage {
+  final _values = <String, String>{};
+  @override
+  Future<String?> getItem({required String key}) async => _values[key];
+
+  @override
+  Future<void> setItem({required String key, required String value}) async {
+    _values[key] = value;
+  }
+
+  @override
+  Future<void> removeItem({required String key}) async {
+    _values.remove(key);
+  }
+}
+
+SupabaseClient _client() {
+  final client = SupabaseClient(
+    'http://gyman${++_clientNumber}.localhost:58321',
+    _anon,
+    authOptions: AuthClientOptions(pkceAsyncStorage: _SessionStorage()),
+  );
+  addTearDown(client.dispose);
+  return client;
+}
+
+Future<SupabaseClient> _login(String role) async {
+  final client = _client();
+  await client.auth.signInWithPassword(
+    email: _email(role),
+    password: _password,
+  );
+  return client;
+}
+
+Future<SupabaseClient> _join(
+  String role,
+  String code, {
+  required bool sensitive,
+}) async {
+  final client = _client();
+  final container = ProviderContainer(
+    overrides: [
+      supabaseClientProvider.overrideWithValue(client),
+      isSupabaseReadyProvider.overrideWithValue(true),
+    ],
+  );
+  addTearDown(container.dispose);
+  final login = container.listen(signInControllerProvider, (_, _) {});
+  await container.read(signInControllerProvider.future);
+  await container
+      .read(signInControllerProvider.notifier)
+      .signUp(
+        email: _email(role),
+        password: _password,
+        inviteCode: code,
+        sensitiveAgreed: sensitive,
+      );
+  expect(login.read().error, isNull);
+  expect((await RoleRepository(client).getRoleInfo()).role, UserRole.member);
+  await SettingsRepository(client).recordConsent();
+  final record = await client.from('user_consents').select().single();
+  expect(record['terms_version'], kTermsVersion);
+  expect(record['privacy_version'], kPrivacyVersion);
+  expect(
+    record['sensitive_version'],
+    sensitive ? kSensitiveConsentVersion : null,
+  );
+  expect(record['sensitive_agreed_at'] != null, sensitive);
+  return client;
+}
+
+Future<void> _checkBookings(
+  SupabaseClient coach,
+  SupabaseClient first,
+  SupabaseClient second,
+) async {
+  final id = coach.auth.currentUser!.id;
+  final hours = WorkingHoursRepository(coach, id);
+  final a = MemberBookingRepository(first);
+  final b = MemberBookingRepository(second);
+  final aContract = (await a.listBookableContracts()).single.contractId;
+  final bContract = (await b.listBookableContracts()).single.contractId;
+  final day = DateTime.now().add(const Duration(days: 3));
+  Future<BookingAvailability> available() =>
+      b.availability(contractId: bContract, day: day);
+  expect(await hours.loadWeek(), isNull);
+  expect((await available()).configured, isFalse);
+  final week = List<WorkingHours?>.filled(7, null);
+  week[day.weekday - 1] = WorkingHours(900, 1080);
+  await hours.saveWeek(week);
+  final again = await _login('coach');
+  final settings = WorkingHoursRepository(again, id);
+  expect((await settings.loadWeek())![day.weekday - 1]!.end, 1080);
+  week[day.weekday - 1] = WorkingHours(900, 1020);
+  await settings.saveWeek(week);
+  expect((await available()).minutes, [900, 910, 920, 930, 940, 950, 960, 970]);
+
+  final requested = await a.requestBooking(
+    contractId: aContract,
+    scheduledAt: bookingStart(day, 900),
+  );
+  final overlap = throwsA(
+    isA<PostgrestException>().having((e) => e.code, '거절 사유', 'PT409'),
+  );
+  await expectLater(
+    b.requestBooking(
+      contractId: bContract,
+      scheduledAt: bookingStart(day, 930),
+    ),
+    overlap,
+  );
+  expect((await available()).minutes, [950, 960, 970]);
+  final next = await b.requestBooking(
+    contractId: bContract,
+    scheduledAt: bookingStart(day, 950),
+  );
+  final teacher = SessionRepository(coach);
+  await expectLater(
+    teacher.approveRequest(
+      sessionId: next.id,
+      newScheduledAt: bookingStart(day, 930),
+    ),
+    overlap,
+  );
+  expect((await b.listMyBookings()).single.status, SessionStatus.requested);
+  await b.cancelRequest(next.id);
+  await a.cancelRequest(requested.id);
+  final retry = await b.requestBooking(
+    contractId: bContract,
+    scheduledAt: bookingStart(day, 930),
+  );
+  await teacher.rejectRequest(retry.id);
+  expect(await b.listMyBookings(), isEmpty);
+
+  // 같은 시간에 두 브라우저 세션이 신청하면 저장 성공은 한 건이어야 한다.
+  Future<bool> reserve(MemberBookingRepository owner, String contract) async {
+    try {
+      await owner.requestBooking(
+        contractId: contract,
+        scheduledAt: bookingStart(day, 900),
+      );
+      return true;
+    } on PostgrestException catch (e) {
+      if (e.code != 'PT409') rethrow;
+      return false;
+    }
+  }
+
+  final won = await Future.wait([reserve(a, aContract), reserve(b, bContract)]);
+  expect(won.where((ok) => ok), hasLength(1));
+  if (won.last) {
+    await b.cancelRequest((await b.listMyBookings()).single.id);
+    await reserve(a, aContract);
+  }
+  final sessionId = (await a.listMyBookings()).single.id;
+  await teacher.approveRequest(sessionId: sessionId);
+  expect((await a.listMyBookings()).single.status, SessionStatus.scheduled);
+  expect((await a.listBookableContracts()).single.remainingSessions, 10);
+  await teacher.updateRecord(
+    sessionId: sessionId,
+    trainerId: id,
+    previousStatus: SessionStatus.scheduled,
+    input: UpdateSessionRecordInput(
+      scheduledAt: bookingStart(day, 900),
+      exercises: const [],
+      condition: 'good',
+    ),
+  );
+  expect((await a.listBookableContracts()).single.remainingSessions, 9);
+}
+
+Future<void> _checkDeletion(
+  SupabaseClient coach,
+  SupabaseClient first,
+  String profile,
+  String invite,
+) async {
+  final uid = first.auth.currentUser!.id;
+  final coachId = coach.auth.currentUser!.id;
+  await first.from('self_workout_logs').insert({'workout': '걷기'});
+  await first.from('messages').insert({
+    'sender_id': uid,
+    'receiver_id': coachId,
+    'content': '질문',
+  });
+  await coach.from('messages').insert({
+    'sender_id': coachId,
+    'receiver_id': uid,
+    'content': '답변',
+  });
+  await first.storage
+      .from('chat-images')
+      .uploadBinary(
+        '$uid/test.jpg',
+        Uint8List.fromList([255, 216, 255, 217]),
+        fileOptions: const FileOptions(contentType: 'image/jpeg'),
+      );
+  await expectLater(
+    SettingsRepository(coach).deleteAccount(reason: '테스트'),
+    throwsA(isA<SettingsFailure>()),
+  );
+  await SettingsRepository(first).deleteAccount(reason: 'web-$_run');
+  await expectLater(_login('one'), throwsA(isA<AuthException>()));
+  final row = await coach
+      .from('member_profiles')
+      .select()
+      .eq('id', profile)
+      .single();
+  expect(row['name'], '(탈퇴한 회원)');
+  expect(row['phone'], isNull);
+  expect(row['user_id'], isNull);
+  expect(row['invite_code'], isNull);
+  expect(await coach.from('messages').select().eq('sender_id', uid), isEmpty);
+  expect(
+    (await ContractRepository(
+      coach,
+    ).listStatusForMember(profile)).single.remainingSessions,
+    9,
+  );
+  expect(
+    (await SessionRepository(
+      coach,
+    ).listRecentForMember(profile)).single.session.status,
+    SessionStatus.done,
+  );
+  final fresh = _client();
+  await fresh.auth.signUp(email: _email('one'), password: _password);
+  expect(fresh.auth.currentUser!.id, isNot(uid));
+  expect(await RoleRepository(fresh).claimMemberProfile(invite), isNull);
+  expect(await fresh.from('pt_contracts').select(), isEmpty);
+  expect(await fresh.from('user_consents').select(), isEmpty);
+  // 소셜 로그인 이후처럼 선택 동의를 전달하지 않는 경우의 실제 DB 기본값을 검사한다.
+  await SettingsRepository(fresh).recordConsent();
+  final consent = await fresh.from('user_consents').select().single();
+  expect(consent['sensitive_version'], isNull);
+  expect(consent['sensitive_agreed_at'], isNull);
+  await SettingsRepository(fresh).deleteAccount(reason: '미연결 테스트');
+}
+
+void main() {
+  test(
+    '로컬 Supabase에서 두 센터·두 회원의 가입부터 탈퇴와 재가입까지',
+    () async {
+      expect(_run, matches(RegExp(r'^[a-f0-9]{12}$')));
+      expect(_anon, isNotEmpty);
+      expect(_password, isNotEmpty);
+      final coach = await _login('coach');
+      final other = await _login('other');
+      final members = MemberRepository(coach);
+      final contracts = ContractRepository(coach);
+      await expectLater(
+        members.addMember(
+          const NewMemberInput(name: '미확인', offlineConsentConfirmed: false),
+        ),
+        throwsA(
+          isA<PostgrestException>().having((e) => e.code, '동의 누락', '23514'),
+        ),
+      );
+      final old = (await members.listForCurrentTrainer()).single;
+      expect(old.offlineConsentConfirmedAt, isNull);
+      final confirmed = await members.updateMember(
+        old.id,
+        UpdateMemberInput(
+          name: old.name,
+          aiConsent: false,
+          confirmOfflineConsent: true,
+        ),
+      );
+      expect(confirmed.offlineConsentConfirmedAt, isNotNull);
+      final renamed = await members.updateMember(
+        old.id,
+        const UpdateMemberInput(name: '이전 회원 수정', aiConsent: false),
+      );
+      expect(
+        renamed.offlineConsentConfirmedAt,
+        confirmed.offlineConsentConfirmedAt,
+      );
+      final profiles = [
+        for (final name in ['가', '나'])
+          await members.addMember(
+            NewMemberInput(
+              name: name,
+              phone: '000',
+              offlineConsentConfirmed: true,
+            ),
+          ),
+      ];
+      for (final member in profiles) {
+        expect(member.offlineConsentConfirmedAt, isNotNull);
+        await contracts.addContract(
+          trainerId: coach.auth.currentUser!.id,
+          input: NewContractInput(
+            memberId: member.id,
+            totalSessions: 10,
+            startDate: DateTime.now(),
+          ),
+        );
+      }
+      final first = await _join(
+        'one',
+        profiles.first.inviteCode!,
+        sensitive: true,
+      );
+      final second = await _join(
+        'two',
+        profiles.last.inviteCode!,
+        sensitive: false,
+      );
+      await checkCenterAccess(
+        member: first,
+        coach: coach,
+        other: other,
+        message: _run,
+      );
+      await _checkBookings(coach, first, second);
+      await _checkDeletion(
+        coach,
+        first,
+        profiles.first.id,
+        profiles.first.inviteCode!,
+      );
+    },
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
+}

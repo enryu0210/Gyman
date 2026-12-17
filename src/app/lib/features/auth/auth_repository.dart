@@ -80,12 +80,14 @@ class AuthRepository {
   /// Supabase 프로젝트의 "Confirm email" 설정이 켜져 있으면 가입 후 인증 메일을
   /// 보내고 세션이 바로 생기지 않는다(로그인 화면에서 인증 안내). 꺼져 있으면
   /// 가입 즉시 로그인 상태가 되어 초대 코드 입력 화면으로 진입한다.
-  Future<void> signUp({
+  Future<String?> signUp({
     required String email,
     required String password,
   }) async {
     try {
-      await _client.auth.signUp(email: email.trim(), password: password);
+      final result = await _client.auth.signUp(email: email.trim(), password: password);
+      // 인증 메일 대기 중에는 이전 로그인 세션으로 동의를 기록하면 안 된다.
+      return result.session?.user.id;
     } on AuthException catch (e) {
       throw AuthFailure(_mapAuthMessage(e), cause: e);
     } catch (e) {

@@ -87,6 +87,8 @@ class _AddMemberDialogState extends ConsumerState<_AddMemberDialog> {
     final saving = ref.watch(addMemberControllerProvider).isLoading;
 
     return AlertDialog(
+      // 키보드가 열리거나 브라우저 높이가 작아도 필수 동의에 도달할 수 있어야 한다.
+      scrollable: true,
       title: const Text('회원 추가'),
       content: Form(
         key: _formKey,

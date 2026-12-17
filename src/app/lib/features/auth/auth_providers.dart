@@ -20,6 +20,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/config/env.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../domain/models/enums.dart';
+import '../settings/settings_repository.dart';
 import 'auth_repository.dart';
 import 'role_repository.dart';
 
@@ -113,8 +114,8 @@ class PasswordRecoveryNotifier extends Notifier<bool> {
 
 final passwordRecoveryProvider =
     NotifierProvider<PasswordRecoveryNotifier, bool>(
-  PasswordRecoveryNotifier.new,
-);
+      PasswordRecoveryNotifier.new,
+    );
 
 // =====================================================================
 // SignInController — 로그인 액션 + 로딩/에러 상태 관리
@@ -137,10 +138,7 @@ class SignInController extends AutoDisposeAsyncNotifier<void> {
   ///
   /// 성공 시 state = AsyncData(null), 실패 시 AsyncError(AuthFailure).
   /// 호출 측은 await 후 [AsyncValue.hasError] 확인.
-  Future<void> signIn({
-    required String email,
-    required String password,
-  }) async {
+  Future<void> signIn({required String email, required String password}) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
       final repo = ref.read(authRepositoryProvider);
@@ -159,30 +157,47 @@ class SignInController extends AutoDisposeAsyncNotifier<void> {
     required String email,
     required String password,
     required String inviteCode,
+    required bool sensitiveAgreed,
   }) async {
-    state = const AsyncLoading();
-    state = await AsyncValue.guard(() async {
-      final role = ref.read(roleRepositoryProvider);
-      final auth = ref.read(authRepositoryProvider);
+    // 인증 직후 라우터가 먼저 화면을 닫아도 선택한 동의와 연결 절차를 끝낸다.
+    final pending = ref.keepAlive();
+    try {
+      state = const AsyncLoading();
+      state = await AsyncValue.guard(() async {
+        final role = ref.read(roleRepositoryProvider);
+        final auth = ref.read(authRepositoryProvider);
+        final settings = SettingsRepository(ref.read(supabaseClientProvider));
 
-      // 1) 코드 사전 검증 — 무효면 가입 진행 안 함(계정 안 만들어짐).
-      final ok = await role.verifyInviteCode(inviteCode);
-      if (!ok) {
-        throw AuthFailure('초대 코드가 올바르지 않거나 이미 사용되었습니다.');
-      }
+        // 1) 코드 사전 검증 — 무효면 가입 진행 안 함(계정 안 만들어짐).
+        final ok = await role.verifyInviteCode(inviteCode);
+        if (!ok) {
+          throw AuthFailure('초대 코드가 올바르지 않거나 이미 사용되었습니다.');
+        }
 
-      // 2) 가입
-      await auth.signUp(email: email, password: password);
+        final signedUpId = await auth.signUp(email: email, password: password);
+        if (signedUpId == null) return;
+        if (auth.currentUser?.id != signedUpId) {
+          throw AuthFailure('로그인 계정이 변경되었습니다.');
+        }
 
-      // 3) 세션이 생겼으면 즉시 연결 (이메일 인증 OFF 케이스)
-      if (auth.currentUser != null) {
+        try {
+          await settings.recordConsent(sensitiveAgreed: sensitiveAgreed);
+        } on SettingsFailure {
+          throw AuthFailure('동의를 저장할 수 없습니다. 계정 연결 화면에서 다시 확인해 주세요.');
+        }
+        if (auth.currentUser?.id != signedUpId) {
+          throw AuthFailure('로그인 계정이 변경되었습니다.');
+        }
         final memberId = await role.claimMemberProfile(inviteCode);
         if (memberId == null) {
           throw AuthFailure('초대 코드 연결에 실패했습니다. 코드를 확인해 주세요.');
         }
-        ref.invalidate(currentRoleProvider); // 역할 재판정 → 회원 홈으로
-      }
-    });
+        // 라우터는 파생된 역할이 아니라 이 원본을 구독한다.
+        ref.invalidate(currentRoleInfoProvider);
+      });
+    } finally {
+      pending.close();
+    }
   }
 
   /// 소셜 로그인 시작 (카카오/구글/애플).
@@ -218,5 +233,5 @@ class SignInController extends AutoDisposeAsyncNotifier<void> {
 /// AutoDispose — 로그인 화면 벗어나면 상태 폐기 (다시 들어왔을 때 깨끗한 상태).
 final signInControllerProvider =
     AutoDisposeAsyncNotifierProvider<SignInController, void>(
-  SignInController.new,
-);
+      SignInController.new,
+    );

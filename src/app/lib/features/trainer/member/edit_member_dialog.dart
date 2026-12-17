@@ -301,7 +301,8 @@ class _MissingConsentField extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
 
-    return Container(
+    // 터치 표시가 배경에 가려지지 않도록 같은 Material 층에 그린다.
+    return Ink(
       decoration: BoxDecoration(
         color: AppTheme.menuTileSurface(colors.brightness),
         border: Border.all(
@@ -358,7 +359,8 @@ class _AiConsentField extends StatelessWidget {
     final colors = theme.colorScheme;
     final brightness = colors.brightness;
 
-    return Container(
+    // 터치 표시가 배경에 가려지지 않도록 같은 Material 층에 그린다.
+    return Ink(
       decoration: BoxDecoration(
         color: AppTheme.menuTileSurface(brightness),
         border: Border.all(color: AppTheme.menuTileBorder(brightness)),

@@ -1,7 +1,7 @@
 /// 운영자 문의함 provider + 처리 액션.
 ///
 /// - [supportInboxRepositoryProvider] : 문의함 repository
-/// - [supportInquiriesProvider]       : 전체 문의 목록(미처리 우선)
+/// - [supportInquiriesProvider]       : 접근 가능한 문의 목록(미처리 우선)
 /// - [openInquiryCountProvider]       : 미처리 건수(관리자 대시보드 배지)
 /// - [markInquiryHandledControllerProvider] : 처리완료 표시 액션
 library;
@@ -9,13 +9,16 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/supabase/supabase_client.dart';
+import '../../auth/auth_providers.dart';
 import 'support_inbox_repository.dart';
 
 final supportInboxRepositoryProvider = Provider<SupportInboxRepository>((ref) {
+  // 같은 브라우저에서 관리자를 교체하면 이전 센터의 캐시도 폐기한다.
+  ref.watch(authStateProvider.select((user) => user.valueOrNull?.id));
   return SupportInboxRepository(ref.watch(supabaseClientProvider));
 });
 
-/// 전체 문의 목록. 문의함 화면에서 watch.
+/// 접근 가능한 문의 목록. 문의함 화면에서 watch.
 final supportInquiriesProvider =
     FutureProvider.autoDispose<List<SupportInquiry>>((ref) async {
   return ref.watch(supportInboxRepositoryProvider).fetchAll();
@@ -23,8 +26,9 @@ final supportInquiriesProvider =
 
 /// 미처리 문의 건수 — 관리자 대시보드의 "문의함" 배지용.
 ///
-/// open 상태 id 만 가볍게 조회(본문 미로드). RLS 로 운영자는 전체, 그 외엔 본인 것만.
+/// open 상태 id 만 가볍게 조회(본문 미로드). 센터 관리자는 본인 센터, 서비스 운영자는 전체를 집계한다.
 final openInquiryCountProvider = FutureProvider.autoDispose<int>((ref) async {
+  ref.watch(authStateProvider.select((user) => user.valueOrNull?.id));
   final rows = await ref
       .watch(supabaseClientProvider)
       .from('support_inquiries')

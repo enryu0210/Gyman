@@ -68,7 +68,7 @@ class SettingsScreen extends ConsumerWidget {
           ListTile(
             leading: const Icon(Icons.mail_outline),
             title: const Text('문의하기'),
-            subtitle: const Text('불편한 점·궁금한 점을 운영자에게 남기기'),
+            subtitle: const Text('센터 관리자와 서비스 운영자에게 문의하기'),
             onTap: () async {
               final sent = await showInquiryDialog(context);
               if (sent == true && context.mounted) {

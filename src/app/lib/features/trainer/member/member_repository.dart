@@ -189,7 +189,7 @@ class MemberRepository {
   ///
   /// 자동 채워지는 컬럼 (DB default):
   ///   - id: gen_random_uuid()
-  ///   - user_id: NULL (앱 미가입 상태로 시작 — [linkAuthUser]로 추후 매핑)
+  ///   - user_id: NULL (앱 미가입 상태로 시작 — 초대 코드 연결 RPC로 추후 매핑)
   ///   - created_by_trainer_id: auth.uid() (현재 로그인 트레이너 ID)
   ///     → 본인이 만든 회원은 RLS member_by_trainer로 항상 조회 가능
   Future<Member> addMember(NewMemberInput input) async {
@@ -243,7 +243,7 @@ class MemberRepository {
   /// 회원 정보 수정. UPDATE 후 RETURNING 결과를 Member 로 반환.
   ///
   /// user_id / created_by_trainer_id / center_id 등은 본 메서드에서 건드리지 않음.
-  /// (매핑은 [linkAuthUser], 인수인계는 별도 마이그레이션 시점에 처리)
+  /// (매핑은 초대 코드 연결 RPC, 인수인계는 별도 마이그레이션 시점에 처리)
   Future<Member> updateMember(
     String memberId,
     UpdateMemberInput input,
@@ -266,23 +266,6 @@ class MemberRepository {
             'offline_consent_confirmed_at':
                 DateTime.now().toUtc().toIso8601String(),
         })
-        .eq('id', memberId)
-        .select()
-        .single();
-    return _fromRow(row);
-  }
-
-  /// 회원에 Supabase Auth 사용자 ID를 매핑.
-  ///
-  /// 사용 시점: 회원이 앱에 가입한 후, 트레이너가 "이 회원이다" 확정.
-  /// 같은 user_id가 이미 다른 회원에게 매핑되어 있으면 UNIQUE 제약 위반.
-  Future<Member> linkAuthUser({
-    required String memberId,
-    required String userId,
-  }) async {
-    final row = await _client
-        .from(_table)
-        .update({'user_id': userId})
         .eq('id', memberId)
         .select()
         .single();

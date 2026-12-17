@@ -20,9 +20,7 @@ class LegalScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
 
-    // const 본문의 placeholder 를 실제 값으로 치환.
-    // 운영자 성명·연락처가 미기재면 `{{운영자_성명}}` 이 화면에 그대로 보인다 —
-    // 의도된 동작이다(app_info.dart 주석 참조).
+    // 두 문서가 동일한 버전 정보와 공개 문의처를 참조한다.
     final body = doc.body
         .replaceAll(kTermsVersionPlaceholder, kTermsVersion)
         .replaceAll(kPrivacyVersionPlaceholder, kPrivacyVersion)

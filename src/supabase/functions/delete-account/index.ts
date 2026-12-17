@@ -5,20 +5,9 @@
 //   클라 anon 키로는 (1) auth.users 삭제 불가, (2) user_id=NULL 분리 등
 //   RLS 밖 작업이 막힌다. 둘 다 service_role 이 필요해 서버에서만 수행한다.
 //
-// 처리 순서(중요 — 데이터 보존을 위한 순서 강제):
-//   1) 호출자 JWT 로 본인(uid) 확인.
-//   2) **회원이 올린 콘텐츠 삭제** (2026-08-01 추가 — 상세는 아래 "삭제 범위").
-//   3) service_role 로 member_profiles 익명화:
-//        PII(name/phone/birth_date/goal/...) 제거 + user_id=NULL + deleted_at=now().
-//        ※ user_id=NULL 로 먼저 끊어야 5)의 auth 삭제가 프로필을 cascade 로
-//          지우지 않는다(member_profiles.user_id 는 auth.users ON DELETE CASCADE).
-//        ※ 수업기록/계약/매출 통계는 그대로 보존(트레이너 자산).
-//   4) 탈퇴 로그 적재(account_deletion_logs) — 사유 통계.
-//   5) auth.users 계정 삭제 → 동일 이메일 재가입 가능(계정 함정 방지, 불만 #2/U5).
-//
-//   ⚠ 2)가 3)보다 **앞**인 이유: 2)가 실패하면 아무것도 안 건드린 상태로 끝나
-//     사용자가 그대로 재시도할 수 있다. 익명화를 먼저 하면 재시도 시 uid 로
-//     프로필을 못 찾아 콘텐츠가 영영 고아가 된다.
+// 인증된 사용자 본인만 요청할 수 있다. 프로필을 지우기 전에 업로드한 사진을 정리하고,
+// 0047의 서버 전용 함수에서 대화·일지 정리, 익명화, 탈퇴 기록을 한 트랜잭션으로 처리한다.
+// 이후 인증 계정 삭제가 실패해도 동일한 사용자가 다시 요청할 수 있다.
 //
 // ── 삭제 범위 — "회원이 올린 것"만 지운다 (사용자 결정, 2026-08-01) ──────
 //   기준: 업로드·작성 주체가 회원인가, 트레이너인가.
@@ -42,19 +31,16 @@
 //     메시지도 함께 지울 수밖에 없다. 대화는 원래 양쪽이 같이 만든 것이고,
 //     상대가 사라진 반쪽 대화는 스키마상 저장이 불가능하다.
 //
-//     ※ 이 FK 때문에 **채팅을 한 번이라도 한 회원은 지금까지 탈퇴가 실패했다**
-//       (5)에서 FK 위반 → auth_delete_failed). 2)가 그 원인을 같이 제거한다.
-//
 //     ※ 알려진 한계: 대화가 지워지면 트레이너가 그 대화에 올렸던 사진은
 //       chat-images 에 참조 없는 객체로 남는다. 트레이너 자산이라 규칙상
 //       지우지 않는다 — 스토리지 정리 잡의 대상.
 //
 // verify_jwt: 기본값(true) 유지 — 인증된 사용자만 본인 계정을 지운다.
 // 참고: docs/legal_docs_gap_check.md A-1, docs/untok_improvement_plan.md §5 A,
-//       migrations 0006(messages FK)·0026·0028·0034.
+//       migrations 0006(messages FK)·0026·0028·0034·0047.
 // =====================================================================
 
-import { createClient } from "jsr:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -77,8 +63,7 @@ function json(body: unknown, status = 200): Response {
 ///
 /// 반환: 지운 객체 수. 실패하면 throw (호출부가 탈퇴를 중단시킨다).
 async function removeFolder(
-  // deno-lint-ignore no-explicit-any
-  admin: any,
+  admin: SupabaseClient,
   bucket: string,
   folder: string,
 ): Promise<number> {
@@ -93,13 +78,17 @@ async function removeFolder(
     if (listErr) throw listErr;
     if (!files || files.length === 0) return removed;
 
-    // list() 는 하위 "폴더"도 같이 준다(그 경우 id 가 null) — 파일만 고른다.
-    // 이 버킷들의 key 는 한 단계라(0026 "{uid}/{uuid}.jpg") 실제로는 전부 파일.
-    // deno-lint-ignore no-explicit-any
+    // 이전 앱에서 하위 경로를 썼더라도 회원 본인 폴더 안의 파일만 정리한다.
+    for (const entry of files.filter((file) => file.id === null)) {
+      if (!entry.name || entry.name === "." || entry.name === ".." || entry.name.includes("/")) {
+        throw new Error("잘못된 사진 디렉터리입니다.");
+      }
+      removed += await removeFolder(admin, bucket, `${folder}/${entry.name}`);
+    }
     const paths = files
-      .filter((f: any) => f?.name && f.id !== null)
-      .map((f: any) => `${folder}/${f.name}`);
-    if (paths.length === 0) return removed;
+      .filter((file) => file.name && file.id !== null)
+      .map((file) => `${folder}/${file.name}`);
+    if (paths.length === 0) continue;
 
     const { error: rmErr } = await admin.storage.from(bucket).remove(paths);
     if (rmErr) throw rmErr;
@@ -152,111 +141,48 @@ Deno.serve(async (req: Request) => {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 
-  // 탈퇴 시점 역할(로그용). 우선순위 trainer > admin > member.
-  let role = "unknown";
-  try {
-    const [t, a, m] = await Promise.all([
-      admin.from("trainer_profiles").select("user_id").eq("user_id", uid).maybeSingle(),
-      admin.from("admin_profiles").select("user_id").eq("user_id", uid).maybeSingle(),
-      admin.from("member_profiles").select("id").eq("user_id", uid).maybeSingle(),
-    ]);
-    role = t.data ? "trainer" : a.data ? "admin" : m.data ? "member" : "unknown";
-
-    // 이 함수는 '회원 셀프 탈퇴' 전용 — 서버에서 역할을 강제한다.
-    //   트레이너/관리자가 본인 JWT 로 이 엔드포인트를 직접 호출하면 5) 의 auth 삭제로
-    //   trainer_profiles/admin_profiles 가 cascade 되어 담당 회원·계약까지 끊긴다.
-    //   되돌릴 수 없는 작업을 UI 노출 여부에만 맡기지 않고 여기서 막는다(defense in depth).
-    if (!m.data) {
-      return json(
-        {
-          ok: false,
-          code: "not_supported",
-          message: "회원 계정만 앱에서 탈퇴할 수 있습니다. 트레이너/관리자 계정은 운영자에게 문의해 주세요.",
-        },
-        403,
-      );
-    }
-
-    // 2) 회원이 올린 콘텐츠 삭제 — 익명화보다 **먼저**.
-    //    여기서 실패하면 아직 아무것도 안 건드린 상태라 그대로 재시도하면 된다.
-    //    반대로 익명화를 먼저 하면 uid↔프로필 연결이 끊겨 재시도가 불가능해진다.
-    const memberProfileId = m.data.id as string;
-    try {
-      // 2-a) 회원이 채팅에 올린 사진. key 규칙 "{업로더 user_id}/{uuid}.jpg"(0026)
-      //      라서 uid 폴더 = 회원이 올린 것 전부. 트레이너 폴더는 건드리지 않는다.
-      await removeFolder(admin, "chat-images", uid);
-
-      // 2-b) 채팅 메시지 — 양방향. 위 주석의 FK 제약 때문에 트레이너가 보낸 것도
-      //      같이 지워야 5)의 auth 삭제가 통과한다.
-      const { error: msgErr } = await admin
-        .from("messages")
-        .delete()
-        .or(`sender_id.eq.${uid},receiver_id.eq.${uid}`);
-      if (msgErr) throw msgErr;
-
-      // 2-c) 회원이 직접 쓴 운동 일지(0028).
-      //      member_profiles 는 soft delete 라 FK CASCADE 가 안 걸린다 → 명시 삭제.
-      const { error: logErr } = await admin
-        .from("self_workout_logs")
-        .delete()
-        .eq("member_id", memberProfileId);
-      if (logErr) throw logErr;
-    } catch (_) {
-      return json(
-        {
-          ok: false,
-          code: "content_delete_failed",
-          message: "회원 데이터 삭제에 실패했습니다. 잠시 후 다시 시도해 주세요.",
-        },
-        500,
-      );
-    }
-
-    // 3) 회원 프로필 익명화 — PII 제거 + user_id 분리 + 소프트삭제.
-    if (m.data) {
-      const { error: anonErr } = await admin
-        .from("member_profiles")
-        .update({
-          name: "(탈퇴한 회원)",
-          phone: null,
-          birth_date: null,
-          goal: null,
-          experience: null,
-          injury_history: null,
-          body_features: null,
-          lifestyle: null,
-          available_times: null,
-          ai_consent: false,
-          user_id: null,        // ← auth 삭제 전 반드시 분리(cascade 방지)
-          deleted_at: new Date().toISOString(),
-        })
-        .eq("user_id", uid);
-      if (anonErr) {
-        return json(
-          { ok: false, code: "anonymize_failed", message: "회원 정보 처리에 실패했습니다. 잠시 후 다시 시도해 주세요." },
-          500,
-        );
-      }
-    }
-  } catch (_) {
-    return json(
-      { ok: false, code: "anonymize_failed", message: "회원 정보 처리에 실패했습니다. 잠시 후 다시 시도해 주세요." },
-      500,
-    );
+  // 조회 실패를 미연결 계정으로 해석하면 관리자나 겸직자의 데이터까지 지울 수 있다.
+  // 저장소에 손대기 전과 DB 트랜잭션 안에서 각각 한 번씩 자격을 확인한다.
+  const [trainer, manager] = await Promise.all(
+    ["trainer_profiles", "admin_profiles"].map((table) =>
+      admin.from(table).select("user_id").eq("user_id", uid).maybeSingle()
+    ),
+  );
+  if (trainer.error || manager.error) {
+    return json({ ok: false, code: "role_check_failed", message: "계정 유형을 확인할 수 없습니다." }, 503);
+  }
+  if (trainer.data || manager.data) {
+    return json({
+      ok: false,
+      code: "not_supported",
+      message: "트레이너와 관리자 계정은 운영자에게 문의해 주세요.",
+    }, 403);
   }
 
-  // 4) 탈퇴 로그 — 실패해도 탈퇴 자체는 진행(로그는 보조).
   try {
-    await admin.from("account_deletion_logs").insert({
-      deleted_user_id: uid,
-      role,
-      reason,
-      detail,
-    });
-  } catch (_) { /* 로그 실패는 무시 */ }
+    await removeFolder(admin, "chat-images", uid);
+  } catch (_) {
+    return json({
+      ok: false,
+      code: "content_delete_failed",
+      message: "사진 삭제에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+    }, 500);
+  }
 
-  // 5) auth 계정 삭제 — 이 시점엔 회원 프로필 user_id 가 NULL 이라 cascade 없음.
-  //    2-b)에서 messages 를 지웠으므로 auth.users 를 참조하는 NO ACTION FK 도 없다.
+  const { error: prepareError } = await admin.rpc("prepare_member_deletion", {
+    p_user_id: uid,
+    p_reason: reason,
+    p_detail: detail,
+  });
+  if (prepareError) {
+    return json({
+      ok: false,
+      code: "anonymize_failed",
+      message: "회원 정보 처리에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+    }, 500);
+  }
+
+  // 프로필과 계정 연결이 끊긴 뒤에만 인증 계정을 삭제해야 계약·수업 이력이 보존된다.
   const { error: delErr } = await admin.auth.admin.deleteUser(uid);
   if (delErr) {
     // 익명화는 됐는데 계정 삭제만 실패 — 사용자에겐 재시도 안내.

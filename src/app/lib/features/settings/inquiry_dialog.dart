@@ -1,12 +1,13 @@
 /// 문의 작성 다이얼로그.
 ///
 /// 진입점: `Future<bool?> showInquiryDialog(context)` — 전송 성공 시 true 반환.
-/// 운영자(관리자)가 문의함에서 확인한다(support_inquiries, 0033).
+/// 문의 작성 시점의 담당 센터는 서버에서 결정한다.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/config/app_info.dart';
 import 'settings_providers.dart';
 
 Future<bool?> showInquiryDialog(BuildContext context) {
@@ -56,34 +57,37 @@ class _InquiryDialogState extends ConsumerState<_InquiryDialog> {
 
     return AlertDialog(
       title: const Text('문의하기'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '불편한 점이나 궁금한 점을 남겨 주세요. 운영자가 확인 후 처리합니다.',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _ctrl,
-            enabled: !busy,
-            minLines: 3,
-            maxLines: 6,
-            maxLength: 1000,
-            textInputAction: TextInputAction.newline,
-            decoration: InputDecoration(
-              hintText: '문의 내용을 입력하세요',
-              border: const OutlineInputBorder(),
-              errorText: _error,
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '소속 센터 관리자와 서비스 운영자가 확인할 수 있습니다. '
+              '센터 연결 전이거나 운영자에게만 알릴 내용은 $kOperatorContact로 보내 주세요.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
-            onChanged: (_) {
-              if (_error != null) setState(() => _error = null);
-            },
-          ),
-        ],
+            const SizedBox(height: 12),
+            TextField(
+              controller: _ctrl,
+              enabled: !busy,
+              minLines: 3,
+              maxLines: 6,
+              maxLength: 1000,
+              textInputAction: TextInputAction.newline,
+              decoration: InputDecoration(
+                hintText: '문의 내용을 입력하세요',
+                border: const OutlineInputBorder(),
+                errorText: _error,
+              ),
+              onChanged: (_) {
+                if (_error != null) setState(() => _error = null);
+              },
+            ),
+          ],
+        ),
       ),
       actions: [
         TextButton(

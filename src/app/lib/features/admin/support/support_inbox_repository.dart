@@ -1,8 +1,5 @@
-/// 운영자 문의함 데이터 접근 — 문의 목록 조회 + 처리완료 표시.
-///
-/// 운톡 불만 #5 대응의 수신 측: 사용자가 [설정 > 문의하기]로 남긴 문의를
-/// 운영자(관리자 프로필 보유자)가 여기서 확인한다. 조회/수정 권한은 RLS(0033)가
-/// `admin_profiles` 보유 여부로 막는다 — 본 repository 는 평범히 select/update 만 한다.
+/// 접수 당시 센터가 기준이므로 현재 회원 명단으로 문의 범위를 다시 계산하지 않는다.
+/// 서버가 센터 관리자와 서비스 운영자의 열람 및 처리 권한을 구분한다(0046).
 library;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -58,13 +55,13 @@ class SupportInboxRepository {
   static const _columns =
       'id, user_id, role, message, app_version, status, created_at, handled_at';
 
-  /// 전체 문의를 미처리 우선·최신순으로. (RLS 로 운영자만 전체가 보인다.)
+  /// 권한 내 미처리 문의가 먼저 오도록 open을 handled보다 앞에 둔다.
   Future<List<SupportInquiry>> fetchAll() async {
     final rows = await _client
         .from('support_inquiries')
         .select(_columns)
         // 미처리(open)가 위로, 그 안에서 최신순.
-        .order('status', ascending: true)
+        .order('status', ascending: false)
         .order('created_at', ascending: false);
     return (rows as List)
         .map((e) => SupportInquiry._fromRow(e as Map<String, dynamic>))
@@ -73,9 +70,13 @@ class SupportInboxRepository {
 
   /// 문의를 처리완료로 표시.
   Future<void> markHandled(String id) async {
-    await _client.from('support_inquiries').update({
-      'status': 'handled',
-      'handled_at': DateTime.now().toUtc().toIso8601String(),
-    }).eq('id', id);
+    // 처리 권한이 사라졌거나 다른 기기에서 먼저 처리한 경우 성공으로 표시하지 않는다.
+    await _client
+        .from('support_inquiries')
+        .update({'status': 'handled'})
+        .eq('id', id)
+        .eq('status', 'open')
+        .select('id')
+        .single();
   }
 }

@@ -10,11 +10,14 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/supabase/supabase_client.dart';
+import '../../auth/auth_providers.dart';
 import '../../../domain/models/center_rules.dart';
 import 'center_settings_repository.dart';
 
 final centerSettingsRepositoryProvider =
     Provider<CenterSettingsRepository>((ref) {
+  // 다른 탭에서 계정을 바꿔도 이전 센터의 조회 결과를 계속 사용하지 않는다.
+  ref.watch(authStateProvider.select((user) => user.valueOrNull?.id));
   final client = ref.watch(supabaseClientProvider);
   return CenterSettingsRepository(client);
 });

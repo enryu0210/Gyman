@@ -20,7 +20,6 @@ import 'package:supabase_flutter/supabase_flutter.dart' show OAuthProvider;
 
 import '../../core/theme/app_theme.dart';
 import '../legal/legal_content.dart';
-import '../settings/settings_providers.dart';
 import 'auth_providers.dart';
 import 'auth_repository.dart';
 import 'password_reset_request_dialog.dart';
@@ -76,6 +75,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         email: _emailCtrl.text,
         password: _passwordCtrl.text,
         inviteCode: _codeCtrl.text,
+        sensitiveAgreed: _agreeSensitive,
       );
     } else {
       await controller.signIn(
@@ -89,12 +89,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (!mounted) return;
     final state = ref.read(signInControllerProvider);
     if (_isSignUp && !state.hasError) {
-      // 동의 기록 — 세션이 생긴 경우(이메일 인증 OFF)만 기록되고, 실패해도 가입은 유지.
-      // 민감정보는 선택 동의라 체크 여부를 그대로(false 포함) 실어 보낸다.
-      await ref
-          .read(settingsRepositoryProvider)
-          .recordConsent(sensitiveAgreed: _agreeSensitive);
-      if (!mounted) return;
       // 인증 메일 발송(설정 ON) 또는 즉시 로그인(설정 OFF) 모두 대응되는 안내.
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -110,7 +104,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   /// 성공 = "브라우저 오픈"이지 로그인 완료가 아니다. 인증 후 딥링크로 복귀하면
   /// authStateProvider 스트림이 세션을 받아 라우터가 자동 분기한다(신규 사용자는
   /// /member/claim 으로). 버튼 탭 = 약관·개인정보 동의 간주(하단 카피 명시),
-  /// 실제 동의 기록은 첫 착지 화면(claim)에서 보장. 실패는 ref.listen 의 SnackBar.
+  /// 계정 연결 시 필수 동의를 기록한다. 실패는 ref.listen 의 SnackBar.
   Future<void> _social(OAuthProvider provider) async {
     FocusScope.of(context).unfocus();
     await ref.read(signInControllerProvider.notifier).signInWithProvider(provider);

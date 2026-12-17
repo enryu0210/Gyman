@@ -103,6 +103,7 @@ class RoleRepository {
         .from(table)
         .select('user_id')
         .eq('user_id', userId)
+        .isFilter('deleted_at', null)
         .maybeSingle();
     return row != null;
   }

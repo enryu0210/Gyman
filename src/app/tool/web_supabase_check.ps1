@@ -1,0 +1,67 @@
+# 실행 중인 격리 서버에서만 테스트한다. 외부 서버 주소나 관리자 키는 브라우저로 넘기지 않는다.
+param(
+  [Parameter(Mandatory)] [string] $LocalProject,
+  [string] $SupabaseCommand = 'supabase'
+)
+$ErrorActionPreference = 'Stop'
+$project = (Resolve-Path -LiteralPath $LocalProject).ProviderPath
+$config = Join-Path $project 'supabase/config.toml'
+if (!(Select-String -LiteralPath $config -Pattern '^project_id = "gyman-webcheck"$' -Quiet)) {
+  throw 'gyman-webcheck 테스트 프로젝트에서만 실행할 수 있습니다.'
+}
+$local = & $SupabaseCommand status --workdir $project --output json | ConvertFrom-Json
+if ($local.API_URL -ne 'http://127.0.0.1:58321' -or !$local.ANON_KEY) {
+  throw '로컬 Supabase 주소와 익명 키를 확인해 주세요.'
+}
+
+# 이전 테스트가 중간에 실패했더라도 새 계정과 새 센터를 사용해 결과를 분리한다.
+$runId = [guid]::NewGuid().ToString('N').Substring(0,12)
+$password = [guid]::NewGuid().ToString('N') + 'Aa2!'
+function Invoke-GymanLocalSql([string]$Sql) {
+  $Sql | docker exec -i supabase_db_gyman-webcheck psql -X -q -v ON_ERROR_STOP=1 -U postgres
+  if ($LASTEXITCODE -ne 0) { throw '로컬 테스트 DB 검증 실패' }
+}
+
+foreach ($role in 'coach','other') {
+  $email = "gyman-$runId-$role@example.com"
+  $user = Invoke-RestMethod -Method Post -Uri "$($local.API_URL)/auth/v1/signup" `
+    -Headers @{apikey=$local.ANON_KEY} -ContentType 'application/json' `
+    -Body (@{email=$email; password=$password} | ConvertTo-Json)
+  $id = [guid]$user.user.id
+  $center = [guid]::NewGuid()
+  Invoke-GymanLocalSql @"
+    BEGIN;
+    INSERT INTO public.centers(id,name) VALUES ('$center','웹 검증 $role');
+    INSERT INTO public.admin_profiles(user_id,center_id,name) VALUES ('$id','$center','관리자');
+    INSERT INTO public.trainer_profiles(user_id,center_id,name) VALUES ('$id','$center','트레이너');
+    INSERT INTO public.member_profiles(name,center_id,created_by_trainer_id)
+    VALUES ('이전 회원','$center','$id');
+    COMMIT;
+"@
+}
+
+# 브라우저에는 공개용 로컬 키와 이번에 발급한 일회용 가상 계정 정보만 필요하다.
+flutter test --no-pub --platform chrome --reporter expanded test/web_supabase.dart `
+  "--dart-define=LOCAL_ANON_KEY=$($local.ANON_KEY)" `
+  "--dart-define=LOCAL_PASSWORD=$password" "--dart-define=LOCAL_RUN=$runId"
+if ($LASTEXITCODE -ne 0) { throw '웹 통합 테스트 실패' }
+
+# RLS로 가려져 빈 목록이 되는 경우와 실제 삭제를 구분하기 위해 관리자 권한으로 대조한다.
+Invoke-GymanLocalSql @"
+DO `$`$
+DECLARE
+  old_id uuid;
+BEGIN
+  SELECT deleted_user_id INTO STRICT old_id FROM public.account_deletion_logs
+    WHERE reason='web-$runId' AND role='member';
+  IF EXISTS (SELECT 1 FROM auth.users WHERE id=old_id OR email='gyman-$runId-one@example.com')
+    OR EXISTS (SELECT 1 FROM storage.objects WHERE bucket_id='chat-images' AND name LIKE old_id::text || '/%')
+    OR EXISTS (SELECT 1 FROM public.messages WHERE old_id IN (sender_id,receiver_id))
+    OR EXISTS (SELECT 1 FROM public.user_consents WHERE user_id=old_id)
+    OR EXISTS (SELECT 1 FROM public.self_workout_logs w JOIN public.member_profiles m ON m.id=w.member_id
+                JOIN auth.users t ON t.id=m.created_by_trainer_id WHERE t.email='gyman-$runId-coach@example.com')
+  THEN RAISE EXCEPTION '탈퇴한 계정 또는 회원 작성 자료가 남아 있습니다.'; END IF;
+END;
+`$`$;
+"@
+Write-Output '웹 통합 테스트 및 탈퇴 후 서버 데이터 검증 통과'

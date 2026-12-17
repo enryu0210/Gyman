@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../legal/legal_content.dart';
 import '../settings/settings_providers.dart';
 import 'auth_providers.dart';
 
@@ -30,17 +31,8 @@ class _ClaimMemberScreenState extends ConsumerState<ClaimMemberScreen> {
   bool _busy = false;
   String? _error;
 
-  @override
-  void initState() {
-    super.initState();
-    // 소셜 가입자는 login_screen 의 동의 체크박스 흐름을 타지 않는다(버튼=동의 간주).
-    // 세션이 생긴 뒤 첫 착지 화면인 여기서 동의 기록을 보장한다. recordConsent 는
-    // upsert(멱등)라 이메일 가입자가 거쳐도 중복 무해하고, 실패해도 예외를 삼켜
-    // 연결 흐름을 막지 않는다. (동의 자체는 가입 시점에 이미 게이트됨)
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(settingsRepositoryProvider).recordConsent();
-    });
-  }
+  // 메일 인증을 거친 가입자는 세션이 생긴 뒤에 선택을 확인한다.
+  bool _sensitiveAgreed = false;
 
   @override
   void dispose() {
@@ -49,6 +41,7 @@ class _ClaimMemberScreenState extends ConsumerState<ClaimMemberScreen> {
   }
 
   Future<void> _claim() async {
+    if (_busy) return;
     final code = _codeCtrl.text.trim();
     if (code.isEmpty) {
       setState(() => _error = '초대 코드를 입력해 주세요.');
@@ -60,16 +53,27 @@ class _ClaimMemberScreenState extends ConsumerState<ClaimMemberScreen> {
       _error = null;
     });
     try {
-      final memberId =
-          await ref.read(roleRepositoryProvider).claimMemberProfile(code);
+      final auth = ref.read(authRepositoryProvider);
+      final user = auth.currentUser;
+      final isEmail = user?.appMetadata['provider'] == 'email';
+      // 화면을 열기만 해서는 동의를 기록하지 않는다. 소셜 경로는 기존 선택을 보존한다.
+      await ref
+          .read(settingsRepositoryProvider)
+          .recordConsent(
+            sensitiveAgreed: isEmail && _sensitiveAgreed ? true : null,
+          );
+      if (!mounted || user == null || auth.currentUser?.id != user.id) return;
+      final memberId = await ref
+          .read(roleRepositoryProvider)
+          .claimMemberProfile(code);
       if (memberId == null) {
         if (!mounted) return;
         setState(() => _error = '코드가 올바르지 않거나 이미 사용된 코드입니다.');
         return;
       }
       // 연결 성공 → 역할 재판정 → 라우터가 /member/home 으로 redirect.
-      ref.invalidate(currentRoleProvider);
       if (!mounted) return;
+      ref.invalidate(currentRoleInfoProvider);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(const SnackBar(content: Text('계정이 연결되었습니다.')));
@@ -84,6 +88,8 @@ class _ClaimMemberScreenState extends ConsumerState<ClaimMemberScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final user = ref.watch(authStateProvider).valueOrNull;
+    final isEmail = user?.appMetadata['provider'] == 'email';
 
     return Scaffold(
       appBar: AppBar(
@@ -117,8 +123,8 @@ class _ClaimMemberScreenState extends ConsumerState<ClaimMemberScreen> {
                   Text(
                     '담당 트레이너에게 받은 초대 코드를 입력하면\n내 PT 정보와 연결됩니다.',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
+                      color: colors.onSurfaceVariant,
+                    ),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 24),
@@ -136,12 +142,21 @@ class _ClaimMemberScreenState extends ConsumerState<ClaimMemberScreen> {
                       prefixIcon: Icon(Icons.vpn_key_outlined),
                     ),
                   ),
+                  if (isEmail)
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: _sensitiveAgreed,
+                      title: const Text('[선택] 건강정보(민감정보) 처리 동의'),
+                      subtitle: const Text(kSensitiveConsentSummary),
+                      onChanged: _busy
+                          ? null
+                          : (value) => setState(
+                              () => _sensitiveAgreed = value ?? false,
+                            ),
+                    ),
                   if (_error != null) ...[
                     const SizedBox(height: 8),
-                    Text(
-                      _error!,
-                      style: TextStyle(color: colors.error),
-                    ),
+                    Text(_error!, style: TextStyle(color: colors.error)),
                   ],
                   const SizedBox(height: 20),
                   FilledButton(
@@ -161,8 +176,8 @@ class _ClaimMemberScreenState extends ConsumerState<ClaimMemberScreen> {
                   Text(
                     '코드가 없으신가요? 담당 트레이너에게 문의해 주세요.',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
+                      color: colors.onSurfaceVariant,
+                    ),
                     textAlign: TextAlign.center,
                   ),
                 ],

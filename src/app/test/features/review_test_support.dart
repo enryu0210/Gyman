@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -18,6 +19,8 @@ const _export = bool.fromEnvironment('EXPORT_REVIEW');
 
 // 테스트 기본 글꼴로는 한글 줄바꿈과 두 톤 아이콘의 앞뒤 도형을 검증할 수 없다.
 Future<void> loadReviewFonts() async {
+  // 웹 테스트는 브라우저의 글꼴 로더를 사용한다. 호스트용 FontLoader는 완료되지 않는다.
+  if (kIsWeb) return;
   for (final entry in {
     'Pretendard': 'assets/fonts/PretendardVariable.ttf',
     'MaterialIcons': 'fonts/MaterialIcons-Regular.otf',
