@@ -35,6 +35,15 @@ final supabaseClientProvider = Provider<SupabaseClient>((ref) {
   return Supabase.instance.client;
 });
 
+/// 화면이 바뀌는 중 로그아웃해도 담당자 조건이 빠진 채로 전체 센터를 조회하면 안 된다.
+extension SignedInAccount on SupabaseClient {
+  String get signedInUserId {
+    final id = auth.currentUser?.id;
+    if (id == null) throw StateError('로그인이 필요합니다.');
+    return id;
+  }
+}
+
 /// 현재 로그인된 사용자(User?) 스트림 — auth 상태 변경에 자동 반응.
 ///
 /// 사용 예:

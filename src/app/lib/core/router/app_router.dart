@@ -39,6 +39,7 @@ import 'auth_redirect.dart';
 import '../theme/app_theme.dart';
 import '../../features/admin/center/center_settings_screen.dart';
 import '../../features/admin/dashboard/admin_dashboard_screen.dart';
+import '../../features/admin/handover/handover_screen.dart';
 import '../../features/admin/support/support_inbox_screen.dart';
 import '../../features/auth/auth_providers.dart';
 import '../../features/auth/claim_member_screen.dart';
@@ -286,6 +287,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         // 관리자 대시보드 (C1) — Phase 3.1-B. 역할 admin 만 진입(아래 redirect).
         path: '/admin/dashboard',
         builder: (context, state) => const AdminDashboardScreen(),
+      ),
+      GoRoute(
+        // 운영 전용 계정은 기존 관리자 경로 검사에서 문의함으로 돌아간다.
+        path: '/admin/handovers',
+        builder: (context, state) => const HandoverScreen(),
       ),
       GoRoute(
         // 센터 설정 (C2) — Phase 3.2. 규정 + PT 규정 FAQ 관리. 대시보드에서 push.

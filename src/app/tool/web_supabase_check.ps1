@@ -22,12 +22,20 @@ function Invoke-GymanLocalSql([string]$Sql) {
   if ($LASTEXITCODE -ne 0) { throw '로컬 테스트 DB 검증 실패' }
 }
 
-foreach ($role in 'coach','other','operator') {
+foreach ($role in 'coach','other','operator','successor') {
   $email = "gyman-$runId-$role@example.com"
   $user = Invoke-RestMethod -Method Post -Uri "$($local.API_URL)/auth/v1/signup" `
     -Headers @{apikey=$local.ANON_KEY} -ContentType 'application/json' `
     -Body (@{email=$email; password=$password} | ConvertTo-Json)
   $id = [guid]$user.user.id
+  # 기존 센터와 소속은 같지만 관리자 권한이 없는 새 담당자로 인수인계를 검증한다.
+  if ($role -eq 'successor') {
+    Invoke-GymanLocalSql @"
+      INSERT INTO public.trainer_profiles(user_id,center_id,name)
+      VALUES ('$id','$homeCenter','새 담당자');
+"@
+    continue
+  }
   # 이 계정은 격리 서버에만 만든다. 센터 또는 트레이너 권한을 함께 부여하지 않는다.
   if ($role -eq 'operator') {
     Invoke-GymanLocalSql @"
@@ -37,6 +45,7 @@ foreach ($role in 'coach','other','operator') {
     continue
   }
   $center = [guid]::NewGuid()
+  if ($role -eq 'coach') { $homeCenter = $center }
   Invoke-GymanLocalSql @"
     BEGIN;
     INSERT INTO public.centers(id,name) VALUES ('$center','웹 검증 $role');

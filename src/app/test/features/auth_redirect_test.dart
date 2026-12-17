@@ -49,6 +49,7 @@ void main() {
       '/login',
       '/admin/dashboard',
       '/admin/center',
+      '/admin/handovers',
       '/member/home',
     ]) {
       expect(operatorRoute(path), '/admin/support');

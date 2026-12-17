@@ -4,16 +4,7 @@
 ///   본 repository의 모든 메서드는 *현재 로그인한 트레이너* 시점에서
 ///   본인 담당 회원만 다룬다. RLS 정책 `member_by_trainer` 가 1차 방어.
 ///
-/// **읽기 정책 (`listForCurrentTrainer`)**
-///   - `member_by_trainer` RLS는 "트레이너 + 활성 계약 보유 회원" 만 노출
-///   - 베타 단계엔 *계약 없는 회원* 도 표시해야 함 (계약은 1.3에서 등록)
-///   - 따라서 본 메서드는 **회원이 본 트레이너의 어떤 데이터와 연결됐는가** 가
-///     보장된 상태가 아니다 → 정책 추가 옵션을 1.3에서 검토 (예: created_by_trainer_id)
-///   - 임시: 트레이너가 본인이 작성한 member_notes나 pt_contracts가 있는 회원만 뜸.
-///     **본 단계엔 이 한계를 받아들이고, "회원 등록 후 곧바로 계약 등록" UX로 우회한다.**
-///
-/// 참고: docs/data_model.md §3.2 member_by_trainer 정책,
-///       src/supabase/migrations/0013_member_profiles_offline_support.sql.
+/// 겸직 관리자도 트레이너 화면에서는 본인의 담당 회원만 보도록 0049의 뷰를 사용한다.
 library;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -168,16 +159,11 @@ class MemberRepository {
 
   /// 현재 로그인된 트레이너가 볼 수 있는 회원 목록.
   ///
-  /// RLS `member_by_trainer` (0014 갱신본) 가 노출하는 회원:
-  ///   - 본인이 등록한 회원 (created_by_trainer_id = auth.uid())
-  ///   - 본인이 계약을 가진 회원 (인수인계 시나리오 포함)
-  ///
-  /// soft delete된 회원은 제외. 이름순 정렬.
+  /// 계약 전에는 최초 등록자가 담당한다. 인수인계 후에는 새 담당자로 교체된다.
   Future<List<Member>> listForCurrentTrainer() async {
     final rows = await _client
-        .from(_table)
+        .from('v_trainer_members')
         .select()
-        .filter('deleted_at', 'is', null)
         .order('name');
     return (rows as List)
         .cast<Map<String, dynamic>>()
@@ -191,7 +177,7 @@ class MemberRepository {
   ///   - id: gen_random_uuid()
   ///   - user_id: NULL (앱 미가입 상태로 시작 — 초대 코드 연결 RPC로 추후 매핑)
   ///   - created_by_trainer_id: auth.uid() (현재 로그인 트레이너 ID)
-  ///     → 본인이 만든 회원은 RLS member_by_trainer로 항상 조회 가능
+  ///     → 인수인계 이후에도 등록자 이력은 유지한다.
   Future<Member> addMember(NewMemberInput input) async {
     final row = await _client
         .from(_table)
@@ -231,10 +217,9 @@ class MemberRepository {
   /// "회원을 찾을 수 없습니다" 안내. PostgrestException은 그대로 위로 던진다.
   Future<Member?> findById(String memberId) async {
     final row = await _client
-        .from(_table)
+        .from('v_trainer_members')
         .select()
         .eq('id', memberId)
-        .filter('deleted_at', 'is', null)
         .maybeSingle();
     if (row == null) return null;
     return _fromRow(row);
@@ -243,7 +228,7 @@ class MemberRepository {
   /// 회원 정보 수정. UPDATE 후 RETURNING 결과를 Member 로 반환.
   ///
   /// user_id / created_by_trainer_id / center_id 등은 본 메서드에서 건드리지 않음.
-  /// (매핑은 초대 코드 연결 RPC, 인수인계는 별도 마이그레이션 시점에 처리)
+  /// (매핑은 초대 코드 연결 RPC, 담당 변경은 인수인계 RPC에서 처리한다.)
   Future<Member> updateMember(
     String memberId,
     UpdateMemberInput input,

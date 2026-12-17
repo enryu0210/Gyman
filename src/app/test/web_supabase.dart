@@ -18,6 +18,7 @@ import 'package:gyman/features/trainer/session_log/session_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'features/center_web_check.dart';
+import 'features/handover_web_check.dart';
 
 // Supabase는 호스트 첫 부분이 같으면 브라우저 탭 간에 로그인 세션을 공유한다.
 // 서로 다른 브라우저를 재현하려고 각 계정에 독립된 루프백 호스트를 쓴다.
@@ -224,6 +225,7 @@ Future<void> _checkBookings(
       scheduledAt: bookingStart(day, 900),
       exercises: const [],
       condition: 'good',
+      nextMemo: '다음 수업 전용 메모',
     ),
   );
   expect((await a.listBookableContracts()).single.remainingSessions, 9);
@@ -374,6 +376,12 @@ void main() {
         message: _run,
       );
       await _checkBookings(coach, first, second);
+      await checkHandover(
+        coach: coach,
+        successor: await _login('successor'),
+        member: first,
+        profileId: profiles.first.id,
+      );
       await _checkDeletion(
         coach,
         first,

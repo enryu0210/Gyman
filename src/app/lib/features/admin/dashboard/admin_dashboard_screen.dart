@@ -60,6 +60,13 @@ class AdminDashboardScreen extends ConsumerWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
             children: [
+              // 계약 전 회원도 인계 대상이므로 대시보드가 비어 있을 때도 진입할 수 있다.
+              OutlinedButton.icon(
+                onPressed: () => context.push('/admin/handovers'),
+                icon: const Icon(Icons.swap_horiz_rounded),
+                label: const Text('회원 인수인계'),
+              ),
+              const SizedBox(height: 16),
               _SummarySection(summary: data.summary),
               const SizedBox(height: 24),
               _TrainerSection(stats: data.trainerStats),
@@ -245,6 +252,7 @@ class _TrainerSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const _SectionTitle('트레이너별 성과'),
+        const Text('계약과 매출은 현재 담당자 기준입니다.'),
         const SizedBox(height: 8),
         if (stats.isEmpty)
           const _MutedRow('등록된 트레이너 계약이 없습니다.')
