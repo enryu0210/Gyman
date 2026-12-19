@@ -17,15 +17,46 @@ class SupportInboxScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final scope = ref.watch(supportScopeProvider);
+    if (scope == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('문의함')),
+        body: const AppEmptyView(
+          icon: Icons.lock_outline,
+          message: '현재 계정의 문의함 접근 권한을 확인할 수 없습니다.',
+        ),
+      );
+    }
     final async = ref.watch(supportInquiriesProvider);
+    ref.listen(markInquiryHandledControllerProvider, (_, next) {
+      if (!next.hasError) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('처리 상태를 저장하지 못했습니다. 목록을 다시 확인해 주세요.')),
+      );
+    });
+
+    void refresh() {
+      ref.invalidate(supportInquiriesProvider);
+      ref.invalidate(openInquiryCountProvider);
+    }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('문의함')),
+      appBar: AppBar(
+        title: Text(scope.isServiceOperator ? '전체 문의함' : '센터 문의함'),
+        actions: [
+          IconButton(
+            tooltip: '새로고침',
+            icon: const Icon(Icons.refresh),
+            onPressed: refresh,
+          ),
+        ],
+      ),
       body: async.when(
+        skipLoadingOnRefresh: false,
         loading: () => const AppLoadingView(),
         error: (e, _) => AppErrorView(
           message: '문의를 불러오지 못했습니다.\n잠시 후 다시 시도해 주세요.',
-          onRetry: () => ref.invalidate(supportInquiriesProvider),
+          onRetry: refresh,
         ),
         data: (items) {
           if (items.isEmpty) {
@@ -35,12 +66,13 @@ class SupportInboxScreen extends ConsumerWidget {
             );
           }
           return RefreshIndicator(
-            onRefresh: () async => ref.invalidate(supportInquiriesProvider),
+            onRefresh: () async => refresh(),
             child: ListView.separated(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
               itemCount: items.length,
               separatorBuilder: (_, _) => const SizedBox(height: 12),
-              itemBuilder: (context, i) => _InquiryCard(item: items[i]),
+              itemBuilder: (context, i) =>
+                  _InquiryCard(item: items[i], scope: scope),
             ),
           );
         },
@@ -50,8 +82,9 @@ class SupportInboxScreen extends ConsumerWidget {
 }
 
 class _InquiryCard extends ConsumerWidget {
-  const _InquiryCard({required this.item});
+  const _InquiryCard({required this.item, required this.scope});
   final SupportInquiry item;
+  final SupportScope scope;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -105,8 +138,10 @@ class _InquiryCard extends ConsumerWidget {
                     onPressed: busy
                         ? null
                         : () => ref
-                            .read(markInquiryHandledControllerProvider.notifier)
-                            .markHandled(item.id),
+                              .read(
+                                markInquiryHandledControllerProvider.notifier,
+                              )
+                              .markHandled(item.id, scope),
                     icon: const Icon(Icons.check, size: 18),
                     label: const Text('처리완료'),
                   ),
@@ -154,4 +189,3 @@ class _StatusChip extends StatelessWidget {
     );
   }
 }
-

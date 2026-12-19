@@ -26,12 +26,8 @@ class InquiryController extends AutoDisposeAsyncNotifier<void> {
 
   Future<void> submit(String message) async {
     state = const AsyncLoading();
-    // 작성 시점 역할 라벨(참고용) — 실패해도 문의는 보냄.
-    final role = await ref.read(currentRoleProvider.future);
     state = await AsyncValue.guard(() async {
-      await ref
-          .read(settingsRepositoryProvider)
-          .submitInquiry(message: message, role: role?.name);
+      await ref.read(settingsRepositoryProvider).submitInquiry(message: message);
     });
   }
 }

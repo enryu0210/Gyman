@@ -123,6 +123,7 @@ List<Override> samples({
       (ref) async => UserRoleInfo(
         role: role,
         isAdmin: isAdmin,
+        adminCenterId: isAdmin ? 'studio' : null,
         resolvedForUserId: 'sample',
       ),
     ),

@@ -4,7 +4,7 @@
 > **왜 그렇게 됐는지(과정·대안 비교)는 여기 없다** — git 이력과 각 원본 설계 문서에 있다(§5).
 > 앞으로 할 일은 여기 없다 → `docs/develop_plan.md`.
 >
-> 최종 갱신: 2026-12-15 (요일별 근무표와 회원 예약 가능 시간 조회)
+> 최종 갱신: 2026-12-19 (관리자 문의함의 센터별 열람·처리)
 
 ---
 
@@ -46,7 +46,7 @@
 |---|---|
 | 대시보드 (매출·재등록·노쇼율·만료 임박) | `features/admin/dashboard/` |
 | 센터 규정 + PT FAQ 관리 | `features/admin/center/` |
-| 인앱 문의함 | `features/admin/support/` |
+| [센터별 문의함](support_inbox.md)과 미처리 배지 | `features/admin/support/` |
 
 ### 전 역할
 설정·약관/동의·익명화 탈퇴(`features/settings/`, `features/legal/`), 소셜 로그인(카카오·구글)·비밀번호 재설정.
@@ -55,7 +55,7 @@
 
 ## 2. 백엔드 자산
 
-- **마이그레이션 `0001~0045`** — 개발 DB 적용 완료(0043~0045는 2026-12-15). 목록·역할은 `src/supabase/migrations/README.md`(정본).
+- 이 브랜치는 **마이그레이션 `0001~0046`**을 포함한다. 2026-12-19 개발 DB에서 0046의 문의함 정책을 확인했다. [목록과 적용 방법](../src/supabase/migrations/README.md)
 - **Edge Function 6종** — `generate-message-draft` / `generate-memo-draft` / `generate-renewal-pitch` / `generate-coaching-draft` / `delete-account` / `health`. 전부 배포·시크릿 설정 완료(`generate-coaching-draft`: 2026-10-05).
 - **Storage 버킷 3종** (전부 비공개 + 단기 서명 URL):
   | 버킷 | 용도 | object key 첫 세그먼트(=권한 키) |
@@ -72,7 +72,7 @@
 완료된 작업이 남긴 규칙들. **앞으로 코드를 만질 때 여기에 어긋나면 그건 버그다.**
 
 ### 3.1 가시성 — 이 제품의 핵심 요구사항
-- **트레이너 전용 메모는 회원이 절대 못 본다.** RLS `notes_member_deny` + `visibility='trainer_only'` 이중.
+- **트레이너 전용 메모는 작성한 트레이너만 본다.** 0046에서 다른 트레이너도 허용하던 `notes_member_deny`를 제거하고 `notes_owner_rw`를 유지한다.
 - **AI 안내 메시지는 `status='sent'` 만 회원 노출.** `draft → approved → sent` 게이트. 수정하면 `approved_at=null` 로 되돌아가 재검수를 강제한다.
 - **AI 체형분석은 `trainer_comment` 가 채워져야만 회원 노출.** RLS + 앱 `BodyAssessment.isVisibleToMember` 이중.
 - **PG RLS 는 행 단위라 컬럼을 못 가린다** → 회원에게 숨길 컬럼은 **SELECT 목록에서 빼는 것**이 유일한 수단.

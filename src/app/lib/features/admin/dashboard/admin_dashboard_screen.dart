@@ -83,7 +83,8 @@ class _SupportInboxButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final count = ref.watch(openInquiryCountProvider).value ?? 0;
+    if (ref.watch(supportScopeProvider) == null) return const SizedBox.shrink();
+    final count = ref.watch(openInquiryCountProvider).asData?.value ?? 0;
     return Stack(
       alignment: Alignment.center,
       children: [

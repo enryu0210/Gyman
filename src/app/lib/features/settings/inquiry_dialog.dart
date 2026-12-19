@@ -1,7 +1,7 @@
 /// 문의 작성 다이얼로그.
 ///
 /// 진입점: `Future<bool?> showInquiryDialog(context)` — 전송 성공 시 true 반환.
-/// 운영자(관리자)가 문의함에서 확인한다(support_inquiries, 0033).
+/// 접수 시점의 소속과 열람 범위는 서버가 결정한다(0046).
 library;
 
 import 'package:flutter/material.dart';
@@ -56,12 +56,14 @@ class _InquiryDialogState extends ConsumerState<_InquiryDialog> {
 
     return AlertDialog(
       title: const Text('문의하기'),
+      scrollable: true,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '불편한 점이나 궁금한 점을 남겨 주세요. 운영자가 확인 후 처리합니다.',
+            '접수 당시 소속 센터 관리자와 서비스 운영자가 확인할 수 있어요. '
+            '센터 연결 전 문의는 서비스 운영자만 처리할 수 있어요.',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),

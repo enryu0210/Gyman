@@ -1,22 +1,20 @@
 /// 사용자 역할 판정 repository.
 ///
 /// **판정 로직:**
-///   본인이 `trainer_profiles` 행을 가지면 [UserRole.trainer]
-///   아니면 `member_profiles` 행을 가지면 [UserRole.member]
-///   둘 다 없으면 null (계정만 있고 프로필 미생성 상태)
+///   활성 프로필 중 트레이너, 관리자, 회원 순으로 주 역할을 정한다.
+///   관리 센터와 서비스 운영 권한은 주 역할에 관계없이 관리자 프로필에서 확인한다.
+///   활성 프로필이 없으면 null (계정만 있고 프로필 미생성 상태)
 ///
 /// **왜 클라이언트에서 판정하나:**
 ///   - DB `current_user_role()` 함수와 동일 로직을 RPC로 호출할 수도 있지만,
 ///     라운드트립 1회로 충분하고 RLS가 본인 row만 보여주므로 안전
-///   - 추후 admin_profiles 추가 시 우선순위 정의도 한 곳에 모음
 ///
 /// **RLS 의존성:**
 ///   trainer_profiles의 `trainer_self_rw` 정책이 본인 row만 노출하므로
 ///   `SELECT user_id ... WHERE user_id = auth.uid()` 가 0행 또는 1행을 반환한다.
 ///   따라서 maybeSingle 사용으로 충분.
 ///
-/// 참고: docs/data_model.md §3.1 current_user_role() 함수,
-///       src/supabase/migrations/0010_rls_policies.sql trainer_self_rw, member_self_rw.
+/// 참고: 0029의 current_user_role()과 0046의 센터별 접근 정책.
 library;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -70,14 +68,19 @@ class RoleRepository {
   Future<UserRoleInfo> _fetchRoleInfoOnce(String userId) async {
     try {
       // 세 프로필 존재 여부를 동시에 조회 — 같은 시점/같은 JWT 로 일관 판정.
-      final results = await Future.wait([
-        _existsProfile('trainer_profiles', userId),
-        _existsProfile('admin_profiles', userId),
-        _existsProfile('member_profiles', userId),
+      final results = await Future.wait<Map<String, dynamic>?>([
+        _profile('trainer_profiles', userId),
+        _profile(
+          'admin_profiles',
+          userId,
+          fields: 'center_id,is_service_operator',
+        ),
+        _profile('member_profiles', userId),
       ]);
-      final hasTrainer = results[0];
-      final isAdmin = results[1];
-      final hasMember = results[2];
+      final hasTrainer = results[0] != null;
+      final admin = results[1];
+      final isAdmin = admin != null;
+      final hasMember = results[2] != null;
 
       // 우선순위: trainer > admin > member (한 사람이 여러 프로필이면 상위 역할).
       final role = hasTrainer
@@ -88,7 +91,12 @@ class RoleRepository {
                   ? UserRole.member
                   : null;
 
-      return UserRoleInfo(role: role, isAdmin: isAdmin);
+      return UserRoleInfo(
+        role: role,
+        isAdmin: isAdmin,
+        adminCenterId: admin?['center_id'] as String?,
+        isServiceOperator: admin?['is_service_operator'] == true,
+      );
     } catch (_) {
       // 토큰 부착 직전의 *일시적* 401/네트워크 오류를 "영구 미연결"로 오판하지
       // 않도록 none 으로 흡수 → resolveRoleWithRetry 가 다음 시도로 넘어간다.
@@ -97,14 +105,18 @@ class RoleRepository {
     }
   }
 
-  /// 해당 프로필 테이블에 본인 row 가 있는지(RLS 로 본인 1행만 조회).
-  Future<bool> _existsProfile(String table, String userId) async {
-    final row = await _client
+  /// 해제된 관리자도 본인 프로필 행은 읽을 수 있으므로 활성 여부까지 확인한다.
+  Future<Map<String, dynamic>?> _profile(
+    String table,
+    String userId, {
+    String fields = 'user_id',
+  }) async {
+    return _client
         .from(table)
-        .select('user_id')
+        .select(fields)
         .eq('user_id', userId)
+        .isFilter('deleted_at', null)
         .maybeSingle();
-    return row != null;
   }
 
   /// 가입 전 초대 코드 유효성 검증 (미사용 코드가 존재하는가).
@@ -175,6 +187,9 @@ class UserRoleInfo {
 
   /// admin_profiles 보유 여부(겸직 포함). role 이 trainer 여도 true 일 수 있다.
   final bool isAdmin;
+  // 겸직자의 수업 센터와 관리 센터가 다를 수 있어 관리자 프로필에서만 읽는다.
+  final String? adminCenterId;
+  final bool isServiceOperator;
 
   /// 이 판정이 **어떤 user 를 대상으로 확정됐는지**. null = 아직 특정 사용자에
   /// 대해 확정 안 된 기본값(미로그인 또는 로그인 직후 이전 값).
@@ -187,6 +202,8 @@ class UserRoleInfo {
   const UserRoleInfo({
     required this.role,
     required this.isAdmin,
+    this.adminCenterId,
+    this.isServiceOperator = false,
     this.resolvedForUserId,
   });
 
@@ -198,6 +215,8 @@ class UserRoleInfo {
   UserRoleInfo forUser(String userId) => UserRoleInfo(
         role: role,
         isAdmin: isAdmin,
+        adminCenterId: adminCenterId,
+        isServiceOperator: isServiceOperator,
         resolvedForUserId: userId,
       );
 }

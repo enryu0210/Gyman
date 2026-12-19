@@ -28,8 +28,8 @@ class SettingsRepository {
 
   /// 앱 내 문의 전송 — support_inquiries 에 본인 명의로 적재(RLS).
   ///
-  /// 운영자(관리자)가 문의함에서 확인한다. [role] 은 작성 시점 역할 라벨(참고용).
-  Future<void> submitInquiry({required String message, String? role}) async {
+  /// 0046에서 접수 당시 인증 계정의 역할과 센터를 결정하므로 앱은 둘 다 보내지 않는다.
+  Future<void> submitInquiry({required String message}) async {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) throw const SettingsFailure('로그인이 필요합니다.');
     final trimmed = message.trim();
@@ -38,7 +38,6 @@ class SettingsRepository {
     try {
       await _client.from('support_inquiries').insert({
         'user_id': uid,
-        'role': role,
         'message': trimmed,
         'app_version': kAppVersion,
       });
