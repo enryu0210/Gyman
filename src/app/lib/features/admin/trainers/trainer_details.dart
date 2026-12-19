@@ -129,6 +129,13 @@ class _TrainerDetailsState extends ConsumerState<TrainerDetails> {
                       ),
                     ),
                 const Divider(height: 28),
+                // 유효 계약이 없어도 미계약 회원의 담당자를 바꿀 수 있다.
+                FilledButton.tonalIcon(
+                  onPressed: () => Navigator.pop(context, true),
+                  icon: const Icon(Icons.swap_horiz_rounded),
+                  label: const Text('담당 회원 인수인계'),
+                ),
+                const SizedBox(height: 8),
                 if (trainer.pauseBlock case final reason?)
                   Text(reason, style: theme.textTheme.bodySmall)
                 else

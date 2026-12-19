@@ -45,6 +45,7 @@ import '../theme/app_theme.dart';
 import '../../features/admin/center/center_settings_screen.dart';
 import '../../features/admin/dashboard/admin_dashboard_screen.dart';
 import '../../features/admin/trainers/center_trainers_screen.dart';
+import '../../features/admin/handover/handover_screen.dart';
 import '../../features/admin/support/support_inbox_screen.dart';
 import '../../features/auth/auth_providers.dart';
 import '../../features/auth/claim_member_screen.dart';
@@ -312,16 +313,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             Theme(data: AppTheme.dark, child: const SelfLogScreen()),
       ),
       // 권한 판정 중에도 딥링크로 이전 사용자의 화면이 잠시 보이는 일을 막는다.
-      for (final page in const {
-        '/admin/dashboard': AdminDashboardScreen(),
-        '/admin/center': CenterSettingsScreen(),
-        '/admin/trainers': CenterTrainersScreen(),
-        '/admin/support': SupportInboxScreen(),
-        '/operator/dashboard': OperatorDashboard(),
-        '/operator/centers': OperatorCenters(),
-        '/operator/incidents': OperatorIncidents(),
-        '/operator/support': SupportInboxScreen(),
-        '/operator/deletions': DeletionReasonsScreen(),
+      for (final page in <String, Widget Function(GoRouterState)>{
+        '/admin/dashboard': (_) => const AdminDashboardScreen(),
+        '/admin/center': (_) => const CenterSettingsScreen(),
+        '/admin/trainers': (_) => const CenterTrainersScreen(),
+        '/admin/handover': (state) =>
+            HandoverScreen(trainerId: state.uri.queryParameters['trainer']),
+        '/admin/support': (_) => const SupportInboxScreen(),
+        '/operator/dashboard': (_) => const OperatorDashboard(),
+        '/operator/centers': (_) => const OperatorCenters(),
+        '/operator/incidents': (_) => const OperatorIncidents(),
+        '/operator/support': (_) => const SupportInboxScreen(),
+        '/operator/deletions': (_) => const DeletionReasonsScreen(),
       }.entries)
         GoRoute(
           path: page.key,
@@ -335,7 +338,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   body: Center(child: CircularProgressIndicator()),
                 );
               }
-              return KeyedSubtree(key: ValueKey(scope), child: page.value);
+              return KeyedSubtree(
+                key: ValueKey(scope),
+                child: page.value(state),
+              );
             },
           ),
         ),

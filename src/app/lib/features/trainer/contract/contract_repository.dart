@@ -15,6 +15,7 @@ library;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/supabase/supabase_client.dart';
 import '../../../domain/models/pt_contract.dart';
 
 /// 계약 추가 시 사용하는 입력 객체.
@@ -124,6 +125,8 @@ class ContractRepository {
     final rows = await _client
         .from(_table)
         .select()
+        // 겸직 관리자의 센터 전체 열람 권한과 실제 담당 계약을 구별한다.
+        .eq('trainer_id', _client.signedInUserId)
         .eq('member_id', memberId)
         .filter('deleted_at', 'is', null)
         .order('start_date', ascending: false);
@@ -141,6 +144,8 @@ class ContractRepository {
     final rows = await _client
         .from(_statusView)
         .select()
+        // 겸직 관리자의 센터 전체 열람 권한과 실제 담당 계약을 구별한다.
+        .eq('trainer_id', _client.signedInUserId)
         .eq('member_id', memberId)
         .order('start_date', ascending: false);
     return (rows as List)

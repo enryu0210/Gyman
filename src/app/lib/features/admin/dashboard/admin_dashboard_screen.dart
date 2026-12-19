@@ -61,12 +61,24 @@ class AdminDashboardScreen extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
             children: [
               Card(
-                child: ListTile(
-                  leading: const Icon(Icons.groups_outlined),
-                  title: const Text('트레이너 관리'),
-                  subtitle: const Text('초대 · 근무 시간 · 활동 상태'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => context.push('/admin/trainers'),
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.groups_outlined),
+                      title: const Text('트레이너 관리'),
+                      subtitle: const Text('초대 · 근무 시간 · 활동 상태'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => context.push('/admin/trainers'),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.swap_horiz_rounded),
+                      title: const Text('회원 인수인계'),
+                      subtitle: const Text('담당 변경 · 변경 이력'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => context.push('/admin/handover'),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 14),

@@ -19,6 +19,7 @@ library;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/supabase/supabase_client.dart';
 import '../../../domain/models/enums.dart';
 import '../../../domain/renewal_calculator.dart';
 
@@ -97,6 +98,8 @@ class RenewalAlertRepository {
           id, member_id, total_sessions, start_date, end_date,
           member_profiles!inner(id, name)
         ''')
+        // 인계 완료 후에는 새 담당자의 재등록 목록에만 남긴다.
+        .eq('trainer_id', _client.signedInUserId)
         .filter('deleted_at', 'is', null)
         .filter('member_profiles.deleted_at', 'is', null);
 

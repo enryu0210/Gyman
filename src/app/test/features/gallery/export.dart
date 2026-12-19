@@ -8,6 +8,9 @@ import '../review_test_support.dart';
 import 'capture.dart';
 import 'role_data.dart';
 import 'roster_data.dart';
+import 'handover_data.dart';
+import 'package:gyman/features/admin/handover/handover_providers.dart';
+import 'package:gyman/features/admin/handover/handover_repository.dart';
 import 'operator_data.dart';
 import 'invitation_data.dart';
 import 'trainer_data.dart';
@@ -221,6 +224,47 @@ void main() {
     await app.route('/settings');
     await app.tap('PT 수업 알림');
     await app.shot('14b-reminder');
+  });
+  testWidgets('센터 관리자 · 회원 인수인계와 일정 확인', (tester) async {
+    final app = Capture(tester, '08-handover');
+    final sample = SampleHandover();
+    await app.open([
+      ...rosterData(SampleRoster()),
+      handoverRepositoryProvider.overrideWithValue(sample),
+    ]);
+    await app.shot('01-dashboard');
+    await app.tap('회원 인수인계');
+    await app.shot('02-members');
+    await app.back();
+    await app.tap('트레이너 관리');
+    await app.tap('강현우');
+    await app.shot('03-trainer');
+    await app.tap('담당 회원 인수인계');
+    expect(find.text('박수진 · 2194'), findsNothing);
+    await app.shot('04-assigned');
+    await app.tap('김도윤 · 6301');
+    final selector = find.byType(DropdownButton<HandoverTrainer>);
+    await tester.tap(selector);
+    await app.settle();
+    await app.tap('이서연 · 7635');
+    expect(find.textContaining('다른 수업과 겹침'), findsOneWidget);
+    await app.shot('05-conflict');
+    await tester.tap(selector);
+    await app.settle();
+    await app.tap('한지우 · 1420');
+    await app.shot('06-confirm');
+    await app.tap('인수인계 확정');
+    expect(sample.transferred, isTrue);
+    expect(find.text('김도윤 · 6301'), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+    // 탭 내부의 이미 보이는 버튼은 상위 가로 스크롤 위치를 바꾸지 않고 누른다.
+    await app.settle();
+    await tester.tap(find.text('전체 회원 보기'));
+    await app.settle();
+    expect(find.text('김도윤 · 6301'), findsOneWidget);
+    await app.tap('변경 이력');
+    expect(find.text('강현우 → 한지우'), findsOneWidget);
+    await app.shot('07-history');
   });
   testWidgets('센터 관리자 · 소속 트레이너와 초대 관리', (tester) async {
     final app = Capture(tester, '07-trainers');

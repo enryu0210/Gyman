@@ -90,10 +90,12 @@ Future<T?> operatorDialog<T>(
   WidgetRef ref,
   Widget dialog, {
   bool forCenter = false,
+  bool barrierDismissible = true,
 }) {
   final scope = ref.read(managementScopeProvider);
   return showDialog<T>(
     context: context,
+    barrierDismissible: barrierDismissible,
     builder: (context) => Consumer(
       builder: (context, ref, _) {
         if (scope != null &&

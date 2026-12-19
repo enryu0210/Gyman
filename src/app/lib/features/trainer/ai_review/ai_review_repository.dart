@@ -1,19 +1,5 @@
-/// AI 검수 — 회원 안내 메시지(`outgoing_notifications`) read/write wrapper (Phase 1.9).
-///
-/// **범위 (1.9 검수 게이트):**
-///   본 단계는 "검수 게이트"만 다룬다 — 큐에 쌓인 메시지 초안(draft)을 트레이너가
-///   읽고 [approve]/[editContent]/[cancel] 하는 흐름. 초안을 만드는 두 경로가 있다:
-///     1) 비-AI 기본 템플릿: 0016 의 pre_session cron (이미 적재)
-///     2) AI 생성(AI-B): LLM Edge Function — 배포 파이프라인 준비 후 별도 진행
-///   본 repository 는 (1)/(2) 어느 쪽이 만든 draft 든 동일하게 검수한다.
-///
-/// **핵심 안전장치:**
-///   - status='sent' 로의 전이는 본 repository 가 하지 않는다(실발송 채널 없음).
-///   - 트레이너 승인 없이는 회원에게 안 감 — RLS(notif_member_read_sent_only) +
-///     CHECK(chk_sent_requires_approval) + 도메인 [NotificationStatus] 3중 방어.
-///
-/// 참고: docs/develop_plan.md §4 Phase 1.9, 와이어프레임 06_ai_review.md,
-///       src/supabase/migrations/0007_init_outgoing_notifications.sql.
+/// 회원 안내 검수와 앱 내 발송을 맡는다. 인계 전 열어 둔 화면에서 보낸 요청은
+/// 실제 변경 건수를 확인해야 잘못된 발송 성공 안내를 막을 수 있다.
 library;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -109,6 +95,11 @@ class MessageDraft {
   /// 발송 예정 시각.
   final DateTime scheduledFor;
 
+  // 전날 안내의 예정 시각은 실제 UTC 시점이다. 한국 시각으로 표시해 기기 설정에 따른 차이를 없앤다.
+  DateTime get displayTime => triggerType == 'pre_session'
+      ? scheduledFor.toUtc().add(const Duration(hours: 9))
+      : scheduledFor;
+
   final DateTime createdAt;
 
   const MessageDraft({
@@ -130,6 +121,13 @@ class MessageDraft {
 
 /// AI 초안 생성 결과 — 생성된 draft id + 본문(생성 즉시 화면에 보여주기 위함).
 typedef AiDraftResult = ({String draftId, String content});
+
+class ReviewChanged implements Exception {
+  const ReviewChanged();
+
+  @override
+  String toString() => '담당자나 수업, 안내 상태가 바뀌었습니다. 검수 목록을 다시 확인해 주세요.';
+}
 
 class AiReviewRepository {
   final SupabaseClient _client;
@@ -238,70 +236,53 @@ class AiReviewRepository {
   // 변경 — 검수 액션 (위 payload 를 실제 update 로 적용)
   // ---------------------------------------------------------------------
 
-  /// 발송 승인 — status='approved', approved_at=now.
-  Future<void> approve(String id) async {
-    await _client
-        .from(_table)
-        .update(approvePayload(DateTime.now()))
-        .eq('id', id);
-  }
-
-  /// 여러 건 일괄 승인 (와이어 6.1 "모두 발송 승인").
-  /// 빈 리스트면 호출하지 않음(상위에서 가드).
-  Future<void> approveMany(List<String> ids) async {
+  // 이미 처리된 행은 변경하지 않는다. 권한이 옮겨지면 서버가 오류 없이 0건을 돌려줄 수도 있다.
+  Future<void> _change(
+    List<String> ids,
+    Map<String, dynamic> payload, {
+    List<String> from = const ['draft', 'approved'],
+  }) async {
     if (ids.isEmpty) return;
-    await _client
-        .from(_table)
-        .update(approvePayload(DateTime.now()))
-        .inFilter('id', ids);
+    try {
+      final rows = await _client
+          .from(_table)
+          .update(payload)
+          .inFilter('id', ids)
+          .inFilter('status', from)
+          .select('id');
+      if (rows.length != ids.length) throw const ReviewChanged();
+    } on PostgrestException catch (error) {
+      if (error.code == 'PT409') throw const ReviewChanged();
+      rethrow;
+    }
   }
 
-  /// 보류/취소 — status='canceled'. 발송 큐에서 제외.
-  Future<void> cancel(String id) async {
-    await _client.from(_table).update(cancelPayload()).eq('id', id);
-  }
+  Future<void> approve(String id) => approveMany([id]);
 
-  /// 발송(앱 내 전달) — status='sent', sent_at=now, send_channel='in_app'.
-  ///
-  /// **승인된 건만 발송 가능:** DB CHECK(`chk_sent_requires_approval`)가
-  /// status='sent' 일 때 approved_at IS NOT NULL 을 요구한다. 따라서 호출 측은
-  /// approved 상태(approve 가 approved_at 을 채움)에서만 이 메서드를 부른다.
-  ///
-  /// **FCM 대신 in-app:** 별도 푸시 채널 없이, sent 로 전이되는 순간
-  /// 회원 측 RLS(`notif_member_read_sent_only`)가 해당 행을 노출 → 회원의
-  /// "받은 안내" 화면에서 바로 읽힌다. send_channel 로 전달 경로를 audit 에 남긴다.
-  Future<void> markSent(String id) async {
-    await _client
-        .from(_table)
-        .update(markSentPayload(DateTime.now()))
-        .eq('id', id);
-  }
+  Future<void> approveMany(List<String> ids) =>
+      _change(ids, approvePayload(DateTime.now()), from: const ['draft']);
 
-  /// 승인+발송 — draft 를 곧바로 sent 로(회원 "받은 안내"에 즉시 노출).
-  /// [approveAndSendPayload] 로 approved_at·sent_at 을 한 update 에 채운다.
-  Future<void> approveAndSend(String id) async {
-    await _client
-        .from(_table)
-        .update(approveAndSendPayload(DateTime.now()))
-        .eq('id', id);
-  }
+  Future<void> cancel(String id) => _change([id], cancelPayload());
 
-  /// 여러 건 일괄 승인+발송 ("모두 발송"). 빈 리스트면 상위에서 가드.
+  Future<void> markSent(String id) =>
+      _change([id], markSentPayload(DateTime.now()), from: const ['approved']);
+
+  Future<void> approveAndSend(String id) =>
+      _change([id], approveAndSendPayload(DateTime.now()), from: const ['draft']);
+
+  // 일괄 발송은 한 건이라도 이미 처리됐으면 서버가 전체를 취소한다.
   Future<void> approveAndSendMany(List<String> ids) async {
     if (ids.isEmpty) return;
-    await _client
-        .from(_table)
-        .update(approveAndSendPayload(DateTime.now()))
-        .inFilter('id', ids);
+    try {
+      await _client.rpc('send_reviewed_notices', params: {'p_ids': ids});
+    } on PostgrestException catch (error) {
+      if (error.code == 'PT409') throw const ReviewChanged();
+      rethrow;
+    }
   }
 
-  /// 내용 수정. **수정 시 항상 draft 로 되돌린다** (재검수 강제 — [editPayload]).
-  Future<void> editContent({
-    required String id,
-    required String content,
-  }) async {
-    await _client.from(_table).update(editPayload(content)).eq('id', id);
-  }
+  Future<void> editContent({required String id, required String content}) =>
+      _change([id], editPayload(content));
 
   // ---------------------------------------------------------------------
   // AI 초안 생성 (AI-B) — Edge Function 호출

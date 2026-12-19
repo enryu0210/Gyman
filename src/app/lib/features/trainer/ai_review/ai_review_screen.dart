@@ -142,6 +142,7 @@ class _MessageList extends ConsumerWidget {
     );
     if (ok != true) return;
 
+    if (!context.mounted) return;
     await ref.read(messageReviewControllerProvider.notifier).approveAndSendMany(
           drafts.map((m) => m.id).toList(growable: false),
         );
@@ -182,7 +183,7 @@ class _MessageCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).colorScheme;
-    final scheduled = DateFormat('M월 d일 HH:mm').format(draft.scheduledFor);
+    final scheduled = DateFormat('M월 d일 HH:mm').format(draft.displayTime);
     final isApproved = draft.status == NotificationStatus.approved;
 
     return Card(
@@ -297,7 +298,7 @@ class _EmptyView extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 32),
           child: Text(
-            '수업 전날 안내(0016 cron)나 AI 메시지 초안이 생기면 여기에 쌓입니다.',
+            '내일 확정된 수업의 안내는 매일 오전 9시에 준비됩니다. 검수 후 발송하면 회원이 앱에서 볼 수 있습니다.',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: colors.onSurfaceVariant,

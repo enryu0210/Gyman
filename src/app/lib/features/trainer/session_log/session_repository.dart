@@ -24,6 +24,7 @@ library;
 // SDK 의 인증 `Session` 을 가린다 (본 파일에서는 인증 세션을 안 쓰므로 안전).
 import 'package:supabase_flutter/supabase_flutter.dart' hide Session;
 
+import '../../../core/supabase/supabase_client.dart';
 import '../../../domain/deduction_rule.dart';
 import '../../../domain/models/enums.dart';
 import '../../../domain/models/session.dart';
@@ -218,6 +219,7 @@ class SessionRepository {
           pt_contracts!inner(member_id),
           session_records(*)
         ''')
+        .eq('pt_contracts.trainer_id', _client.signedInUserId)
         .eq('pt_contracts.member_id', memberId)
         .order('scheduled_at', ascending: false)
         .limit(limit);
@@ -243,7 +245,8 @@ class SessionRepository {
   Future<SessionWithRecord?> findById(String sessionId) async {
     final row = await _client
         .from(_sessionsTable)
-        .select('*, session_records(*)')
+        .select('*, session_records(*), pt_contracts!inner(trainer_id)')
+        .eq('pt_contracts.trainer_id', _client.signedInUserId)
         .eq('id', sessionId)
         .maybeSingle();
     if (row == null) return null;
@@ -522,7 +525,7 @@ class SessionRepository {
   /// 회원 이름이 카드에 필요해서 member_profiles 까지 inner join.
   /// pt_contracts → member_profiles 두 단계 — supabase select 표현으로:
   ///   `pt_contracts!inner(trainer_id, member_id, member_profiles!inner(name))`
-  /// RLS 가 본인 계약만 노출 — 다른 트레이너 데이터는 어차피 안 옴.
+  /// 센터 관리자 겸직 시에도 현재 담당 계약만 조회한다.
   ///
   /// 정렬: scheduled_at 오름차순 — 오늘이 위로.
   Future<List<TrainerBookingRow>> listForCurrentTrainerBetween({
@@ -535,10 +538,12 @@ class SessionRepository {
           id, contract_id, scheduled_at, status, recorded_at,
           recorded_by_trainer_id, status_memo, created_at,
           pt_contracts!inner(
-            id, member_id,
+            id, member_id, trainer_id,
             member_profiles!inner(id, name)
           )
         ''')
+        // 센터 관리자 겸직으로 읽을 수 있는 다른 담당자의 수업은 내 일정에 포함하지 않는다.
+        .eq('pt_contracts.trainer_id', _client.signedInUserId)
         .gte('scheduled_at', from.toIso8601String())
         .lt('scheduled_at', to.toIso8601String())
         .order('scheduled_at');
@@ -559,7 +564,7 @@ class SessionRepository {
   ///
   /// 회원이 신청한 예약은 미래 어느 날짜로든 잡힐 수 있어, 예약 화면의 날짜 범위
   /// chip 으로는 놓칠 수 있다. 그래서 신청은 범위와 별개로 한 곳에 모아 보여준다.
-  /// RLS(sessions_trainer_rw)가 본인 계약 수업만 노출하므로 다른 트레이너 신청은 안 옴.
+  /// 관리자 겸직 계정은 다른 트레이너의 신청을 제외한다.
   ///
   /// 정렬: 신청한 수업 일시 오름차순(가까운 일정 먼저).
   Future<List<TrainerBookingRow>> listPendingRequestsForCurrentTrainer() async {
@@ -569,10 +574,12 @@ class SessionRepository {
           id, contract_id, scheduled_at, status, recorded_at,
           recorded_by_trainer_id, status_memo, created_at,
           pt_contracts!inner(
-            id, member_id,
+            id, member_id, trainer_id,
             member_profiles!inner(id, name)
           )
         ''')
+        // 센터 관리자 겸직으로 읽을 수 있는 다른 담당자의 수업은 내 일정에 포함하지 않는다.
+        .eq('pt_contracts.trainer_id', _client.signedInUserId)
         .eq('status', _statusToDb(SessionStatus.requested))
         .order('scheduled_at');
 

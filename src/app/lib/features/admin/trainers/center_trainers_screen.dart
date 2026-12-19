@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/widgets/async_state_views.dart';
 import '../../auth/auth_providers.dart';
@@ -40,6 +41,28 @@ class _CenterTrainersScreenState extends ConsumerState<CenterTrainersScreen> {
     );
     // 초대 내역을 보는 사이 상대방이 수락했을 수 있다.
     if (mounted) ref.invalidate(trainerRosterProvider);
+  }
+
+  Future<void> _details(CenterTrainer trainer) async {
+    final scope = ref.read(managementScopeProvider);
+    final transfer = await operatorDialog<bool>(
+      context,
+      ref,
+      TrainerDetails(trainer: trainer),
+      forCenter: true,
+    );
+    if (!mounted ||
+        transfer != true ||
+        scope != ref.read(managementScopeProvider)) {
+      return;
+    }
+    // 동명이인이 있어도 선택한 담당자의 회원만 보이도록 이름 대신 식별자를 넘긴다.
+    context.push(
+      Uri(
+        path: '/admin/handover',
+        queryParameters: {'trainer': trainer.id},
+      ).toString(),
+    );
   }
 
   @override
@@ -93,12 +116,7 @@ class _CenterTrainersScreenState extends ConsumerState<CenterTrainersScreen> {
             final trainer = visible[index - 1];
             return _TrainerCard(
               trainer: trainer,
-              onTap: () => operatorDialog<void>(
-                context,
-                ref,
-                TrainerDetails(trainer: trainer),
-                forCenter: true,
-              ),
+              onTap: () => _details(trainer),
             );
           }
           return Column(
