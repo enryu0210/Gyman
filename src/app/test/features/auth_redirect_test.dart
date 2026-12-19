@@ -162,42 +162,43 @@ void main() {
       );
     });
 
-    test('센터 관리자만 인수인계 경로를 열 수 있다', () {
-      const path = '/admin/handover';
-      expect(
-        redirect(
-          path: path,
-          role: UserRole.admin,
-          management: ManagementAccess.center,
-        ),
-        isNull,
-      );
-      expect(
-        redirect(
-          path: path,
-          role: UserRole.trainer,
-          management: ManagementAccess.center,
-        ),
-        isNull,
-      );
-      expect(
-        redirect(
-          path: path,
-          role: UserRole.admin,
-          management: ManagementAccess.service,
-        ),
-        '/operator/dashboard',
-      );
-      expect(
-        redirect(
-          path: path,
-          role: UserRole.trainer,
-          management: ManagementAccess.none,
-        ),
-        '/trainer/home',
-      );
-      expect(redirect(path: path, role: UserRole.member), '/member/home');
-    });
+    for (final path in ['/admin/handover', '/admin/settlements']) {
+      test('센터 관리자만 $path 경로를 열 수 있다', () {
+        expect(
+          redirect(
+            path: path,
+            role: UserRole.admin,
+            management: ManagementAccess.center,
+          ),
+          isNull,
+        );
+        expect(
+          redirect(
+            path: path,
+            role: UserRole.trainer,
+            management: ManagementAccess.center,
+          ),
+          isNull,
+        );
+        expect(
+          redirect(
+            path: path,
+            role: UserRole.admin,
+            management: ManagementAccess.service,
+          ),
+          '/operator/dashboard',
+        );
+        expect(
+          redirect(
+            path: path,
+            role: UserRole.trainer,
+            management: ManagementAccess.none,
+          ),
+          '/trainer/home',
+        );
+        expect(redirect(path: path, role: UserRole.member), '/member/home');
+      });
+    }
     test('관리자 아닌 트레이너가 /admin/* 접근 → 트레이너 홈으로', () {
       expect(
         redirect(
@@ -225,6 +226,7 @@ void main() {
         '/trainer/booking',
         '/admin/dashboard',
         '/admin/handover',
+        '/admin/settlements',
       ]) {
         expect(
           redirect(

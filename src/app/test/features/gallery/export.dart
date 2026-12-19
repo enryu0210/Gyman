@@ -9,6 +9,8 @@ import 'capture.dart';
 import 'role_data.dart';
 import 'roster_data.dart';
 import 'handover_data.dart';
+import 'settlement_data.dart';
+import 'package:gyman/features/admin/settlements/settlement_cards.dart';
 import 'package:gyman/features/admin/handover/handover_providers.dart';
 import 'package:gyman/features/admin/handover/handover_repository.dart';
 import 'operator_data.dart';
@@ -225,6 +227,30 @@ void main() {
     await app.tap('PT 수업 알림');
     await app.shot('14b-reminder');
   });
+  testWidgets('센터 관리자 · 매출과 수업 정산', (tester) async {
+    final app = Capture(tester, '09-settlement');
+    final repo = SampleSettlement();
+    await app.open(settlementData(repo));
+    await app.shot('01-dashboard');
+    await app.tap('매출·수업 정산');
+    await app.shot('02-month');
+    await tester.tap(find.text('기준 변경').first);
+    await app.shot('03-rates');
+    await app.tap('취소');
+    await app.tap('건별 내역');
+    await app.shot('04-items');
+    await tester.tap(find.byType(SettlementLine).first);
+    await app.shot('05-instructor');
+    await app.tap('취소');
+    await app.tap('트레이너별');
+    await app.tap('월 정산 확정');
+    await app.shot('06-close');
+    await app.tap('정산 확정');
+    await tester.pump(const Duration(seconds: 5));
+    await app.shot('07-closed');
+    expect(repo.closed, isTrue);
+  });
+
   testWidgets('센터 관리자 · 회원 인수인계와 일정 확인', (tester) async {
     final app = Capture(tester, '08-handover');
     final sample = SampleHandover();

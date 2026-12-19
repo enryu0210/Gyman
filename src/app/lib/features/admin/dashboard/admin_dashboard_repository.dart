@@ -1,20 +1,5 @@
-/// 관리자 대시보드(C1) 데이터 조회 + 집계 repository (읽기 전용).
-///
-/// **데이터 소스:** `v_admin_contract_overview` view 한 개(0030).
-///   계약 1건 = 1행. security_invoker=true 라 0029 admin RLS 가 그대로 적용돼
-///   **본인 센터 계약만** 돌아온다 → 쿼리에 center_id 필터를 두지 않아도 안전
-///   (회원 홈 repository 와 동일한 "RLS 가 범위를 좁힌다" 패턴).
-///
-/// **집계는 Dart 에서:**
-///   잔여/사용 횟수·매출 같은 매출 직결 수치는 이미 view(=v_contract_status 재사용)
-///   에서 통일된 식으로 계산돼 내려온다. 여기서는 그 행들을 group/sum 해서
-///   센터 요약·트레이너별 성과·만료 임박 목록 세 묶음으로만 변환한다.
-///   (SQL GROUP BY 를 또 만들지 않은 이유: 화면이 쓰는 grain 이 3종이라 한 view 를
-///    클라에서 나눠 쓰는 편이 단순하고, 매출 중복 합산 위험도 per-contract grain 이
-///    원천 차단한다.)
-///
-/// 참고: docs/develop_plan.md §4 Phase 3.1-B,
-///       src/supabase/migrations/0029(admin RLS)·0030(view).
+/// 담당 회원·노쇼는 현재 계약을 보고, 판매액·완료 수업은 인계와 독립적인 실적을 본다.
+/// 0057의 센터별 누적 실적을 월 정산과 같은 원천에서 조회한다.
 library;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -76,7 +61,8 @@ class AdminContractRow {
   /// 기준(둘 중 하나라도): 잔여 [lowRemaining]회 이하 / 만료일이 [soonDays]일 이내.
   bool isExpiring(DateTime today, {int lowRemaining = 3, int soonDays = 14}) {
     final lowOnSessions = remainingSessions <= lowRemaining;
-    final soonByDate = endDate != null &&
+    final soonByDate =
+        endDate != null &&
         !endDate!.isBefore(today) &&
         endDate!.isBefore(today.add(Duration(days: soonDays + 1)));
     return lowOnSessions || soonByDate;
@@ -95,7 +81,7 @@ class AdminCenterSummary {
   /// 진행 중 계약 수.
   final int activeContractCount;
 
-  /// 누적 매출(모든 계약 price 합).
+  /// 누적 매출은 정산에서 정정한 금액을 우선한다.
   final int totalRevenue;
 
   /// 노쇼율(0.0~1.0). 차감 수업이 0이면 0.
@@ -109,6 +95,19 @@ class AdminCenterSummary {
   });
 }
 
+/// 인계 후 담당 회원이 한 명도 남지 않은 트레이너에게도 이미 진행한 실적은 남는다.
+class PerformanceCredit {
+  final String trainerId;
+  final String name;
+  final int revenue;
+  final int done;
+  PerformanceCredit.fromJson(Map<String, dynamic> row)
+    : trainerId = row['trainer_id'] as String? ?? 'unassigned',
+      name = row['name'] as String? ?? '담당 확인 필요',
+      revenue = row['revenue'] as int,
+      done = row['done_count'] as int;
+}
+
 /// 트레이너 1명의 성과 한 줄.
 class AdminTrainerStat {
   final String trainerId;
@@ -120,7 +119,7 @@ class AdminTrainerStat {
   /// 완료한 수업 수(done).
   final int doneCount;
 
-  /// 담당 계약 매출 합.
+  /// 판매자로 기록된 계약의 매출 합.
   final int revenue;
 
   /// 노쇼율(0.0~1.0).
@@ -175,7 +174,12 @@ class AdminDashboardRepository {
   /// 대시보드 데이터 로드 → 집계까지 한 번에.
   Future<AdminDashboardData> loadDashboard() async {
     final rows = await _fetchRows();
-    return aggregate(rows, DateTime.now());
+    final raw = await _client.rpc('admin_performance_credits') as List;
+    return aggregate(
+      rows,
+      DateTime.now(),
+      credits: [for (final item in raw) PerformanceCredit.fromJson(item)],
+    );
   }
 
   /// view 행들을 화면용 세 묶음으로 집계(순수 함수 — Supabase 의존 없음).
@@ -184,12 +188,18 @@ class AdminDashboardRepository {
   /// [now] 를 주입받아(만료 임박/활성 판정의 "오늘") 테스트에서 시점을 고정한다.
   static AdminDashboardData aggregate(
     List<AdminContractRow> rows,
-    DateTime now,
-  ) {
+    DateTime now, {
+    List<PerformanceCredit>? credits,
+  }) {
     final today = _dateOnly(now);
+    final stats = _buildTrainerStats(rows, credits);
     return AdminDashboardData(
-      summary: _buildSummary(rows, today),
-      trainerStats: _buildTrainerStats(rows),
+      summary: _buildSummary(
+        rows,
+        today,
+        stats.fold<int>(0, (sum, t) => sum + t.revenue),
+      ),
+      trainerStats: stats,
       expiring: _buildExpiring(rows, today),
     );
   }
@@ -217,15 +227,14 @@ class AdminDashboardRepository {
   static AdminCenterSummary _buildSummary(
     List<AdminContractRow> rows,
     DateTime today,
+    int totalRevenue,
   ) {
     final activeMembers = <String>{};
     var activeContracts = 0;
-    var totalRevenue = 0;
     var totalNoShow = 0;
     var totalDeducted = 0; // 노쇼율 분모(used_sessions 합)
 
     for (final r in rows) {
-      totalRevenue += r.price ?? 0;
       totalNoShow += r.noShowCount;
       totalDeducted += r.usedSessions;
       if (r.isActiveOn(today)) {
@@ -244,7 +253,9 @@ class AdminDashboardRepository {
 
   /// 트레이너별 성과 — trainer_id 로 묶어 합산, 매출 내림차순 정렬.
   static List<AdminTrainerStat> _buildTrainerStats(
-      List<AdminContractRow> rows) {
+    List<AdminContractRow> rows,
+    List<PerformanceCredit>? credits,
+  ) {
     // trainer_id → 누적 버킷
     final byTrainer = <String, _TrainerBucket>{};
 
@@ -254,10 +265,21 @@ class AdminDashboardRepository {
         () => _TrainerBucket(name: r.trainerName ?? '(이름 없음)'),
       );
       bucket.members.add(r.memberId);
-      bucket.doneCount += r.doneCount;
+      // 예시 데이터처럼 별도 실적이 없는 입력에서만 계약 행의 합계를 사용한다.
+      if (credits == null) {
+        bucket.doneCount += r.doneCount;
+        bucket.revenue += r.price ?? 0;
+      }
       bucket.noShowCount += r.noShowCount;
       bucket.deducted += r.usedSessions;
-      bucket.revenue += r.price ?? 0;
+    }
+    for (final credit in credits ?? const <PerformanceCredit>[]) {
+      final bucket = byTrainer.putIfAbsent(
+        credit.trainerId,
+        () => _TrainerBucket(name: credit.name),
+      );
+      bucket.doneCount += credit.done;
+      bucket.revenue += credit.revenue;
     }
 
     final stats = byTrainer.entries

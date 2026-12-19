@@ -43,6 +43,7 @@
 | **Edge Function 파이프라인** | `supabase init` + `health` + `secrets` 워크플로 신설(`src/supabase/functions/`) | LLM 키를 서버에만 보관(클라 노출 금지) |
 | **`ai_call_logs`(0017)** | LLM 호출 감사 로그 + 일일 한도 테이블 신설 | 비용 폭주 가드 |
 | **view RLS(0018)** | `v_contract_status` security_invoker | 회원 측 잔여 조회 RLS 일관성 |
+| **트레이너별 매출·수업 정산(0057~0058)** | [월별 정산](trainer_settlements.md) | 계약 판매자와 수업 진행자를 별도로 집계하고 트레이너별 인센티브율과 회당 수업료로 정산액을 계산한다. |
 | **회원 인수인계(0049·0050·0056)** | [담당 변경과 이력](member_handover.md) | 센터 관리자가 기존 담당자와 인계받을 트레이너를 확인하고 일정 충돌이 없을 때 잔여 PT·수업·예약을 함께 넘긴다. |
 | **소속 트레이너 관리(0054~0055)** | [센터별 트레이너 관리](center_trainers.md) | 센터 관리자가 이메일로 초대하고 명단·근무 시간·담당 현황을 확인한다. 미결 수업이나 유효 계약이 있는 동안 활동 중지를 제한한다. |
 | **센터 관리자 초대(0053)** | [센터 등록 후 초대](center_admin_invitations.md) · 기존 간접 의존성 `url_launcher` 6.3.2를 직접 사용 | 운영자가 수신자와 초대 내용을 메일 앱에서 확인 후 전송한다. 지정한 이메일로 로그인하고 일회용 코드를 수락할 때 센터 권한이 생긴다. |
@@ -206,12 +207,13 @@ class RenewalCalculator {
 
 - `/operator/centers`에서 새 센터를 등록한 직후 또는 기존 센터별 관리자 초대를 발급·취소·재발급한다. 회원 초대 코드와 구분하며 같은 센터 트레이너는 설정에서 겸직 초대를 수락한다.
 - `/operator/dashboard` · `/operator/centers` · `/operator/incidents` · `/operator/support` · `/operator/deletions`
-- `/admin/dashboard` · `/admin/trainers` · `/admin/handover` · `/admin/center` · `/admin/support`
+- `/admin/dashboard` · `/admin/trainers` · `/admin/handover` · `/admin/settlements` · `/admin/center` · `/admin/support`
 
 ```
 /admin/dashboard            → 재등록률/전환률/매출/노쇼율 (C1)
 /admin/trainers             → 소속 트레이너 초대·명단·근무표 조회·활동 관리 (C2)
 /admin/handover             → 회원별 담당자 변경·예약 충돌 확인·최근 50건 이력 (C2)
+/admin/settlements          → 트레이너별 월 정산·판매 및 수업 정정·확정 (C2)
 /admin/members/expiring     → 만료 임박/이탈 위험 회원 (C1)
 ```
 
@@ -314,6 +316,7 @@ class RenewalCalculator {
 | 3.2-A | ✅ **센터 규정·멘트 관리 (C2 전반)** — `0031`(admin RLS 겸직 수정 + centers UPDATE + `center_faqs`). `features/admin/center/`: 관리자가 센터 규정(`centers.rules`: 취소·노쇼·지각) + PT 규정 FAQ CRUD. 회원 FAQ 화면의 "준비 중"(2.4) → DB 연동. **0031에서 0029 admin RLS 게이트를 `current_admin_center_id()` 기준으로 교체** — 트레이너 겸 관리자가 센터 전체를 보게(이전엔 본인 담당만). ✅ 0031 적용 완료. ⏳ **남은 일: 규정 저장/FAQ 노출 end-to-end 검증.** |
 | 3.2-A 추가 | ✅ [트레이너 초대와 관리](center_trainers.md) · 0054~0055. 트레이너가 수락하면 첫 근무 시간 설정으로 연결. |
 | 3.2-B | ✅ [회원 인수인계](member_handover.md) · 센터 관리자가 회원별로 담당자를 변경한다. 잔여 횟수·예약·수업 이력을 보존하고, 일정 충돌을 검사하며 이전 담당자의 비공개 메모를 분리한다. |
+| 3.2-C | ✅ [트레이너별 정산](trainer_settlements.md) · 계약 판매자와 수업 진행자의 실적을 구분하고 센터 관리자가 월별 금액을 확정한다. |
 | 3.3 | 회원 앱 정식 분리 (별도 빌드 또는 별도 진입점) |
 | 3.4 | 친구네 센터 파일럿 — 트레이너 3~5명 |
 | 3.5 | ⏳ **개인정보처리방침 / 이용약관 / 동의 + 탈퇴·문의** (운톡 P0 묶음, 2026-06-16) — `0033`(support_inquiries) + `0034`(account_deletion_logs·user_consents) + Edge Function `delete-account`(익명화 탈퇴). `features/settings/`(설정·문의·탈퇴), `features/legal/`(약관·정책 **임시 초안** — 정식 배포 전 법무 검토 필요), `features/admin/support/`(운영자 문의함 + 미처리 배지). 가입 시 필수 동의 2종 + 기록, 전 역할 설정 진입점(미연결 사용자 포함). 상세·근거: `docs/untok_improvement_plan.md`. ✅ 0033/0034 적용 완료. **남은 일: `delete-account` 배포 후 end-to-end 검증.** |

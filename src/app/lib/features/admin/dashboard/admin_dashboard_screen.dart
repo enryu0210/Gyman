@@ -78,6 +78,14 @@ class AdminDashboardScreen extends ConsumerWidget {
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => context.push('/admin/handover'),
                     ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.receipt_long_outlined),
+                      title: const Text('매출·수업 정산'),
+                      subtitle: const Text('월별 실적 · 인센티브 · 수업료'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => context.push('/admin/settlements'),
+                    ),
                   ],
                 ),
               ),
@@ -187,16 +195,20 @@ class _SummarySection extends StatelessWidget {
       children: [
         const _SectionTitle('센터 요약'),
         const SizedBox(height: 8),
-        // 2열 그리드 — 카드 폭을 화면에 맞춰 균등 분할.
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          childAspectRatio: 1.7,
-          children: cards,
-        ),
+        // 폭에 비례해 높이를 줄이면 좁은 기기에서 금액이 잘려 내용에 맞춰 늘린다.
+        for (var i = 0; i < cards.length; i += 2) ...[
+          if (i > 0) const SizedBox(height: 12),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: cards[i]),
+                const SizedBox(width: 12),
+                Expanded(child: cards[i + 1]),
+              ],
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -228,7 +240,7 @@ class _MetricCard extends StatelessWidget {
               children: [
                 Icon(icon, size: 18, color: theme.colorScheme.primary),
                 const SizedBox(width: 6),
-                Text(label, style: theme.textTheme.bodyMedium),
+                Flexible(child: Text(label, style: theme.textTheme.bodyMedium)),
               ],
             ),
             const SizedBox(height: 8),
@@ -267,7 +279,12 @@ class _TrainerSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _SectionTitle('트레이너별 성과'),
+        const _SectionTitle('트레이너별 누적 실적'),
+        const SizedBox(height: 4),
+        Text(
+          '판매액과 완료 수업은 인수인계 후에도 각 실적 담당자에게 남습니다.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
         const SizedBox(height: 8),
         if (stats.isEmpty)
           const _MutedRow('등록된 트레이너 계약이 없습니다.')

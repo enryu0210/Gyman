@@ -46,6 +46,7 @@ import '../../features/admin/center/center_settings_screen.dart';
 import '../../features/admin/dashboard/admin_dashboard_screen.dart';
 import '../../features/admin/trainers/center_trainers_screen.dart';
 import '../../features/admin/handover/handover_screen.dart';
+import '../../features/admin/settlements/settlement_screen.dart';
 import '../../features/admin/support/support_inbox_screen.dart';
 import '../../features/auth/auth_providers.dart';
 import '../../features/auth/claim_member_screen.dart';
@@ -317,6 +318,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         '/admin/dashboard': (_) => const AdminDashboardScreen(),
         '/admin/center': (_) => const CenterSettingsScreen(),
         '/admin/trainers': (_) => const CenterTrainersScreen(),
+        '/admin/settlements': (_) => const SettlementScreen(),
         '/admin/handover': (state) =>
             HandoverScreen(trainerId: state.uri.queryParameters['trainer']),
         '/admin/support': (_) => const SupportInboxScreen(),
