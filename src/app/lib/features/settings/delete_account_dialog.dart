@@ -9,16 +9,8 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../domain/deletion_reasons.dart';
 import 'settings_providers.dart';
-
-/// 탈퇴 사유 선택지 — (코드, 표시 라벨). 코드는 로그(account_deletion_logs)에 저장.
-const List<({String code, String label})> _reasons = [
-  (code: 'not_using', label: '더 이상 이용하지 않아요'),
-  (code: 'switched', label: '다른 센터/앱으로 옮겼어요'),
-  (code: 'privacy', label: '개인정보가 걱정돼요'),
-  (code: 'inconvenient', label: '사용이 불편해요'),
-  (code: 'etc', label: '기타'),
-];
 
 Future<bool?> showDeleteAccountDialog(BuildContext context) {
   return showDialog<bool>(
@@ -36,7 +28,7 @@ class _DeleteAccountDialog extends ConsumerStatefulWidget {
 }
 
 class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
-  String _reason = _reasons.first.code;
+  String _reason = deletionReasons.first.code;
   final _detailCtrl = TextEditingController();
   String? _error;
 
@@ -49,17 +41,21 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
   Future<void> _confirm() async {
     FocusScope.of(context).unfocus();
     setState(() => _error = null);
-    await ref.read(deleteAccountControllerProvider.notifier).deleteAccount(
-          reason: _reason,
-          detail: _detailCtrl.text,
-        );
+    await ref
+        .read(deleteAccountControllerProvider.notifier)
+        .deleteAccount(reason: _reason, detail: _detailCtrl.text);
     if (!mounted) return;
     final state = ref.read(deleteAccountControllerProvider);
     if (state.hasError) {
       final err = state.error;
-      setState(() => _error = err is Exception
-          ? err.toString().replaceFirst('SettingsFailure(', '').replaceFirst(')', '')
-          : '탈퇴 처리에 실패했습니다. 잠시 후 다시 시도해 주세요.');
+      setState(
+        () => _error = err is Exception
+            ? err
+                  .toString()
+                  .replaceFirst('SettingsFailure(', '')
+                  .replaceFirst(')', '')
+            : '탈퇴 처리에 실패했습니다. 잠시 후 다시 시도해 주세요.',
+      );
       return;
     }
     // 성공 — 컨트롤러가 로그아웃했고, 라우터가 /login 으로 보낸다.
@@ -99,9 +95,9 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
                 '남는 것\n'
                 '· 트레이너가 기록한 수업 내용·계약·영상·인바디\n'
                 '  (트레이너의 관리 자료라 보존되며, 회원 정보는 익명 처리됩니다)',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colors.onErrorContainer,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: colors.onErrorContainer),
               ),
             ),
             const SizedBox(height: 16),
@@ -116,7 +112,7 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
                 onChanged: (v) => setState(() => _reason = v ?? _reason),
                 child: Column(
                   children: [
-                    for (final r in _reasons)
+                    for (final r in deletionReasons)
                       RadioListTile<String>(
                         value: r.code,
                         title: Text(r.label),

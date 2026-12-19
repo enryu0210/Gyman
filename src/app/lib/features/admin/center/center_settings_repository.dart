@@ -76,10 +76,7 @@ class CenterSettingsRepository {
     }
 
     // 센터 정보(이름/규정)와 FAQ 목록을 병렬 로드.
-    final results = await Future.wait([
-      _fetchCenter(centerId),
-      _fetchFaqs(),
-    ]);
+    final results = await Future.wait([_fetchCenter(centerId), _fetchFaqs()]);
 
     final center = results[0] as Map<String, dynamic>;
     final faqs = results[1] as List<CenterFaq>;
@@ -102,6 +99,8 @@ class CenterSettingsRepository {
         .from(_adminTable)
         .select('center_id')
         .eq('user_id', userId)
+        .eq('is_service_operator', false)
+        .isFilter('deleted_at', null)
         .maybeSingle();
     return row?['center_id'] as String?;
   }
@@ -158,11 +157,14 @@ class CenterSettingsRepository {
     required String answer,
     required int sortOrder,
   }) async {
-    await _client.from(_faqsTable).update({
-      'question': question,
-      'answer': answer,
-      'sort_order': sortOrder,
-    }).eq('id', id);
+    await _client
+        .from(_faqsTable)
+        .update({
+          'question': question,
+          'answer': answer,
+          'sort_order': sortOrder,
+        })
+        .eq('id', id);
   }
 
   /// FAQ 삭제(소프트 — deleted_at 채움). 회원/트레이너 read 정책이 즉시 가려준다.

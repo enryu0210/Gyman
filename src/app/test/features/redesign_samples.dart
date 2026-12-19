@@ -110,6 +110,7 @@ class _SampleHours extends Fake implements WorkingHoursRepository {
 List<Override> samples({
   UserRole role = UserRole.member,
   bool isAdmin = false,
+  bool serviceOperator = false,
   int pendingReviews = 0,
   WorkingHoursRepository? hours,
   List<MemberNotice> notices = const [],
@@ -122,7 +123,8 @@ List<Override> samples({
     currentRoleInfoProvider.overrideWith(
       (ref) async => UserRoleInfo(
         role: role,
-        isAdmin: isAdmin,
+        isAdmin: isAdmin || serviceOperator,
+        isServiceOperator: serviceOperator,
         adminCenterId: isAdmin ? 'studio' : null,
         resolvedForUserId: 'sample',
       ),

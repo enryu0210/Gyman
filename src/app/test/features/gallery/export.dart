@@ -5,6 +5,7 @@ import '../redesign_samples.dart';
 import '../review_test_support.dart';
 import 'capture.dart';
 import 'role_data.dart';
+import 'operator_data.dart';
 import 'trainer_data.dart';
 
 // 일반 테스트 때마다 대용량 PNG를 쓰지 않도록 이 파일을 직접 지정할 때만 실행한다.
@@ -216,6 +217,27 @@ void main() {
     await app.route('/settings');
     await app.tap('PT 수업 알림');
     await app.shot('14b-reminder');
+  });
+  testWidgets('서비스 운영자 · 업무 화면과 미배정 문의', (tester) async {
+    final app = Capture(tester, '05-operator');
+    await app.open(operatorData());
+    await app.shot('01-dashboard');
+    await app.tap('센터 및 구독');
+    await app.shot('02-centers');
+    await app.tap('그라운드짐 성수점');
+    await app.shot('03-subscription');
+    await app.tap('취소');
+    await app.back();
+    await app.tap('서비스 장애');
+    await app.shot('04-incidents');
+    await app.back();
+    await app.tap('전체 문의함');
+    await app.shot('05-inbox');
+    await app.tap('센터 미배정만 보기');
+    await app.shot('06-unassigned');
+    await app.back();
+    await app.tap('탈퇴 사유');
+    await app.shot('07-deletions');
   });
   testWidgets('관리자 · 대시보드, 센터 규정과 문의함', (tester) async {
     final app = Capture(tester, '04-admin');

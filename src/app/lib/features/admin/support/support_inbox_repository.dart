@@ -14,6 +14,7 @@ typedef SupportScope = ({
 class SupportInquiry {
   final String id;
   final String? userId;
+  final String? centerId;
   final String? role;
   final String message;
   final String? appVersion;
@@ -26,6 +27,7 @@ class SupportInquiry {
   const SupportInquiry({
     required this.id,
     required this.userId,
+    this.centerId,
     required this.role,
     required this.message,
     required this.appVersion,
@@ -39,6 +41,7 @@ class SupportInquiry {
   static SupportInquiry _fromRow(Map<String, dynamic> r) => SupportInquiry(
     id: r['id'] as String,
     userId: r['user_id'] as String?,
+    centerId: r['center_id'] as String?,
     role: r['role'] as String?,
     message: (r['message'] as String?) ?? '',
     appVersion: r['app_version'] as String?,
@@ -71,19 +74,23 @@ class SupportInboxRepository {
   }
 
   static const _columns =
-      'id, user_id, role, message, app_version, status, created_at, handled_at';
+      'id, center_id, role, message, app_version, status, created_at, handled_at';
 
   /// 미처리 건수를 서버에서 세어 목록 조회의 행 수 제한에 영향을 받지 않는다.
   Future<int> countOpen() async => await _scoped(
     _client.from('support_inquiries').count().eq('status', 'open'),
   );
 
-  Future<List<SupportInquiry>> fetchAll() async {
-    final rows =
-        await _scoped(_client.from('support_inquiries').select(_columns))
-            // 미처리(open)가 위로, 그 안에서 최신순.
-            .order('status', ascending: false)
-            .order('created_at', ascending: false);
+  Future<List<SupportInquiry>> fetchAll({bool unassignedOnly = false}) async {
+    var query = _scoped(_client.from('support_inquiries').select(_columns));
+    if (unassignedOnly) {
+      if (!_scope.isServiceOperator) throw StateError('운영자만 미배정 문의를 볼 수 있습니다.');
+      query = query.isFilter('center_id', null);
+    }
+    final rows = await query
+        // 미처리(open)가 위로, 그 안에서 최신순.
+        .order('status', ascending: false)
+        .order('created_at', ascending: false);
     return (rows as List)
         .map((e) => SupportInquiry._fromRow(e as Map<String, dynamic>))
         .toList();

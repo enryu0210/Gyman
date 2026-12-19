@@ -76,7 +76,30 @@ final currentRoleProvider = FutureProvider<UserRole?>((ref) async {
   return info.role;
 });
 
-/// 현재 사용자가 관리자 권한을 가지는가(겸직 포함).
+/// 계정 전환이나 역할 갱신 중에는 이전 계정의 관리 화면을 렌더링하지 않는다.
+typedef ManagementScope = ({
+  String userId,
+  String? centerId,
+  bool isServiceOperator,
+});
+
+final managementScopeProvider = Provider<ManagementScope?>((ref) {
+  final id = ref.watch(authStateProvider).asData?.value?.id;
+  final info = ref.watch(currentRoleInfoProvider).asData?.value;
+  if (id == null ||
+      info == null ||
+      info.resolvedForUserId != id ||
+      info.managementAccess == ManagementAccess.none) {
+    return null;
+  }
+  return (
+    userId: id,
+    centerId: info.adminCenterId,
+    isServiceOperator: info.managementAccess == ManagementAccess.service,
+  );
+});
+
+/// 현재 사용자가 센터 관리자 권한을 가지는가(겸직 포함).
 ///
 /// [currentRoleProvider]는 우선순위상 하나의 역할만 돌려주므로(trainer>admin>member),
 /// 트레이너 겸 관리자는 role=trainer 가 된다. 관리자 대시보드 진입 메뉴 노출과
@@ -84,7 +107,7 @@ final currentRoleProvider = FutureProvider<UserRole?>((ref) async {
 /// 결정되므로 "trainer 인데 isAdmin=false" 같은 레이스 불일치가 없다.
 final isAdminProvider = FutureProvider<bool>((ref) async {
   final info = await ref.watch(currentRoleInfoProvider.future);
-  return info.isAdmin;
+  return info.managementAccess == ManagementAccess.center;
 });
 
 /// 비밀번호 재설정 딥링크 복귀 여부.
@@ -113,8 +136,8 @@ class PasswordRecoveryNotifier extends Notifier<bool> {
 
 final passwordRecoveryProvider =
     NotifierProvider<PasswordRecoveryNotifier, bool>(
-  PasswordRecoveryNotifier.new,
-);
+      PasswordRecoveryNotifier.new,
+    );
 
 // =====================================================================
 // SignInController — 로그인 액션 + 로딩/에러 상태 관리
@@ -137,10 +160,7 @@ class SignInController extends AutoDisposeAsyncNotifier<void> {
   ///
   /// 성공 시 state = AsyncData(null), 실패 시 AsyncError(AuthFailure).
   /// 호출 측은 await 후 [AsyncValue.hasError] 확인.
-  Future<void> signIn({
-    required String email,
-    required String password,
-  }) async {
+  Future<void> signIn({required String email, required String password}) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
       final repo = ref.read(authRepositoryProvider);
@@ -218,5 +238,5 @@ class SignInController extends AutoDisposeAsyncNotifier<void> {
 /// AutoDispose — 로그인 화면 벗어나면 상태 폐기 (다시 들어왔을 때 깨끗한 상태).
 final signInControllerProvider =
     AutoDisposeAsyncNotifierProvider<SignInController, void>(
-  SignInController.new,
-);
+      SignInController.new,
+    );

@@ -128,6 +128,12 @@ void main() {
       requests.single.url.queryParameters.containsKey('center_id'),
       isFalse,
     );
+    await operator.fetchAll(unassignedOnly: true);
+    expect(requests.last.url.queryParameters['center_id'], 'is.null');
+    expect(
+      requests.last.url.queryParameters['select'],
+      isNot(contains('user_id')),
+    );
   });
 
   test('트레이너를 겸해도 활성 관리자 프로필에서 관리 센터를 판정한다', () async {
@@ -157,6 +163,30 @@ void main() {
     for (final request in requests) {
       expect(request.url.queryParameters['deleted_at'], 'is.null');
       expect(request.url.queryParameters['user_id'], 'eq.admin-a');
+    }
+  });
+
+  test('운영자 표시가 있어도 회원이나 트레이너를 겸하면 운영자 권한을 주지 않는다', () async {
+    for (final other in [null, 'trainer_profiles', 'member_profiles']) {
+      respond = (request) async {
+        final table = request.url.pathSegments.last;
+        final rows = [
+          if (table == 'admin_profiles')
+            {'center_id': null, 'is_service_operator': true},
+          if (table == other) {'user_id': _a.userId},
+        ];
+        return http.Response(
+          jsonEncode(rows),
+          200,
+          request: request,
+          headers: {'content-type': 'application/json'},
+        );
+      };
+      final info = await RoleRepository(client).getRoleInfo();
+      expect(
+        info.managementAccess,
+        other == null ? ManagementAccess.service : ManagementAccess.none,
+      );
     }
   });
 

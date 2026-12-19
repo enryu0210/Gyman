@@ -199,6 +199,11 @@ class RenewalCalculator {
 
 ### 3.3 관리자 앱 (Phase 3)
 
+2026-12-19 결정. [Gyman 운영자와 센터 관리자](service_operations.md)는 서로 다른 업무 화면을 사용한다. 센터 관리자는 담당 센터의 PT 운영과 문의만 담당한다. 전용 서비스 운영자는 전체 센터 등록과 구독·수납 상태 기록, 서비스 장애, 미배정 건을 포함한 전체 문의, 최근 탈퇴 사유를 담당한다. 결제 승인·환불과 자동 이용 제한은 수행하지 않는다. 운영자 지정은 서버에서만 허용한다.
+
+- `/operator/dashboard` · `/operator/centers` · `/operator/incidents` · `/operator/support` · `/operator/deletions`
+- `/admin/dashboard` · `/admin/center` · `/admin/support`
+
 ```
 /admin/dashboard            → 재등록률/전환률/매출/노쇼율 (C1)
 /admin/trainers             → 트레이너 성과 + 온보딩 (C2)

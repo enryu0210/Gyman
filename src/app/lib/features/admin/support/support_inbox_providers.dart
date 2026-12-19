@@ -5,24 +5,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/supabase/supabase_client.dart';
 import '../../auth/auth_providers.dart';
+import '../../operator/operator_providers.dart';
 import 'support_inbox_repository.dart';
 
-final supportScopeProvider = Provider<SupportScope?>((ref) {
-  final userId = ref.watch(authStateProvider).asData?.value?.id;
-  final info = ref.watch(currentRoleInfoProvider).asData?.value;
-  if (userId == null ||
-      info == null ||
-      !info.isAdmin ||
-      info.resolvedForUserId != userId) {
-    return null;
-  }
-  // 소속이 비어 있는 관리자에게 전체 권한을 부여하지 않는다.
-  if (info.adminCenterId == null && !info.isServiceOperator) return null;
-  return (
-    userId: userId,
-    centerId: info.adminCenterId,
-    isServiceOperator: info.isServiceOperator,
-  );
+final supportScopeProvider = managementScopeProvider;
+
+// 전체 목록의 행 수 제한에 걸린 오래된 미배정 문의도 서버에서 바로 찾는다.
+final unassignedOnlyProvider = StateProvider.autoDispose<bool>((ref) {
+  ref.watch(supportScopeProvider);
+  return false;
 });
 
 final supportInboxRepositoryProvider = Provider<SupportInboxRepository?>((ref) {
@@ -35,7 +26,10 @@ final supportInquiriesProvider =
     FutureProvider.autoDispose<List<SupportInquiry>>((ref) async {
       final repository = ref.watch(supportInboxRepositoryProvider);
       if (repository == null) return const [];
-      return repository.fetchAll();
+      final unassigned =
+          ref.watch(supportScopeProvider)?.isServiceOperator == true &&
+          ref.watch(unassignedOnlyProvider);
+      return repository.fetchAll(unassignedOnly: unassigned);
     });
 
 final openInquiryCountProvider = FutureProvider.autoDispose<int>((ref) async {
@@ -61,6 +55,7 @@ class MarkInquiryHandledController extends AutoDisposeAsyncNotifier<void> {
         state = result;
         ref.invalidate(supportInquiriesProvider);
         ref.invalidate(openInquiryCountProvider);
+        if (scope.isServiceOperator) ref.invalidate(operatorOverviewProvider);
       } else {
         state = const AsyncData(null);
       }

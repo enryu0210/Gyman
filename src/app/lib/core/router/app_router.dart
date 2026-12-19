@@ -36,6 +36,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'auth_redirect.dart';
+import '../../domain/models/enums.dart';
+import '../../features/operator/operator_dashboard.dart';
+import '../../features/operator/operator_centers.dart';
+import '../../features/operator/operator_incidents.dart';
+import '../../features/operator/deletion_reasons_screen.dart';
 import '../theme/app_theme.dart';
 import '../../features/admin/center/center_settings_screen.dart';
 import '../../features/admin/dashboard/admin_dashboard_screen.dart';
@@ -282,21 +287,33 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) =>
             Theme(data: AppTheme.dark, child: const SelfLogScreen()),
       ),
-      GoRoute(
-        // 관리자 대시보드 (C1) — Phase 3.1-B. 역할 admin 만 진입(아래 redirect).
-        path: '/admin/dashboard',
-        builder: (context, state) => const AdminDashboardScreen(),
-      ),
-      GoRoute(
-        // 센터 설정 (C2) — Phase 3.2. 규정 + PT 규정 FAQ 관리. 대시보드에서 push.
-        path: '/admin/center',
-        builder: (context, state) => const CenterSettingsScreen(),
-      ),
-      GoRoute(
-        // 운영자 문의함 — 관리자 대시보드에서 push. /admin/* 라 admin/겸직만 진입.
-        path: '/admin/support',
-        builder: (context, state) => const SupportInboxScreen(),
-      ),
+      // 권한 판정 중에도 딥링크로 이전 사용자의 화면이 잠시 보이는 일을 막는다.
+      for (final page in const {
+        '/admin/dashboard': AdminDashboardScreen(),
+        '/admin/center': CenterSettingsScreen(),
+        '/admin/support': SupportInboxScreen(),
+        '/operator/dashboard': OperatorDashboard(),
+        '/operator/centers': OperatorCenters(),
+        '/operator/incidents': OperatorIncidents(),
+        '/operator/support': SupportInboxScreen(),
+        '/operator/deletions': DeletionReasonsScreen(),
+      }.entries)
+        GoRoute(
+          path: page.key,
+          builder: (context, state) => Consumer(
+            builder: (context, ref, _) {
+              final scope = ref.watch(managementScopeProvider);
+              if (scope == null ||
+                  scope.isServiceOperator !=
+                      page.key.startsWith('/operator/')) {
+                return const Scaffold(
+                  body: Center(child: CircularProgressIndicator()),
+                );
+              }
+              return KeyedSubtree(key: ValueKey(scope), child: page.value);
+            },
+          ),
+        ),
       GoRoute(
         // 설정 — 모든 역할 공통. 문의/약관/정책/로그아웃/탈퇴 집결지.
         // 역할 무관 진입 허용(미연결 사용자도 닿게 — U1). 진입은 각 홈에서 push.
@@ -341,7 +358,7 @@ GoRouterRedirect _redirect(Ref ref) {
       passwordRecovery: ref.read(passwordRecoveryProvider),
       roleLoading: roleInfoValue.isLoading,
       role: info?.role,
-      isAdmin: info?.isAdmin ?? false,
+      management: info?.managementAccess ?? ManagementAccess.none,
       resolvedForUserId: info?.resolvedForUserId,
       trainerHoursReady:
           ref.read(trainerHoursSetupProvider).asData?.value == true,

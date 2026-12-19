@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/util/date_format_ko.dart';
 import '../../../core/widgets/async_state_views.dart';
+import '../../operator/operator_providers.dart';
 import 'support_inbox_providers.dart';
 import 'support_inbox_repository.dart';
 
@@ -28,6 +29,13 @@ class SupportInboxScreen extends ConsumerWidget {
       );
     }
     final async = ref.watch(supportInquiriesProvider);
+    final centers = scope.isServiceOperator
+        ? ref.watch(operatorOverviewProvider).asData?.value.centers
+        : null;
+    final names = {
+      if (centers != null)
+        for (final c in centers) c.id: c.name,
+    };
     ref.listen(markInquiryHandledControllerProvider, (_, next) {
       if (!next.hasError) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -38,11 +46,26 @@ class SupportInboxScreen extends ConsumerWidget {
     void refresh() {
       ref.invalidate(supportInquiriesProvider);
       ref.invalidate(openInquiryCountProvider);
+      if (scope.isServiceOperator) ref.invalidate(operatorOverviewProvider);
     }
 
     return Scaffold(
       appBar: AppBar(
         title: Text(scope.isServiceOperator ? '전체 문의함' : '센터 문의함'),
+        bottom: scope.isServiceOperator
+            ? PreferredSize(
+                preferredSize: const Size.fromHeight(56),
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: FilterChip(
+                    selected: ref.watch(unassignedOnlyProvider),
+                    onSelected: (value) =>
+                        ref.read(unassignedOnlyProvider.notifier).state = value,
+                    label: const Text('센터 미배정만 보기'),
+                  ),
+                ),
+              )
+            : null,
         actions: [
           IconButton(
             tooltip: '새로고침',
@@ -71,8 +94,11 @@ class SupportInboxScreen extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
               itemCount: items.length,
               separatorBuilder: (_, _) => const SizedBox(height: 12),
-              itemBuilder: (context, i) =>
-                  _InquiryCard(item: items[i], scope: scope),
+              itemBuilder: (context, i) => _InquiryCard(
+                item: items[i],
+                scope: scope,
+                centerName: names[items[i].centerId],
+              ),
             ),
           );
         },
@@ -82,7 +108,12 @@ class SupportInboxScreen extends ConsumerWidget {
 }
 
 class _InquiryCard extends ConsumerWidget {
-  const _InquiryCard({required this.item, required this.scope});
+  const _InquiryCard({
+    required this.item,
+    required this.scope,
+    this.centerName,
+  });
+  final String? centerName;
   final SupportInquiry item;
   final SupportScope scope;
 
@@ -110,17 +141,28 @@ class _InquiryCard extends ConsumerWidget {
                       color: colors.onSurfaceVariant,
                     ),
                   ),
-                const Spacer(),
+                // 긴 날짜나 큰 글꼴에서도 처리 상태와 작성자가 화면을 벗어나지 않게 한다.
+                const SizedBox(width: 8),
                 if (item.createdAt != null)
-                  Text(
-                    formatKoreanDateTime(item.createdAt!),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
+                  Expanded(
+                    child: Text(
+                      formatKoreanDateTime(item.createdAt!),
+                      textAlign: TextAlign.end,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
                   ),
               ],
             ),
             const SizedBox(height: 10),
+            if (scope.isServiceOperator) ...[
+              Text(
+                item.centerId == null ? '센터 미배정' : centerName ?? '센터명 확인 불가',
+                style: theme.textTheme.labelLarge,
+              ),
+              const SizedBox(height: 4),
+            ],
             Text(item.message, style: theme.textTheme.bodyMedium),
             const SizedBox(height: 8),
             Row(

@@ -18,7 +18,7 @@ void main() {
     bool passwordRecovery = false,
     bool roleLoading = false,
     UserRole? role,
-    bool isAdmin = false,
+    ManagementAccess? management,
     bool trainerHoursReady = true,
     String? resolvedForUserId = 'user-x',
   }) {
@@ -30,7 +30,11 @@ void main() {
       passwordRecovery: passwordRecovery,
       roleLoading: roleLoading,
       role: role,
-      isAdmin: isAdmin,
+      management:
+          management ??
+          (role == UserRole.admin
+              ? ManagementAccess.center
+              : ManagementAccess.none),
       trainerHoursReady: trainerHoursReady,
       resolvedForUserId: resolvedForUserId,
     );
@@ -152,7 +156,7 @@ void main() {
         redirect(
           path: '/admin/dashboard',
           role: UserRole.trainer,
-          isAdmin: true,
+          management: ManagementAccess.center,
         ),
         isNull,
       );
@@ -163,7 +167,7 @@ void main() {
         redirect(
           path: '/admin/dashboard',
           role: UserRole.trainer,
-          isAdmin: false,
+          management: ManagementAccess.none,
         ),
         '/trainer/home',
       );
@@ -189,7 +193,7 @@ void main() {
           redirect(
             path: path,
             role: UserRole.trainer,
-            isAdmin: true,
+            management: ManagementAccess.center,
             trainerHoursReady: false,
           ),
           trainerHoursSetupPath,

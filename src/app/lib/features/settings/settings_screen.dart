@@ -40,6 +40,13 @@ class SettingsScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('설정')),
       body: ListView(
         children: [
+          if (role == UserRole.admin &&
+              ref.watch(managementScopeProvider) == null)
+            const ListTile(
+              leading: Icon(Icons.lock_outline),
+              title: Text('관리 권한을 확인할 수 없습니다.'),
+              subtitle: Text('센터 배정이나 운영 권한을 확인한 뒤 다시 로그인해 주세요.'),
+            ),
           // 관리자를 겸하는 트레이너도 본인 근무표만 편집한다.
           if (role == UserRole.trainer) ...[
             const _SectionLabel('수업 예약'),
@@ -74,9 +81,9 @@ class SettingsScreen extends ConsumerWidget {
               if (sent == true && context.mounted) {
                 ScaffoldMessenger.of(context)
                   ..hideCurrentSnackBar()
-                  ..showSnackBar(const SnackBar(
-                    content: Text('문의가 접수되었습니다. 확인 후 처리하겠습니다.'),
-                  ));
+                  ..showSnackBar(
+                    const SnackBar(content: Text('문의가 접수되었습니다. 확인 후 처리하겠습니다.')),
+                  );
               }
             },
           ),
@@ -107,8 +114,10 @@ class SettingsScreen extends ConsumerWidget {
           if (canDelete) ...[
             const Divider(height: 1),
             ListTile(
-              leading: Icon(Icons.person_remove_outlined,
-                  color: Theme.of(context).colorScheme.error),
+              leading: Icon(
+                Icons.person_remove_outlined,
+                color: Theme.of(context).colorScheme.error,
+              ),
               title: Text(
                 '회원 탈퇴',
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
@@ -120,9 +129,9 @@ class SettingsScreen extends ConsumerWidget {
                 if (done == true && context.mounted) {
                   ScaffoldMessenger.of(context)
                     ..hideCurrentSnackBar()
-                    ..showSnackBar(const SnackBar(
-                      content: Text('탈퇴가 완료되었습니다.'),
-                    ));
+                    ..showSnackBar(
+                      const SnackBar(content: Text('탈퇴가 완료되었습니다.')),
+                    );
                 }
               },
             ),
@@ -133,8 +142,8 @@ class SettingsScreen extends ConsumerWidget {
             child: Text(
               '앱 버전 $kAppVersion',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
           const SizedBox(height: 24),
@@ -156,9 +165,9 @@ class _SectionLabel extends StatelessWidget {
       child: Text(
         text,
         style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              color: Theme.of(context).colorScheme.primary,
-              fontWeight: FontWeight.w700,
-            ),
+          color: Theme.of(context).colorScheme.primary,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }

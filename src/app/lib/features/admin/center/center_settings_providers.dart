@@ -10,18 +10,26 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/supabase/supabase_client.dart';
+import '../../auth/auth_providers.dart';
 import '../../../domain/models/center_rules.dart';
 import 'center_settings_repository.dart';
 
-final centerSettingsRepositoryProvider =
-    Provider<CenterSettingsRepository>((ref) {
+final centerSettingsRepositoryProvider = Provider<CenterSettingsRepository>((
+  ref,
+) {
   final client = ref.watch(supabaseClientProvider);
   return CenterSettingsRepository(client);
 });
 
 /// 센터 설정 데이터(규정 + FAQ).
-final centerSettingsProvider =
-    FutureProvider.autoDispose<CenterSettings>((ref) async {
+final centerSettingsProvider = FutureProvider.autoDispose<CenterSettings>((
+  ref,
+) async {
+  // 계정과 센터가 바뀌면 이전 화면의 자료를 재사용하지 않는다.
+  final scope = ref.watch(managementScopeProvider);
+  if (scope?.centerId == null || scope!.isServiceOperator) {
+    throw StateError('센터 관리자 권한이 필요합니다.');
+  }
   return ref.watch(centerSettingsRepositoryProvider).loadSettings();
 });
 
@@ -94,5 +102,5 @@ class CenterSettingsController extends AutoDisposeAsyncNotifier<void> {
 
 final centerSettingsControllerProvider =
     AutoDisposeAsyncNotifierProvider<CenterSettingsController, void>(
-  CenterSettingsController.new,
-);
+      CenterSettingsController.new,
+    );

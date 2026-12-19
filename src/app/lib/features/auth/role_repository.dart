@@ -86,16 +86,18 @@ class RoleRepository {
       final role = hasTrainer
           ? UserRole.trainer
           : isAdmin
-              ? UserRole.admin
-              : hasMember
-                  ? UserRole.member
-                  : null;
+          ? UserRole.admin
+          : hasMember
+          ? UserRole.member
+          : null;
 
       return UserRoleInfo(
         role: role,
         isAdmin: isAdmin,
         adminCenterId: admin?['center_id'] as String?,
-        isServiceOperator: admin?['is_service_operator'] == true,
+        // DB와 동일하게 다른 업무 프로필이 활성화된 계정의 운영 권한은 중단한다.
+        isServiceOperator:
+            admin?['is_service_operator'] == true && !hasTrainer && !hasMember,
       );
     } catch (_) {
       // 토큰 부착 직전의 *일시적* 401/네트워크 오류를 "영구 미연결"로 오판하지
@@ -191,6 +193,21 @@ class UserRoleInfo {
   final String? adminCenterId;
   final bool isServiceOperator;
 
+  /// 운영자는 센터가 없는 전용 계정이어야 한다. 설정이 모호하면 양쪽 모두 닫는다.
+  ManagementAccess get managementAccess {
+    if (!isAdmin) return ManagementAccess.none;
+    if (isServiceOperator) {
+      return role == UserRole.admin && adminCenterId == null
+          ? ManagementAccess.service
+          : ManagementAccess.none;
+    }
+    if ((role == UserRole.admin || role == UserRole.trainer) &&
+        adminCenterId != null) {
+      return ManagementAccess.center;
+    }
+    return ManagementAccess.none;
+  }
+
   /// 이 판정이 **어떤 user 를 대상으로 확정됐는지**. null = 아직 특정 사용자에
   /// 대해 확정 안 된 기본값(미로그인 또는 로그인 직후 이전 값).
   ///
@@ -208,15 +225,18 @@ class UserRoleInfo {
   });
 
   /// 미로그인/미설정 기본값(아직 어떤 사용자에 대해서도 확정 안 됨).
-  static const none =
-      UserRoleInfo(role: null, isAdmin: false, resolvedForUserId: null);
+  static const none = UserRoleInfo(
+    role: null,
+    isAdmin: false,
+    resolvedForUserId: null,
+  );
 
   /// 이 판정이 [userId] 사용자를 대상으로 확정됐음을 태그한 사본.
   UserRoleInfo forUser(String userId) => UserRoleInfo(
-        role: role,
-        isAdmin: isAdmin,
-        adminCenterId: adminCenterId,
-        isServiceOperator: isServiceOperator,
-        resolvedForUserId: userId,
-      );
+    role: role,
+    isAdmin: isAdmin,
+    adminCenterId: adminCenterId,
+    isServiceOperator: isServiceOperator,
+    resolvedForUserId: userId,
+  );
 }
