@@ -162,7 +162,25 @@ void main() {
       );
     });
 
-    for (final path in ['/admin/handover', '/admin/settlements']) {
+    test('트레이너만 개인 정산을 조회한다', () {
+      const path = '/trainer/settlements';
+      expect(redirect(path: path, role: UserRole.trainer), isNull);
+      expect(redirect(path: path, role: UserRole.admin), '/admin/dashboard');
+      expect(redirect(path: path, role: UserRole.member), '/member/home');
+      expect(
+        redirect(
+          path: path,
+          role: UserRole.admin,
+          management: ManagementAccess.service,
+        ),
+        '/operator/dashboard',
+      );
+    });
+    for (final path in [
+      '/admin/handover',
+      '/admin/settlements',
+      '/admin/settlement-appeals',
+    ]) {
       test('센터 관리자만 $path 경로를 열 수 있다', () {
         expect(
           redirect(

@@ -55,6 +55,8 @@ import '../../features/auth/reset_password_screen.dart';
 import '../../features/faq/faq_screen.dart';
 import '../../features/legal/legal_content.dart';
 import '../../features/legal/legal_screen.dart';
+import '../../features/settlements/my_settlement_screen.dart';
+import '../../features/settlements/appeal_inbox_screen.dart';
 import '../../features/settings/settings_screen.dart';
 import '../../features/member/attendance/attendance_calendar_screen.dart';
 import '../../features/member/booking/member_booking_screen.dart';
@@ -223,6 +225,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/trainer/ai-review',
         builder: (context, state) => const AiReviewScreen(),
       ),
+      GoRoute(
+        path: '/trainer/settlements',
+        builder: (context, state) => const MySettlementScreen(),
+      ),
       // ───────────────────────── 회원 앱 셸 (하단 탭 5개) ────────────────────
       // 트레이너 셸과 같은 원칙: 탭 루트만 브랜치에 두고, 파고드는 화면
       // (변화 추이·출석 달력·셀프 기록·영상·안내·FAQ)은 셸 밖 최상위 라우트.
@@ -318,7 +324,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         '/admin/dashboard': (_) => const AdminDashboardScreen(),
         '/admin/center': (_) => const CenterSettingsScreen(),
         '/admin/trainers': (_) => const CenterTrainersScreen(),
-        '/admin/settlements': (_) => const SettlementScreen(),
+        '/admin/settlements': (state) => SettlementScreen(
+          initialMonth: state.extra is DateTime
+              ? state.extra as DateTime
+              : null,
+        ),
+        '/admin/settlement-appeals': (_) => const AppealInboxScreen(),
         '/admin/handover': (state) =>
             HandoverScreen(trainerId: state.uri.queryParameters['trainer']),
         '/admin/support': (_) => const SupportInboxScreen(),

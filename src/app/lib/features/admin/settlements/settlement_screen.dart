@@ -13,7 +13,8 @@ import 'settlement_dialogs.dart';
 import 'settlement_repository.dart';
 
 class SettlementScreen extends ConsumerStatefulWidget {
-  const SettlementScreen({super.key});
+  const SettlementScreen({super.key, this.initialMonth});
+  final DateTime? initialMonth;
 
   @override
   ConsumerState<SettlementScreen> createState() => _SettlementScreenState();
@@ -29,7 +30,8 @@ class _SettlementScreenState extends ConsumerState<SettlementScreen> {
   void initState() {
     super.initState();
     final korea = ref.read(nowProvider).toUtc().add(const Duration(hours: 9));
-    month = DateTime(korea.year, korea.month);
+    final target = widget.initialMonth ?? korea;
+    month = DateTime(target.year, target.month);
   }
 
   void _move(int delta) => setState(() {

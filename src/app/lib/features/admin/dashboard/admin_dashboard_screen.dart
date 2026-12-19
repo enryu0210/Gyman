@@ -18,6 +18,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/widgets/async_state_views.dart';
+import '../../settlements/appeal_repository.dart';
 import '../support/support_inbox_providers.dart';
 import 'admin_dashboard_providers.dart';
 import 'admin_dashboard_repository.dart';
@@ -28,6 +29,7 @@ class AdminDashboardScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dashboard = ref.watch(adminDashboardProvider);
+    final pending = ref.watch(pendingAppealCountProvider).asData?.value;
 
     return Scaffold(
       appBar: AppBar(
@@ -56,7 +58,10 @@ class AdminDashboardScreen extends ConsumerWidget {
         ),
         data: (data) => RefreshIndicator(
           // 당겨서 새로고침 — 집계는 캐시되므로 명시적 invalidate 로 다시 로드.
-          onRefresh: () async => ref.invalidate(adminDashboardProvider),
+          onRefresh: () async {
+            ref.invalidate(pendingAppealCountProvider);
+            ref.invalidate(adminDashboardProvider);
+          },
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
             children: [
@@ -85,6 +90,21 @@ class AdminDashboardScreen extends ConsumerWidget {
                       subtitle: const Text('월별 실적 · 인센티브 · 수업료'),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => context.push('/admin/settlements'),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.rate_review_outlined),
+                      title: const Text('정산 이의 제기함'),
+                      subtitle: Text(
+                        pending == null ? '접수 내역 · 답변' : '답변 대기 $pending건',
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () async {
+                        await context.push<void>('/admin/settlement-appeals');
+                        if (context.mounted) {
+                          ref.invalidate(pendingAppealCountProvider);
+                        }
+                      },
                     ),
                   ],
                 ),

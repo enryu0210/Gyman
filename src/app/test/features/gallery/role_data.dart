@@ -26,6 +26,7 @@ import 'package:gyman/features/self_log/self_log_providers.dart';
 
 import '../redesign_samples.dart';
 import 'trainer_data.dart';
+import 'package:gyman/features/settlements/appeal_repository.dart';
 
 // 초대 코드 화면은 진입 즉시 동의를 기록하므로 캡처에서만 쓰기를 차단한다.
 class _NoConsentWrite extends Fake implements SettingsRepository {
@@ -127,8 +128,12 @@ List<Override> memberData() => [
   ),
 ];
 
-List<Override> adminData() => [
+List<Override> adminData({AppealRepository? appeals}) => [
   ...samples(role: UserRole.admin, isAdmin: true),
+  if (appeals == null)
+    pendingAppealCountProvider.overrideWith((_) async => 0)
+  else
+    appealRepositoryProvider.overrideWithValue(appeals),
   openInquiryCountProvider.overrideWith((_) async => 2),
   // 표시할 숫자를 화면에 직접 넣지 않고 실제 대시보드 집계 로직을 거친다.
   adminDashboardProvider.overrideWith(

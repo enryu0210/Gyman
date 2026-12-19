@@ -68,6 +68,14 @@ class SettingsScreen extends ConsumerWidget {
                 subtitle: const Text('소속 센터의 관리자 초대 코드 입력'),
                 onTap: () => showStaffInvite(context, ref, trainer: false),
               ),
+            const _SectionLabel('정산'),
+            ListTile(
+              leading: const Icon(Icons.receipt_long_outlined),
+              title: const Text('내 정산 내역'),
+              subtitle: const Text('월별 확정 금액 · 이의 제기와 답변'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/trainer/settlements'),
+            ),
             const _SectionLabel('수업 예약'),
             ListTile(
               leading: const Icon(PhosphorIconsRegular.clock),

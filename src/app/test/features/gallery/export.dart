@@ -10,6 +10,7 @@ import 'role_data.dart';
 import 'roster_data.dart';
 import 'handover_data.dart';
 import 'settlement_data.dart';
+import 'appeal_data.dart';
 import 'package:gyman/features/admin/settlements/settlement_cards.dart';
 import 'package:gyman/features/admin/handover/handover_providers.dart';
 import 'package:gyman/features/admin/handover/handover_repository.dart';
@@ -68,6 +69,44 @@ void main() {
       await steps(app);
     });
   }
+
+  testWidgets('개인 정산 · 내역과 이의 접수 및 답변', (tester) async {
+    final app = Capture(tester, '10-appeals');
+    final repo = SampleAppeals();
+    await app.open(personalData(repo));
+    await app.route('/settings');
+    await app.shot('01-settings');
+    await app.tap('내 정산 내역');
+    await app.shot('02-statement');
+    await tester.tap(find.text('이의 제기').first);
+    await app.settle();
+    await tester.enterText(find.byType(TextField), sampleReason);
+    await app.shot('03-submit');
+    await app.tap('이의 접수');
+    await app.tap('이의 내역 1');
+    await tester.pump(const Duration(seconds: 5));
+    await app.shot('04-waiting');
+    repo.reply = sampleAnswer;
+    await tester.tap(find.byTooltip('정산 새로고침'));
+    await app.shot('05-answered');
+  });
+  testWidgets('개인 정산 · 센터 이의 검토와 답변', (tester) async {
+    final app = Capture(tester, '10-appeals');
+    final repo = SampleAppeals()
+      ..reason = sampleReason
+      ..itemIndex = 0;
+    await app.open(inboxData(repo));
+    await app.shot('06-dashboard');
+    await app.tap('정산 이의 제기함');
+    await app.shot('07-inbox');
+    await app.tap('답변 작성');
+    await tester.enterText(find.byType(TextField), sampleAnswer);
+    await app.shot('08-answer');
+    await app.tap('답변 등록');
+    await app.tap('답변 완료 1');
+    await tester.pump(const Duration(seconds: 5));
+    await app.shot('09-complete');
+  });
 
   trainer('첫 접속', (app) async {
     await app.shot('01-onboarding');
