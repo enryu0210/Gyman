@@ -5,10 +5,7 @@
 ///   - 로딩 인디케이터 + 에러 메시지 표시
 ///   - Supabase 미설정 시 안내 카드 (개발 초기 진입점)
 ///
-/// **회원가입은 의도적으로 미포함:**
-///   베타 단계에선 트레이너가 회원을 직접 등록하는 흐름이므로
-///   회원 자발적 가입 화면은 Phase 2 이후로 미룬다.
-///   트레이너 본인 계정도 Supabase 대시보드에서 수동 생성 (develop_plan §0).
+/// 회원과 센터 관리자의 초대 코드를 구분해 가입을 진행한다.
 ///
 /// 참고: docs/wireframes/01_auth.md (와이어프레임).
 library;
@@ -21,6 +18,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show OAuthProvider;
 import '../../core/theme/app_theme.dart';
 import '../legal/legal_content.dart';
 import '../settings/settings_providers.dart';
+import 'admin_invite_dialog.dart';
 import 'auth_providers.dart';
 import 'auth_repository.dart';
 import 'password_reset_request_dialog.dart';
@@ -37,7 +35,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
 
-  /// 초대 코드 — 회원가입 시 필수. 트레이너가 발급한 코드.
+  /// 트레이너의 회원 초대 코드 또는 서비스 운영자의 센터 관리자 초대 코드.
   final _codeCtrl = TextEditingController();
   bool _obscurePassword = true;
 
@@ -70,13 +68,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     // 키보드 닫기 — 모바일에서 에러 메시지 가리는 것 방지
     FocusScope.of(context).unfocus();
 
+    if (_isSignUp && (!_agreeTerms || !_agreePrivacy)) return;
     final controller = ref.read(signInControllerProvider.notifier);
     if (_isSignUp) {
-      await controller.signUp(
+      final completed = await controller.signUp(
         email: _emailCtrl.text,
         password: _passwordCtrl.text,
         inviteCode: _codeCtrl.text,
+        confirmAdmin: (center) async =>
+            mounted && await confirmAdminInvite(context, center),
       );
+      if (!completed) return;
     } else {
       await controller.signIn(
         email: _emailCtrl.text,
@@ -98,9 +100,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       // 인증 메일 발송(설정 ON) 또는 즉시 로그인(설정 OFF) 모두 대응되는 안내.
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(
-          content: Text('가입 완료. 이메일 인증이 필요하면 메일 확인 후 다시 로그인해 주세요.'),
-        ));
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('가입 완료. 이메일 인증이 필요하면 메일 확인 후 다시 로그인해 주세요.'),
+          ),
+        );
     }
     // 실패 시 ref.listen에서 SnackBar 표시.
   }
@@ -113,7 +117,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   /// 실제 동의 기록은 첫 착지 화면(claim)에서 보장. 실패는 ref.listen 의 SnackBar.
   Future<void> _social(OAuthProvider provider) async {
     FocusScope.of(context).unfocus();
-    await ref.read(signInControllerProvider.notifier).signInWithProvider(provider);
+    await ref
+        .read(signInControllerProvider.notifier)
+        .signInWithProvider(provider);
   }
 
   /// 비밀번호 재설정 — 이메일 입력 다이얼로그 → 메일 발송 안내.
@@ -123,9 +129,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (sent != true || !mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(
-        content: Text('재설정 메일을 보냈어요. 메일의 링크로 새 비밀번호를 설정해 주세요.'),
-      ));
+      ..showSnackBar(
+        const SnackBar(content: Text('재설정 메일을 보냈어요. 메일의 링크로 새 비밀번호를 설정해 주세요.')),
+      );
   }
 
   @override
@@ -190,9 +196,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             prefixIcon: const Icon(Icons.lock_outline),
                             suffixIcon: IconButton(
                               tooltip: _obscurePassword ? '비밀번호 표시' : '비밀번호 숨김',
-                              icon: Icon(_obscurePassword
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined),
+                              icon: Icon(
+                                _obscurePassword
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                              ),
                               onPressed: () => setState(
                                 () => _obscurePassword = !_obscurePassword,
                               ),
@@ -212,7 +220,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             textInputAction: TextInputAction.done,
                             decoration: const InputDecoration(
                               labelText: '초대 코드',
-                              hintText: '트레이너에게 받은 코드 (예: A3F9C2B1)',
+                              hintText: '회원 또는 센터 관리자 초대 코드',
                               prefixIcon: Icon(Icons.vpn_key_outlined),
                             ),
                             validator: (v) {
@@ -258,7 +266,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         const SizedBox(height: 24),
                         FilledButton(
                           // 회원가입 모드에선 필수 동의 2개를 모두 체크해야 활성화.
-                          onPressed: (isReady &&
+                          onPressed:
+                              (isReady &&
                                   !signInState.isLoading &&
                                   (!_isSignUp ||
                                       (_agreeTerms && _agreePrivacy)))
@@ -297,9 +306,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     onPressed: (isReady && !signInState.isLoading)
                         ? () => setState(() => _isSignUp = !_isSignUp)
                         : null,
-                    child: Text(_isSignUp
-                        ? '이미 계정이 있으신가요? 로그인'
-                        : '회원이신가요? 회원가입'),
+                    child: Text(
+                      _isSignUp ? '이미 계정이 있으신가요? 로그인' : '회원이신가요? 회원가입',
+                    ),
                   ),
                   const SizedBox(height: 8),
                   // 소셜 로그인 — 카카오/구글(안드로이드 우선, 애플은 iOS 빌드 시 추가).
@@ -331,11 +340,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   _SocialConsentNotice(),
                   const SizedBox(height: 16),
                   Text(
-                    '회원가입에는 트레이너가 발급한 초대 코드가 필요합니다.\n'
+                    '회원가입에는 회원 또는 센터 관리자 초대 코드가 필요합니다.\n'
                     '트레이너 계정은 관리자가 등록합니다.',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                     textAlign: TextAlign.center,
                   ),
                 ],
@@ -387,16 +396,16 @@ class _Header extends StatelessWidget {
         const SizedBox(height: 16),
         Text(
           'Gyman',
-          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 4),
         Text(
           'PT 트레이너를 위한 회원 관리',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
         ),
       ],
     );
@@ -461,10 +470,7 @@ class _ConsentCheckbox extends StatelessWidget {
             ),
           ),
         ),
-        TextButton(
-          onPressed: onView,
-          child: const Text('보기'),
-        ),
+        TextButton(onPressed: onView, child: const Text('보기')),
       ],
     );
   }
@@ -478,8 +484,8 @@ class _OrDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = Theme.of(context).colorScheme.outlineVariant;
     final textStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        );
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
     return Row(
       children: [
         Expanded(child: Divider(color: color)),
@@ -528,13 +534,15 @@ class _SocialButton extends StatelessWidget {
           elevation: 0,
           // 글자 크기를 조절해도 앱의 한글 글꼴을 유지한다.
           textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-              ),
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+          ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
             side: border
-                ? BorderSide(color: Theme.of(context).colorScheme.outlineVariant)
+                ? BorderSide(
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                  )
                 : BorderSide.none,
           ),
         ),
@@ -548,8 +556,8 @@ class _SocialConsentNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.bodySmall?.copyWith(
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        );
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
     return Column(
       children: [
         Text(

@@ -6,6 +6,7 @@ import 'package:gyman/features/auth/auth_providers.dart';
 import 'package:gyman/features/auth/role_repository.dart';
 import 'package:gyman/features/operator/deletion_reasons_screen.dart';
 import 'package:gyman/features/operator/operator_providers.dart';
+import 'package:gyman/features/operator/center_invitation.dart';
 import 'package:gyman/features/operator/operator_repository.dart';
 
 import 'gallery/capture.dart';
@@ -23,7 +24,14 @@ class _Operations extends Fake implements OperatorRepository {
   Future<void> reportIncident(String title) async => writes.add(title);
 
   @override
-  Future<void> addCenter(String name) async => writes.add(name);
+  Future<String> addCenter(String name) async {
+    writes.add(name);
+    return 'new-center';
+  }
+
+  @override
+  Future<CenterInvitations> invites(String centerId) async =>
+      CenterInvitations.fromJson({'manager_count': 0, 'invites': []});
 
   @override
   Future<void> recordSubscription(
@@ -152,6 +160,9 @@ void main() {
     await tester.enterText(find.byType(TextField).last, '  마포점  ');
     await app.tap('등록');
     expect(repo.writes, ['마포점']);
+    expect(find.text('센터 관리자 초대'), findsOneWidget);
+    expect(find.text('마포점'), findsOneWidget);
+    await app.tap('닫기');
     await app.tap('연체만 보기');
     expect(find.text('그라운드짐 성수점'), findsNothing);
     await app.tap('밸런스 스튜디오');

@@ -18,6 +18,7 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 import '../../core/config/app_info.dart';
 import '../../domain/models/enums.dart';
 import '../auth/auth_providers.dart';
+import '../auth/admin_invite_dialog.dart';
 import '../legal/legal_content.dart';
 import '../member/ai_consent/ai_consent_setting_tile.dart';
 import '../member/notifications/reminder_setting_tile.dart';
@@ -49,6 +50,13 @@ class SettingsScreen extends ConsumerWidget {
             ),
           // 관리자를 겸하는 트레이너도 본인 근무표만 편집한다.
           if (role == UserRole.trainer) ...[
+            if (ref.watch(isAdminProvider).asData?.value == false)
+              ListTile(
+                leading: const Icon(Icons.mark_email_unread_outlined),
+                title: const Text('센터 관리자 초대 수락'),
+                subtitle: const Text('소속 센터의 관리자 초대 코드 입력'),
+                onTap: () => showTrainerAdminInvite(context, ref),
+              ),
             const _SectionLabel('수업 예약'),
             ListTile(
               leading: const Icon(PhosphorIconsRegular.clock),

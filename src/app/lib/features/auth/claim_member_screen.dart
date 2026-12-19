@@ -16,7 +16,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../settings/settings_providers.dart';
+import 'admin_invite_dialog.dart';
 import 'auth_providers.dart';
+import 'role_repository.dart';
 
 class ClaimMemberScreen extends ConsumerStatefulWidget {
   const ClaimMemberScreen({super.key});
@@ -60,16 +62,21 @@ class _ClaimMemberScreenState extends ConsumerState<ClaimMemberScreen> {
       _error = null;
     });
     try {
-      final memberId =
-          await ref.read(roleRepositoryProvider).claimMemberProfile(code);
+      if (RoleRepository.isAdminCode(code)) {
+        await acceptAdminCode(context, ref, code);
+        return;
+      }
+      final memberId = await ref
+          .read(roleRepositoryProvider)
+          .claimMemberProfile(code);
       if (memberId == null) {
         if (!mounted) return;
         setState(() => _error = '코드가 올바르지 않거나 이미 사용된 코드입니다.');
         return;
       }
       // 연결 성공 → 역할 재판정 → 라우터가 /member/home 으로 redirect.
-      ref.invalidate(currentRoleProvider);
       if (!mounted) return;
+      ref.invalidate(currentRoleInfoProvider);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(const SnackBar(content: Text('계정이 연결되었습니다.')));
@@ -115,10 +122,10 @@ class _ClaimMemberScreenState extends ConsumerState<ClaimMemberScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    '담당 트레이너에게 받은 초대 코드를 입력하면\n내 PT 정보와 연결됩니다.',
+                    '회원 또는 센터 관리자 초대 코드를 입력해 주세요.',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
+                      color: colors.onSurfaceVariant,
+                    ),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 24),
@@ -131,17 +138,14 @@ class _ClaimMemberScreenState extends ConsumerState<ClaimMemberScreen> {
                     onSubmitted: (_) => _claim(),
                     decoration: const InputDecoration(
                       labelText: '초대 코드',
-                      hintText: '예: A3F9C2B1',
+                      hintText: '회원 코드 또는 ADM-으로 시작하는 코드',
                       border: OutlineInputBorder(),
                       prefixIcon: Icon(Icons.vpn_key_outlined),
                     ),
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: 8),
-                    Text(
-                      _error!,
-                      style: TextStyle(color: colors.error),
-                    ),
+                    Text(_error!, style: TextStyle(color: colors.error)),
                   ],
                   const SizedBox(height: 20),
                   FilledButton(
@@ -159,10 +163,10 @@ class _ClaimMemberScreenState extends ConsumerState<ClaimMemberScreen> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    '코드가 없으신가요? 담당 트레이너에게 문의해 주세요.',
+                    '코드가 없다면 초대를 보낸 담당자에게 문의해 주세요.',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
+                      color: colors.onSurfaceVariant,
+                    ),
                     textAlign: TextAlign.center,
                   ),
                 ],

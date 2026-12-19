@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/util/date_format_ko.dart';
 import 'operator_page.dart';
+import 'center_invites_dialog.dart';
 import 'operator_repository.dart';
 
 class OperatorCenters extends ConsumerStatefulWidget {
@@ -69,21 +70,34 @@ class _OperatorCentersState extends ConsumerState<OperatorCenters> {
           final center = results[i - 1];
           return Card(
             margin: const EdgeInsets.only(bottom: 14),
-            child: ListTile(
-              title: Text(center.name),
-              subtitleTextStyle: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(
-                    color: center.payment == Payment.overdue
-                        ? Theme.of(context).colorScheme.error
-                        : Theme.of(context).colorScheme.onSurfaceVariant,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ListTile(
+                  title: Text(center.name),
+                  subtitleTextStyle: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(
+                        color: center.payment == Payment.overdue
+                            ? Theme.of(context).colorScheme.error
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                  subtitle: Text(
+                    center.revision == null
+                        ? '구독 기록 없음'
+                        : '${center.subscription!.label} · ${center.payment!.label}',
                   ),
-              subtitle: Text(
-                center.revision == null
-                    ? '구독 기록 없음'
-                    : '${center.subscription!.label} · ${center.payment!.label}',
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: busy ? null : () => _record(center),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: busy ? null : () => _record(center),
+                ),
+                const Divider(height: 1),
+                TextButton.icon(
+                  icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
+                  label: const Text('관리자 초대'),
+                  onPressed: busy
+                      ? null
+                      : () => _invites(center.id, center.name),
+                ),
+              ],
             ),
           );
         },
@@ -99,11 +113,30 @@ class _OperatorCentersState extends ConsumerState<OperatorCenters> {
         title: '센터 등록',
         label: '센터명',
         maxLength: 80,
-        note: '지점명을 포함해 입력해 주세요. 센터 관리자 지정은 별도 승인 절차를 거칩니다.',
+        note: '지점명을 포함해 입력해 주세요. 등록 후 바로 센터 관리자를 초대할 수 있습니다.',
       ),
     );
     if (name == null || !mounted) return;
-    await saveOperation(context, ref, (repo) => repo.addCenter(name));
+    String? centerId;
+    await saveOperation(context, ref, (repo) async {
+      centerId = await repo.addCenter(name);
+    });
+    if (!mounted || centerId == null) return;
+    // 다음 단계가 열리므로 이전 작업 알림이 초대창 뒤에 남지 않도록 한다.
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    setState(() {
+      overdueOnly = false;
+      query = '';
+    });
+    await _invites(centerId!, name);
+  }
+
+  Future<void> _invites(String id, String name) async {
+    await operatorDialog<void>(
+      context,
+      ref,
+      CenterInvitesDialog(centerId: id, centerName: name),
+    );
   }
 
   Future<void> _record(ServiceCenter center) async {

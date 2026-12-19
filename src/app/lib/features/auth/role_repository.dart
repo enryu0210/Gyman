@@ -121,6 +121,27 @@ class RoleRepository {
         .maybeSingle();
   }
 
+  // 회원 코드와 관리자 코드를 구분하되 권한 판단은 항상 DB가 담당한다.
+  static bool isAdminCode(String code) =>
+      code.trim().toUpperCase().startsWith('ADM-');
+
+  Future<String?> previewAdminInvite(String code, String email) async {
+    final result = await _client.rpc(
+      'preview_center_admin_invite',
+      params: {'p_code': code.trim(), 'p_email': email.trim()},
+    );
+    return result as String?;
+  }
+
+  Future<String?> acceptAdminInvite(String code) async {
+    // 대상 이메일과 센터, 역할은 로그인 세션과 초대 기록에서만 읽는다.
+    final result = await _client.rpc(
+      'accept_center_admin_invite',
+      params: {'p_code': code.trim()},
+    );
+    return result as String?;
+  }
+
   /// 가입 전 초대 코드 유효성 검증 (미사용 코드가 존재하는가).
   ///
   /// `verify_invite_code` RPC(0020) 호출 — anon 도 호출 가능(로그인 전).

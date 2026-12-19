@@ -1,4 +1,6 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gyman/features/operator/operator_providers.dart';
 import 'package:gyman/domain/models/enums.dart';
 
 import '../redesign_samples.dart';
@@ -6,6 +8,7 @@ import '../review_test_support.dart';
 import 'capture.dart';
 import 'role_data.dart';
 import 'operator_data.dart';
+import 'invitation_data.dart';
 import 'trainer_data.dart';
 
 // 일반 테스트 때마다 대용량 PNG를 쓰지 않도록 이 파일을 직접 지정할 때만 실행한다.
@@ -217,6 +220,28 @@ void main() {
     await app.route('/settings');
     await app.tap('PT 수업 알림');
     await app.shot('14b-reminder');
+  });
+  testWidgets('서비스 운영자 · 센터 등록과 관리자 초대', (tester) async {
+    final app = Capture(tester, '06-invitation');
+    await app.open([
+      ...operatorData(),
+      operatorRepositoryProvider.overrideWithValue(
+        SampleInvitationRepository(),
+      ),
+    ]);
+    await app.tap('센터 및 구독');
+    await app.shot('01-centers');
+    await app.tap('센터 등록');
+    await tester.enterText(find.byType(TextField).last, '그라운드짐 마포점');
+    await app.shot('02-register');
+    await app.tap('등록');
+    await tester.enterText(find.byType(TextField).at(1), '윤지현');
+    await tester.enterText(find.byType(TextField).last, 'studio@example.test');
+    await app.shot('03-issue');
+    await app.tap('초대장 만들기');
+    await app.shot('04-deliver');
+    await app.tap('초대 내역');
+    await app.shot('05-pending');
   });
   testWidgets('서비스 운영자 · 업무 화면과 미배정 문의', (tester) async {
     final app = Capture(tester, '05-operator');

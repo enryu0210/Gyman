@@ -3,6 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../auth/auth_providers.dart';
 import 'operator_repository.dart';
+import 'center_invitation.dart';
+
+final centerInvitesProvider = FutureProvider.autoDispose
+    .family<CenterInvitations, String>(
+      (ref, centerId) =>
+          ref.watch(operatorRepositoryProvider).invites(centerId),
+    );
 
 final operatorRepositoryProvider = Provider<OperatorRepository>((ref) {
   final scope = ref.watch(managementScopeProvider);

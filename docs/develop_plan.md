@@ -43,6 +43,7 @@
 | **Edge Function 파이프라인** | `supabase init` + `health` + `secrets` 워크플로 신설(`src/supabase/functions/`) | LLM 키를 서버에만 보관(클라 노출 금지) |
 | **`ai_call_logs`(0017)** | LLM 호출 감사 로그 + 일일 한도 테이블 신설 | 비용 폭주 가드 |
 | **view RLS(0018)** | `v_contract_status` security_invoker | 회원 측 잔여 조회 RLS 일관성 |
+| **센터 관리자 초대(0053)** | [센터 등록 후 초대](center_admin_invitations.md) · 기존 간접 의존성 `url_launcher` 6.3.2를 직접 사용 | 운영자가 수신자와 초대 내용을 메일 앱에서 확인 후 전송한다. 지정한 이메일로 로그인하고 일회용 코드를 수락할 때 센터 권한이 생긴다. |
 | **회원 연결(0019/0020)** | **초대 코드** + `claim_member_profile`/`verify_invite_code` RPC 신설 | 오프라인 등록 회원 ↔ 앱 계정 매핑(원 계획엔 흐름 미정) |
 | **FCM 보류** | 1.7 재등록 알림은 in-app만 | 발송 채널·회원앱 준비 후 도입 |
 | **예약 신청(⑤)** | 별도 테이블 대신 `sessions` 에 `requested` 상태 추가(0021/0022) | 잔여 계산 view·트레이너 예약 화면 등 기존 인프라 재사용. 회원 INSERT(requested)/철회 DELETE RLS만 신설, 승인은 기존 트레이너 RW 정책 |
@@ -201,6 +202,7 @@ class RenewalCalculator {
 
 2026-12-19 결정. [Gyman 운영자와 센터 관리자](service_operations.md)는 서로 다른 업무 화면을 사용한다. 센터 관리자는 담당 센터의 PT 운영과 문의만 담당한다. 전용 서비스 운영자는 전체 센터 등록과 구독·수납 상태 기록, 서비스 장애, 미배정 건을 포함한 전체 문의, 최근 탈퇴 사유를 담당한다. 결제 승인·환불과 자동 이용 제한은 수행하지 않는다. 운영자 지정은 서버에서만 허용한다.
 
+- `/operator/centers`에서 새 센터를 등록한 직후 또는 기존 센터별 관리자 초대를 발급·취소·재발급한다. 회원 초대 코드와 구분하며 같은 센터 트레이너는 설정에서 겸직 초대를 수락한다.
 - `/operator/dashboard` · `/operator/centers` · `/operator/incidents` · `/operator/support` · `/operator/deletions`
 - `/admin/dashboard` · `/admin/center` · `/admin/support`
 

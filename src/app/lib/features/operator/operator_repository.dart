@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'center_invitation.dart';
+
 /// 미등록 상태를 무료 체험이나 결제 완료로 추정하지 않는다.
 enum Subscription {
   trial('체험 중'),
@@ -90,8 +92,35 @@ class OperatorRepository {
   Future<OperatorOverview> overview() async =>
       OperatorOverview.fromJson(await _call('operator_overview'));
 
-  Future<void> addCenter(String name) async {
-    await _call('operator_add_center', {'p_name': name.trim()});
+  // 새 센터의 이름을 재검색하지 않고 DB가 반환한 ID로 초대 대상을 고정한다.
+  Future<String> addCenter(String name) async =>
+      await _call('operator_add_center', {'p_name': name.trim()}) as String;
+
+  Future<CenterInvitations> invites(String centerId) async =>
+      CenterInvitations.fromJson(
+        await _call('operator_admin_invites', {'p_center_id': centerId}),
+      );
+
+  Future<IssuedInvite> issueInvite(
+    String centerId,
+    String name,
+    String email, {
+    String? replaceId,
+  }) async {
+    final row = await _call('operator_issue_admin_invite', {
+      'p_center_id': centerId,
+      'p_name': name.trim(),
+      'p_email': email.trim().toLowerCase(),
+      'p_replace_id': ?replaceId,
+    });
+    return IssuedInvite(
+      code: row['code'] as String,
+      expiresAt: DateTime.parse(row['expires_at'] as String).toLocal(),
+    );
+  }
+
+  Future<void> cancelInvite(String id) async {
+    await _call('operator_cancel_admin_invite', {'p_id': id});
   }
 
   Future<void> recordSubscription(

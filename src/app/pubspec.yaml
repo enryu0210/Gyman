@@ -45,6 +45,9 @@ dependencies:
   # Supabase 클라이언트 (Auth + DB + Realtime)
   supabase_flutter: ^2.5.0
 
+  # 운영자가 초대 메일 수신자와 내용을 직접 확인하고 보내도록 메일 앱을 연다.
+  url_launcher: 6.3.2
+
   # 환경변수(.env) 로딩 — Supabase URL/anon key 코드 분리
   flutter_dotenv: ^5.1.0
 

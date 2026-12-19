@@ -168,41 +168,49 @@ class SignInController extends AutoDisposeAsyncNotifier<void> {
     });
   }
 
-  /// 회원 셀프 가입 — **유효한 초대 코드가 있어야만** 가입된다.
-  ///
-  /// 흐름:
-  ///   1) 코드 사전 검증(verify_invite_code) — 유효하지 않으면 계정 생성 자체를 막음.
-  ///   2) Supabase Auth 가입.
-  ///   3) (이메일 인증 OFF로 세션이 바로 생기면) 즉시 코드 연결(claim) → 회원 홈.
-  ///      (이메일 인증 ON이면) 세션이 없어 연결은 인증·로그인 후 /member/claim 에서.
-  Future<void> signUp({
+  /// 센터 관리자 초대는 대상 센터를 확인하고 수락한 뒤에만 가입한다.
+  Future<bool> signUp({
     required String email,
     required String password,
     required String inviteCode,
+    required Future<bool> Function(String) confirmAdmin,
   }) async {
+    if (state.isLoading) return false;
+    // 가입 직후 로그인 화면이 사라져도 초대 수락과 역할 갱신까지 완료한다.
+    final hold = ref.keepAlive();
+    var completed = false;
     state = const AsyncLoading();
-    state = await AsyncValue.guard(() async {
-      final role = ref.read(roleRepositoryProvider);
-      final auth = ref.read(authRepositoryProvider);
-
-      // 1) 코드 사전 검증 — 무효면 가입 진행 안 함(계정 안 만들어짐).
-      final ok = await role.verifyInviteCode(inviteCode);
-      if (!ok) {
-        throw AuthFailure('초대 코드가 올바르지 않거나 이미 사용되었습니다.');
-      }
-
-      // 2) 가입
-      await auth.signUp(email: email, password: password);
-
-      // 3) 세션이 생겼으면 즉시 연결 (이메일 인증 OFF 케이스)
-      if (auth.currentUser != null) {
-        final memberId = await role.claimMemberProfile(inviteCode);
-        if (memberId == null) {
-          throw AuthFailure('초대 코드 연결에 실패했습니다. 코드를 확인해 주세요.');
+    try {
+      state = await AsyncValue.guard(() async {
+        final role = ref.read(roleRepositoryProvider);
+        final auth = ref.read(authRepositoryProvider);
+        final admin = RoleRepository.isAdminCode(inviteCode);
+        if (admin) {
+          final center = await role.previewAdminInvite(inviteCode, email);
+          if (center == null) {
+            throw AuthFailure('관리자 초대 코드와 수신 이메일, 유효기간을 확인해 주세요.');
+          }
+          if (!await confirmAdmin(center)) return;
+        } else if (!await role.verifyInviteCode(inviteCode)) {
+          throw AuthFailure('초대 코드가 올바르지 않거나 이미 사용되었습니다.');
         }
-        ref.invalidate(currentRoleProvider); // 역할 재판정 → 회원 홈으로
-      }
-    });
+        await auth.signUp(email: email, password: password);
+        // 이메일 인증이 필요한 서버에서는 인증 후 계정 연결 화면에서 다시 수락한다.
+        if (auth.currentUser != null) {
+          final linked = admin
+              ? await role.acceptAdminInvite(inviteCode)
+              : await role.claimMemberProfile(inviteCode);
+          if (linked == null) {
+            throw AuthFailure('가입한 계정으로 로그인 후 초대 코드를 다시 확인해 주세요.');
+          }
+          ref.invalidate(currentRoleInfoProvider);
+        }
+        completed = true;
+      });
+      return completed;
+    } finally {
+      hold.close();
+    }
   }
 
   /// 소셜 로그인 시작 (카카오/구글/애플).
