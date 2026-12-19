@@ -5,7 +5,7 @@
 ///   - 로딩 인디케이터 + 에러 메시지 표시
 ///   - Supabase 미설정 시 안내 카드 (개발 초기 진입점)
 ///
-/// 회원과 센터 관리자의 초대 코드를 구분해 가입을 진행한다.
+/// 회원과 직원의 초대 코드를 구분해 가입을 진행한다.
 ///
 /// 참고: docs/wireframes/01_auth.md (와이어프레임).
 library;
@@ -20,6 +20,7 @@ import '../legal/legal_content.dart';
 import '../settings/settings_providers.dart';
 import 'admin_invite_dialog.dart';
 import 'auth_providers.dart';
+import 'role_repository.dart';
 import 'auth_repository.dart';
 import 'password_reset_request_dialog.dart';
 
@@ -35,11 +36,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
 
-  /// 트레이너의 회원 초대 코드 또는 서비스 운영자의 센터 관리자 초대 코드.
+  /// 회원·트레이너·센터 관리자 초대 코드.
   final _codeCtrl = TextEditingController();
   bool _obscurePassword = true;
 
-  /// false=로그인, true=회원가입(회원 셀프 가입). 트레이너 계정은 대시보드에서 생성.
+  /// false=로그인, true=초대 코드로 회원가입.
   bool _isSignUp = false;
 
   /// 회원가입 시 필수 동의 — 둘 다 체크해야 가입 버튼 활성화(Phase 3.5).
@@ -71,12 +72,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (_isSignUp && (!_agreeTerms || !_agreePrivacy)) return;
     final controller = ref.read(signInControllerProvider.notifier);
     if (_isSignUp) {
+      // 확인 창에는 서버에 보낸 코드와 같은 역할을 표시한다.
+      final inviteCode = _codeCtrl.text;
       final completed = await controller.signUp(
         email: _emailCtrl.text,
         password: _passwordCtrl.text,
-        inviteCode: _codeCtrl.text,
-        confirmAdmin: (center) async =>
-            mounted && await confirmAdminInvite(context, center),
+        inviteCode: inviteCode,
+        confirmStaff: (center) async =>
+            mounted &&
+            await confirmStaffInvite(
+              context,
+              center,
+              trainer: RoleRepository.isTrainerCode(inviteCode),
+            ),
       );
       if (!completed) return;
     } else {
@@ -220,7 +228,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             textInputAction: TextInputAction.done,
                             decoration: const InputDecoration(
                               labelText: '초대 코드',
-                              hintText: '회원 또는 센터 관리자 초대 코드',
+                              hintText: '회원·트레이너·센터 관리자 초대 코드',
                               prefixIcon: Icon(Icons.vpn_key_outlined),
                             ),
                             validator: (v) {
@@ -307,7 +315,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ? () => setState(() => _isSignUp = !_isSignUp)
                         : null,
                     child: Text(
-                      _isSignUp ? '이미 계정이 있으신가요? 로그인' : '회원이신가요? 회원가입',
+                      _isSignUp ? '이미 계정이 있으신가요? 로그인' : '초대 코드로 회원가입',
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -340,8 +348,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   _SocialConsentNotice(),
                   const SizedBox(height: 16),
                   Text(
-                    '회원가입에는 회원 또는 센터 관리자 초대 코드가 필요합니다.\n'
-                    '트레이너 계정은 관리자가 등록합니다.',
+                    '회원가입에는 회원·트레이너·센터 관리자 초대 코드가 필요합니다.\n'
+                    '트레이너는 센터 관리자에게 초대를 요청해 주세요.',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),

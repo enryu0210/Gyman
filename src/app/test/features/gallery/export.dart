@@ -7,6 +7,7 @@ import '../redesign_samples.dart';
 import '../review_test_support.dart';
 import 'capture.dart';
 import 'role_data.dart';
+import 'roster_data.dart';
 import 'operator_data.dart';
 import 'invitation_data.dart';
 import 'trainer_data.dart';
@@ -20,7 +21,7 @@ void main() {
     final app = Capture(tester, '01-access');
     await app.open(accessData());
     await app.shot('01-login');
-    await app.tap('회원이신가요? 회원가입');
+    await app.tap('초대 코드로 회원가입');
     await app.shot('02-signup');
   });
   testWidgets('계정 · 회원 초대 코드', (tester) async {
@@ -220,6 +221,32 @@ void main() {
     await app.route('/settings');
     await app.tap('PT 수업 알림');
     await app.shot('14b-reminder');
+  });
+  testWidgets('센터 관리자 · 소속 트레이너와 초대 관리', (tester) async {
+    final app = Capture(tester, '07-trainers');
+    await app.open(rosterData(SampleRoster()));
+    await app.shot('01-dashboard');
+    await app.tap('트레이너 관리');
+    await app.shot('02-trainers');
+    await app.tap('강현우');
+    await app.shot('03-detail');
+    await app.tap('닫기');
+    await app.tap('이서연');
+    await app.tap('정보 수정');
+    await app.shot('04-edit');
+    await app.tap('돌아가기');
+    await app.tap('활동 중지');
+    await app.shot('05-pause');
+    await app.tap('돌아가기');
+    await app.tap('닫기');
+    await app.tap('트레이너 초대 · 내역');
+    await tester.enterText(find.byType(TextField).at(1), '이준호');
+    await tester.enterText(find.byType(TextField).last, 'coach@example.test');
+    await app.shot('06-issue');
+    await app.tap('초대장 만들기');
+    await app.shot('07-deliver');
+    await app.tap('초대 내역');
+    await app.shot('08-pending');
   });
   testWidgets('서비스 운영자 · 센터 등록과 관리자 초대', (tester) async {
     final app = Capture(tester, '06-invitation');

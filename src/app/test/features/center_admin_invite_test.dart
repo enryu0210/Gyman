@@ -41,12 +41,13 @@ class _Roles extends Fake implements RoleRepository {
   int accepted = 0;
   int members = 0;
   @override
-  Future<String?> previewAdminInvite(String code, String email) async =>
-      code.toUpperCase() == 'ADM-EXAMPLE' && email == user.email
+  Future<String?> previewStaffInvite(String code, String email) async =>
+      const ['ADM-EXAMPLE', 'TRN-EXAMPLE'].contains(code.toUpperCase()) &&
+          email == user.email
       ? '가 센터'
       : null;
   @override
-  Future<String?> acceptAdminInvite(String code) async {
+  Future<String?> acceptStaffInvite(String code) async {
     accepted++;
     return 'studio';
   }
@@ -138,7 +139,7 @@ void main() {
     expect(repo.calls, isEmpty);
   });
 
-  group('가입 시 관리자 코드와 회원 코드를 구분한다', () {
+  group('가입 시 직원 코드와 회원 코드를 구분한다', () {
     late _Auth auth;
     late _Roles roles;
     late ProviderContainer app;
@@ -162,7 +163,7 @@ void main() {
           email: user.email!,
           password: 'test-only',
           inviteCode: code,
-          confirmAdmin: (center) async => agree && center == '가 센터',
+          confirmStaff: (center) async => agree && center == '가 센터',
         );
 
     test('잘못된 초대와 수락 취소는 가입 전에 멈춘다', () async {
@@ -181,6 +182,13 @@ void main() {
       auth.confirm = true;
       expect(await signup('ADM-EXAMPLE'), isTrue);
       expect(roles.accepted, 0);
+    });
+    test('트레이너 초대는 동의 전 취소할 수 있고 회원 연결을 호출하지 않는다', () async {
+      expect(await signup('TRN-EXAMPLE', agree: false), isFalse);
+      expect(await signup('trn-example'), isTrue);
+      expect(auth.created, 1);
+      expect(roles.accepted, 1);
+      expect(roles.members, 0);
     });
     test('일반 회원 가입은 원래 회원 연결 함수를 사용한다', () async {
       expect(await signup('12345678'), isTrue);

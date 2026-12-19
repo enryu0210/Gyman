@@ -44,6 +44,7 @@ import '../../features/operator/deletion_reasons_screen.dart';
 import '../theme/app_theme.dart';
 import '../../features/admin/center/center_settings_screen.dart';
 import '../../features/admin/dashboard/admin_dashboard_screen.dart';
+import '../../features/admin/trainers/center_trainers_screen.dart';
 import '../../features/admin/support/support_inbox_screen.dart';
 import '../../features/auth/auth_providers.dart';
 import '../../features/auth/claim_member_screen.dart';
@@ -80,6 +81,29 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   final refresh = _RouterRefresh(ref);
   // Provider가 폐기될 때 listener도 같이 해제 — 메모리 누수 방지.
   ref.onDispose(refresh.dispose);
+
+  // 백그라운드에서 센터가 활동 상태를 바꿨을 때만 역할을 다시 읽어 작성 중인 화면을 보존한다.
+  var disposed = false;
+  final lifecycle = AppLifecycleListener(
+    onResume: () async {
+      final info = ref.read(currentRoleInfoProvider).asData?.value;
+      if (info == null ||
+          (info.role != UserRole.trainer && !info.isTrainerPaused)) {
+        return;
+      }
+      final paused = await ref.read(roleRepositoryProvider).trainerPaused();
+      if (!disposed &&
+          paused != null &&
+          paused != info.isTrainerPaused &&
+          ref.read(currentRoleInfoProvider).asData?.value == info) {
+        ref.invalidate(currentRoleInfoProvider);
+      }
+    },
+  );
+  ref.onDispose(() {
+    disposed = true;
+    lifecycle.dispose();
+  });
 
   return GoRouter(
     initialLocation: '/login',
@@ -291,6 +315,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       for (final page in const {
         '/admin/dashboard': AdminDashboardScreen(),
         '/admin/center': CenterSettingsScreen(),
+        '/admin/trainers': CenterTrainersScreen(),
         '/admin/support': SupportInboxScreen(),
         '/operator/dashboard': OperatorDashboard(),
         '/operator/centers': OperatorCenters(),

@@ -43,6 +43,7 @@
 | **Edge Function 파이프라인** | `supabase init` + `health` + `secrets` 워크플로 신설(`src/supabase/functions/`) | LLM 키를 서버에만 보관(클라 노출 금지) |
 | **`ai_call_logs`(0017)** | LLM 호출 감사 로그 + 일일 한도 테이블 신설 | 비용 폭주 가드 |
 | **view RLS(0018)** | `v_contract_status` security_invoker | 회원 측 잔여 조회 RLS 일관성 |
+| **소속 트레이너 관리(0054~0055)** | [센터별 트레이너 관리](center_trainers.md) | 센터 관리자가 이메일로 초대하고 명단·근무 시간·담당 현황을 확인한다. 미결 수업이나 유효 계약이 있는 동안 활동 중지를 제한한다. |
 | **센터 관리자 초대(0053)** | [센터 등록 후 초대](center_admin_invitations.md) · 기존 간접 의존성 `url_launcher` 6.3.2를 직접 사용 | 운영자가 수신자와 초대 내용을 메일 앱에서 확인 후 전송한다. 지정한 이메일로 로그인하고 일회용 코드를 수락할 때 센터 권한이 생긴다. |
 | **회원 연결(0019/0020)** | **초대 코드** + `claim_member_profile`/`verify_invite_code` RPC 신설 | 오프라인 등록 회원 ↔ 앱 계정 매핑(원 계획엔 흐름 미정) |
 | **FCM 보류** | 1.7 재등록 알림은 in-app만 | 발송 채널·회원앱 준비 후 도입 |
@@ -200,15 +201,15 @@ class RenewalCalculator {
 
 ### 3.3 관리자 앱 (Phase 3)
 
-2026-12-19 결정. [Gyman 운영자와 센터 관리자](service_operations.md)는 서로 다른 업무 화면을 사용한다. 센터 관리자는 담당 센터의 PT 운영과 문의만 담당한다. 전용 서비스 운영자는 전체 센터 등록과 구독·수납 상태 기록, 서비스 장애, 미배정 건을 포함한 전체 문의, 최근 탈퇴 사유를 담당한다. 결제 승인·환불과 자동 이용 제한은 수행하지 않는다. 운영자 지정은 서버에서만 허용한다.
+2026-12-19 결정. [Gyman 운영자와 센터 관리자](service_operations.md)는 서로 다른 업무 화면을 사용한다. 센터 관리자는 담당 센터의 PT 운영과 문의, 소속 트레이너 초대와 활동 상태를 관리한다. 전용 서비스 운영자는 전체 센터 등록과 구독·수납 상태 기록, 서비스 장애, 미배정 건을 포함한 전체 문의, 최근 탈퇴 사유를 담당한다. 결제 승인·환불과 자동 이용 제한은 수행하지 않는다. 운영자 지정은 서버에서만 허용한다.
 
 - `/operator/centers`에서 새 센터를 등록한 직후 또는 기존 센터별 관리자 초대를 발급·취소·재발급한다. 회원 초대 코드와 구분하며 같은 센터 트레이너는 설정에서 겸직 초대를 수락한다.
 - `/operator/dashboard` · `/operator/centers` · `/operator/incidents` · `/operator/support` · `/operator/deletions`
-- `/admin/dashboard` · `/admin/center` · `/admin/support`
+- `/admin/dashboard` · `/admin/trainers` · `/admin/center` · `/admin/support`
 
 ```
 /admin/dashboard            → 재등록률/전환률/매출/노쇼율 (C1)
-/admin/trainers             → 트레이너 성과 + 온보딩 (C2)
+/admin/trainers             → 소속 트레이너 초대·명단·근무표 조회·활동 관리 (C2)
 /admin/members/expiring     → 만료 임박/이탈 위험 회원 (C1)
 ```
 
@@ -306,9 +307,10 @@ class RenewalCalculator {
 
 | # | 작업 |
 |---|------|
-| 3.1-A | ✅ **관리자 인프라** — `admin_profiles`(0029) + `current_user_role()` admin 분기 + `current_admin_center_id()` 헬퍼 + 센터 범위 read RLS(member/trainer/contracts/sessions). **계정은 수동 SQL 등록**(베타 관리자 1명). 역할 우선순위 trainer>admin>member. `role_repository` admin 분기. |
+| 3.1-A | ✅ **관리자 인프라** — `admin_profiles`(0029) + `current_user_role()` admin 분기 + `current_admin_center_id()` 헬퍼 + 센터 범위 read RLS(member/trainer/contracts/sessions). 신규 센터 관리자는 [운영자 초대](center_admin_invitations.md)로 등록. 역할 우선순위 trainer>admin>member. `role_repository` admin 분기. |
 | 3.1-B | ✅ **관리자 대시보드 (C1)** — `v_admin_contract_overview`(0030, security_invoker) + `features/admin/dashboard/`. 센터 요약(활성 회원·계약·매출·노쇼율) + 트레이너별 성과(매출순) + 만료 임박 회원(잔여≤3 또는 14일 이내). 집계는 순수 함수 `aggregate`로 분리·단위테스트 9종. ✅ 0030 적용 완료. ⏳ **남은 일: 관리자 계정으로 end-to-end RLS 검증(타 센터 유출 0).** |
 | 3.2-A | ✅ **센터 규정·멘트 관리 (C2 전반)** — `0031`(admin RLS 겸직 수정 + centers UPDATE + `center_faqs`). `features/admin/center/`: 관리자가 센터 규정(`centers.rules`: 취소·노쇼·지각) + PT 규정 FAQ CRUD. 회원 FAQ 화면의 "준비 중"(2.4) → DB 연동. **0031에서 0029 admin RLS 게이트를 `current_admin_center_id()` 기준으로 교체** — 트레이너 겸 관리자가 센터 전체를 보게(이전엔 본인 담당만). ✅ 0031 적용 완료. ⏳ **남은 일: 규정 저장/FAQ 노출 end-to-end 검증.** |
+| 3.2-A 추가 | ✅ [트레이너 초대와 관리](center_trainers.md) · 0054~0055. 트레이너가 수락하면 첫 근무 시간 설정으로 연결. |
 | 3.2-B | ⬜ 회원 인수인계 (C2 후반) — 트레이너 변경 시 담당 재배정 + 히스토리 정리. 트레이너 다수(3.4) 전제라 그 단계에서. |
 | 3.3 | 회원 앱 정식 분리 (별도 빌드 또는 별도 진입점) |
 | 3.4 | 친구네 센터 파일럿 — 트레이너 3~5명 |

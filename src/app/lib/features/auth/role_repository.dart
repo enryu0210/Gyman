@@ -61,7 +61,27 @@ class RoleRepository {
       // 실기기 콜드스타트는 토큰 부착이 늦을 수 있어 3→5 로 여유(시도 사이 백오프).
       maxAttempts: 5,
     );
+    // 중지된 직원과 아직 초대를 받지 않은 계정은 프로필 조회 결과가 같다.
+    if (info.role == null &&
+        _client.auth.currentUser?.id == userId &&
+        await trainerPaused() == true) {
+      return UserRoleInfo(
+        role: null,
+        isAdmin: false,
+        isTrainerPaused: true,
+        resolvedForUserId: userId,
+      );
+    }
     return info.forUser(userId);
+  }
+
+  // 조회 실패를 재개로 해석하지 않는다. 실제 데이터 접근은 서버 정책이 검사한다.
+  Future<bool?> trainerPaused() async {
+    try {
+      return await _client.rpc('is_my_trainer_paused') as bool;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// 프로필 3종 존재 여부를 **한 번** 동시 조회해 역할로 환산(재시도 1회분).
@@ -121,22 +141,32 @@ class RoleRepository {
         .maybeSingle();
   }
 
-  // 회원 코드와 관리자 코드를 구분하되 권한 판단은 항상 DB가 담당한다.
+  // 회원 코드와 직원 코드를 구분하되 권한 판단은 항상 DB가 담당한다.
   static bool isAdminCode(String code) =>
       code.trim().toUpperCase().startsWith('ADM-');
 
-  Future<String?> previewAdminInvite(String code, String email) async {
+  static bool isTrainerCode(String code) =>
+      code.trim().toUpperCase().startsWith('TRN-');
+
+  static bool isStaffCode(String code) =>
+      isAdminCode(code) || isTrainerCode(code);
+
+  Future<String?> previewStaffInvite(String code, String email) async {
     final result = await _client.rpc(
-      'preview_center_admin_invite',
+      isTrainerCode(code)
+          ? 'preview_center_trainer_invite'
+          : 'preview_center_admin_invite',
       params: {'p_code': code.trim(), 'p_email': email.trim()},
     );
     return result as String?;
   }
 
-  Future<String?> acceptAdminInvite(String code) async {
+  Future<String?> acceptStaffInvite(String code) async {
     // 대상 이메일과 센터, 역할은 로그인 세션과 초대 기록에서만 읽는다.
     final result = await _client.rpc(
-      'accept_center_admin_invite',
+      isTrainerCode(code)
+          ? 'accept_center_trainer_invite'
+          : 'accept_center_admin_invite',
       params: {'p_code': code.trim()},
     );
     return result as String?;
@@ -213,6 +243,7 @@ class UserRoleInfo {
   // 겸직자의 수업 센터와 관리 센터가 다를 수 있어 관리자 프로필에서만 읽는다.
   final String? adminCenterId;
   final bool isServiceOperator;
+  final bool isTrainerPaused;
 
   /// 운영자는 센터가 없는 전용 계정이어야 한다. 설정이 모호하면 양쪽 모두 닫는다.
   ManagementAccess get managementAccess {
@@ -242,6 +273,7 @@ class UserRoleInfo {
     required this.isAdmin,
     this.adminCenterId,
     this.isServiceOperator = false,
+    this.isTrainerPaused = false,
     this.resolvedForUserId,
   });
 
@@ -258,6 +290,7 @@ class UserRoleInfo {
     isAdmin: isAdmin,
     adminCenterId: adminCenterId,
     isServiceOperator: isServiceOperator,
+    isTrainerPaused: isTrainerPaused,
     resolvedForUserId: userId,
   );
 }

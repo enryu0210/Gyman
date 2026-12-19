@@ -2,16 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'auth_providers.dart';
+import 'role_repository.dart';
 
-/// 계정의 업무 범위가 바뀌므로 가입자와 기존 트레이너 모두에게 실제 센터명을 보여 준다.
-Future<bool> confirmAdminInvite(BuildContext context, String center) async =>
+/// 계정의 업무 범위가 바뀌므로 가입자와 겸직자 모두에게 실제 센터명을 보여 준다.
+Future<bool> confirmStaffInvite(
+  BuildContext context,
+  String center, {
+  required bool trainer,
+}) async =>
     await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: const Text('센터 관리자 초대 수락'),
+        title: Text(trainer ? '트레이너 초대 수락' : '센터 관리자 초대 수락'),
         scrollable: true,
         content: Text(
-          '$center\n\n이 센터의 회원과 PT 매출을 확인하고 규정과 문의를 관리할 수 있습니다. 초대를 수락할까요?',
+          trainer
+              ? '$center\n\n이 센터의 트레이너로 등록됩니다. 첫 접속 때 근무 시간을 설정한 뒤 회원과 수업을 관리할 수 있습니다. 초대를 수락할까요?'
+              : '$center\n\n이 센터의 회원과 PT 매출을 확인하고 규정과 문의를 관리할 수 있습니다. 초대를 수락할까요?',
         ),
         actions: [
           TextButton(
@@ -27,7 +34,7 @@ Future<bool> confirmAdminInvite(BuildContext context, String center) async =>
     ) ??
     false;
 
-Future<void> acceptAdminCode(
+Future<void> acceptStaffCode(
   BuildContext context,
   WidgetRef ref,
   String code,
@@ -50,7 +57,7 @@ Future<void> acceptAdminCode(
       return;
     }
     final repository = ref.read(roleRepositoryProvider);
-    final center = await repository.previewAdminInvite(code, email);
+    final center = await repository.previewStaffInvite(code, email);
     if (!context.mounted ||
         ref.read(authStateProvider).asData?.value?.id != user?.id) {
       return;
@@ -59,39 +66,44 @@ Future<void> acceptAdminCode(
       notify('이메일과 초대 코드가 일치하는지, 사용 기한이 남았는지 확인해 주세요.');
       return;
     }
-    if (!await confirmAdminInvite(context, center)) return;
+    final trainer = RoleRepository.isTrainerCode(code);
+    if (!await confirmStaffInvite(context, center, trainer: trainer)) return;
     if (!context.mounted ||
         ref.read(authStateProvider).asData?.value?.id != user?.id) {
       return;
     }
-    final id = await repository.acceptAdminInvite(code);
+    final id = await repository.acceptStaffInvite(code);
     if (!context.mounted) return;
     if (id == null) {
       notify('초대를 수락하지 못했습니다. 계정의 소속과 초대 상태를 확인해 주세요.');
       return;
     }
     ref.invalidate(currentRoleInfoProvider);
-    notify('$center 관리자 권한이 연결되었습니다.');
+    notify(trainer ? '$center 트레이너로 등록되었습니다.' : '$center 관리자 권한이 연결되었습니다.');
   } catch (_) {
     notify('초대 상태를 확인하지 못했습니다. 다시 로그인해 확인해 주세요.');
   }
 }
 
-Future<void> showTrainerAdminInvite(BuildContext context, WidgetRef ref) async {
+Future<void> showStaffInvite(
+  BuildContext context,
+  WidgetRef ref, {
+  required bool trainer,
+}) async {
   var code = '';
   final value = await showDialog<String>(
     context: context,
     builder: (dialog) => AlertDialog(
-      title: const Text('센터 관리자 초대'),
+      title: Text(trainer ? '트레이너 초대' : '센터 관리자 초대'),
       scrollable: true,
       content: TextField(
         autofocus: true,
         autocorrect: false,
         enableSuggestions: false,
         textCapitalization: TextCapitalization.characters,
-        decoration: const InputDecoration(
-          labelText: '관리자 초대 코드',
-          hintText: 'ADM-',
+        decoration: InputDecoration(
+          labelText: trainer ? '트레이너 초대 코드' : '관리자 초대 코드',
+          hintText: trainer ? 'TRN-' : 'ADM-',
         ),
         onChanged: (text) => code = text.trim(),
       ),
@@ -108,5 +120,13 @@ Future<void> showTrainerAdminInvite(BuildContext context, WidgetRef ref) async {
     ),
   );
   if (value == null || !context.mounted) return;
-  await acceptAdminCode(context, ref, value);
+  if (!(trainer
+      ? RoleRepository.isTrainerCode(value)
+      : RoleRepository.isAdminCode(value))) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('초대 코드 종류를 확인해 주세요.')));
+    return;
+  }
+  await acceptStaffCode(context, ref, value);
 }

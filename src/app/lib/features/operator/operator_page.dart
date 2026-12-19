@@ -88,14 +88,16 @@ class OperatorPage extends ConsumerWidget {
 Future<T?> operatorDialog<T>(
   BuildContext context,
   WidgetRef ref,
-  Widget dialog,
-) {
+  Widget dialog, {
+  bool forCenter = false,
+}) {
   final scope = ref.read(managementScopeProvider);
   return showDialog<T>(
     context: context,
     builder: (context) => Consumer(
       builder: (context, ref, _) {
-        if (scope?.isServiceOperator == true &&
+        if (scope != null &&
+            scope.isServiceOperator == !forCenter &&
             ref.watch(managementScopeProvider) == scope) {
           return dialog;
         }

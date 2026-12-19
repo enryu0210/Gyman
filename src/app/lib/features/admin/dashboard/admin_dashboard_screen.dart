@@ -60,6 +60,16 @@ class AdminDashboardScreen extends ConsumerWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
             children: [
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.groups_outlined),
+                  title: const Text('트레이너 관리'),
+                  subtitle: const Text('초대 · 근무 시간 · 활동 상태'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/admin/trainers'),
+                ),
+              ),
+              const SizedBox(height: 14),
               _SummarySection(summary: data.summary),
               const SizedBox(height: 24),
               _TrainerSection(stats: data.trainerStats),

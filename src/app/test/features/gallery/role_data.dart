@@ -39,10 +39,14 @@ class _Recovery extends PasswordRecoveryNotifier {
   bool build() => true;
 }
 
-List<Override> accessData({bool signedIn = false, bool recovery = false}) => [
+List<Override> accessDefaults({bool recovery = false}) => [
   settingsRepositoryProvider.overrideWithValue(_NoConsentWrite()),
   isSupabaseReadyProvider.overrideWithValue(true),
   passwordRecoveryProvider.overrideWith(recovery ? _Recovery.new : _Normal.new),
+];
+
+List<Override> accessData({bool signedIn = false, bool recovery = false}) => [
+  ...accessDefaults(recovery: recovery),
   authStateProvider.overrideWith(
     (_) => Stream.value(
       signedIn

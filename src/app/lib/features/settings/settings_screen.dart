@@ -33,7 +33,10 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // 역할 — 탈퇴 노출 판단용. 트레이너/관리자는 베타에서 운영자가 관리하므로 숨김.
     final role = ref.watch(currentRoleProvider).value;
-    final canDelete = role != UserRole.trainer && role != UserRole.admin;
+    final canDelete =
+        role != UserRole.trainer &&
+        role != UserRole.admin &&
+        ref.watch(currentRoleInfoProvider).value?.isTrainerPaused != true;
     // PT 알림은 본인 예약 기준이라 회원에게만 노출.
     final isMember = role == UserRole.member;
 
@@ -48,6 +51,14 @@ class SettingsScreen extends ConsumerWidget {
               title: Text('관리 권한을 확인할 수 없습니다.'),
               subtitle: Text('센터 배정이나 운영 권한을 확인한 뒤 다시 로그인해 주세요.'),
             ),
+          if (role == UserRole.admin &&
+              ref.watch(managementScopeProvider)?.centerId != null)
+            ListTile(
+              leading: const Icon(Icons.mark_email_unread_outlined),
+              title: const Text('트레이너 초대 수락'),
+              subtitle: const Text('같은 센터에서 수업도 담당할 때 사용합니다.'),
+              onTap: () => showStaffInvite(context, ref, trainer: true),
+            ),
           // 관리자를 겸하는 트레이너도 본인 근무표만 편집한다.
           if (role == UserRole.trainer) ...[
             if (ref.watch(isAdminProvider).asData?.value == false)
@@ -55,7 +66,7 @@ class SettingsScreen extends ConsumerWidget {
                 leading: const Icon(Icons.mark_email_unread_outlined),
                 title: const Text('센터 관리자 초대 수락'),
                 subtitle: const Text('소속 센터의 관리자 초대 코드 입력'),
-                onTap: () => showTrainerAdminInvite(context, ref),
+                onTap: () => showStaffInvite(context, ref, trainer: false),
               ),
             const _SectionLabel('수업 예약'),
             ListTile(

@@ -76,7 +76,7 @@ class OperatorOverview {
       unassigned = (row['unassigned'] as num).toInt();
 }
 
-class OperatorRepository {
+class OperatorRepository implements InvitationRepository {
   OperatorRepository(this._client, this._userId);
   final SupabaseClient _client;
   final String _userId;
@@ -96,11 +96,13 @@ class OperatorRepository {
   Future<String> addCenter(String name) async =>
       await _call('operator_add_center', {'p_name': name.trim()}) as String;
 
+  @override
   Future<CenterInvitations> invites(String centerId) async =>
       CenterInvitations.fromJson(
         await _call('operator_admin_invites', {'p_center_id': centerId}),
       );
 
+  @override
   Future<IssuedInvite> issueInvite(
     String centerId,
     String name,
@@ -119,6 +121,7 @@ class OperatorRepository {
     );
   }
 
+  @override
   Future<void> cancelInvite(String id) async {
     await _call('operator_cancel_admin_invite', {'p_id': id});
   }

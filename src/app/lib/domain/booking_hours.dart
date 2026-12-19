@@ -34,6 +34,20 @@ class WorkingHours {
   }
 }
 
+/// 관리자 명단과 트레이너 설정에서 휴무와 미등록을 같은 기준으로 구분한다.
+List<WorkingHours?>? parseWorkingWeek(List<Map<String, dynamic>> rows) {
+  if (rows.isEmpty) return null;
+  final week = List<WorkingHours?>.filled(7, null);
+  for (final row in rows) {
+    if (row['start_minute'] == null) continue;
+    week[(row['weekday'] as int) - 1] = WorkingHours(
+      row['start_minute'] as int,
+      row['end_minute'] as int,
+    );
+  }
+  return week;
+}
+
 /// 다른 회원의 정보는 받지 않는다. 미등록과 빈 시간이 없는 날만 구분한다.
 class BookingAvailability {
   const BookingAvailability({required this.configured, required this.minutes});
