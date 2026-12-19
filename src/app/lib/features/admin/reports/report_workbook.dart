@@ -1,0 +1,132 @@
+import 'dart:typed_data';
+
+import '../../../core/util/date_format_ko.dart';
+import '../settlements/settlement.dart';
+import 'monthly_report.dart';
+import 'xlsx_writer.dart';
+
+String reportFilename(DateTime month) =>
+    'Gyman_월별경영리포트_${formatKoreanDate(month).substring(0, 7)}.xlsx';
+
+Uint8List buildReportWorkbook(MonthlyReport report) {
+  final r = report;
+  List<Cell> header(List<String> labels) => [
+    for (final label in labels) cell(label, CellStyle.header),
+  ];
+  List<Cell> title(String text) => [
+    cell('${r.center}  ·  ${monthLabel(r.month)}  $text', CellStyle.title),
+  ];
+  List<Cell> note(String text) => [cell(text, CellStyle.note)];
+  Cell money(int? value) =>
+      value == null ? cell('계산 보류') : cell(value, CellStyle.won);
+  Cell count(int n) => cell(n, CellStyle.count);
+  Cell rate(double? value) =>
+      value == null ? cell('—') : cell(value, CellStyle.percent);
+  List<Cell> metric(String name, Cell value, String basis) => [
+    cell(name),
+    value,
+    cell(basis),
+  ];
+
+  return encodeWorkbook([
+    ReportSheet(
+      '월간 요약',
+      [24, 24, 75],
+      [
+        title('경영 리포트'),
+        note('${r.period}  ·  ${r.state}  ·  금액 단위 원'),
+        if (r.warning != null) note(r.warning!),
+        header(['항목', '값', '집계 기준']),
+        metric(
+          r.trend.last.unknown > 0 ? '확인된 매출' : '계약 매출',
+          money(r.sales),
+          '등록 월 기준 · 판매 ${r.contracts}건 · 완료 수업 ${r.lessons}회',
+        ),
+        metric('전월 매출', money(r.previous), r.trend[4].state),
+        metric('전월 대비 증감액', money(r.difference), '선택 월 매출에서 전월 전체 매출 차감'),
+        metric('전월 대비 증감률', rate(r.growth), r.movement),
+        metric('판매 인센티브', money(r.incentive), '트레이너별 인센티브 합계'),
+        metric('수업료', money(r.teaching), '완료 수업 기준'),
+        metric('정산 비용', money(r.cost), '판매 인센티브 + 수업료'),
+        metric(
+          '잔여 매출',
+          r.balance == null
+              ? money(null)
+              : cell(r.balance, CellStyle.highlight),
+          '매출 − 정산 비용 · 기본급, 임대료, 세금 등 제외',
+        ),
+        header(['회원 지표', '비율', '인원과 기준']),
+        for (final m in r.rates)
+          metric(
+            m.label,
+            rate(m.ratio),
+            '${m.part}명 / ${m.base}명 · ${m.explanation}',
+          ),
+        metric('계약 보유 회원', count(r.remaining), '집계일 종료 기준 · 선등록 포함'),
+        note('회원 지표는 현재 계약과 차감 이력으로 복원합니다. 인원은 중복을 제외하며 대상이 없는 비율은 — 로 표시합니다.'),
+      ],
+    ),
+    ReportSheet(
+      '매출 추이',
+      [21, 25, 22, 22, 23],
+      [
+        title('최근 6개월 매출'),
+        note('월별 계약 매출입니다. 판매액이 누락된 달은 확인된 금액만 표시하고 증감을 계산하지 않습니다.'),
+        header(['등록 월', '계약 매출', '전월 대비 증감액', '전월 대비 증감률', '집계 상태']),
+        for (final (i, m) in r.trend.indexed)
+          _trendRow(m, i == 0 ? null : r.trend[i - 1]),
+      ],
+      filterRow: 3,
+    ),
+    ReportSheet(
+      '트레이너별',
+      [24, 14, 21, 14, 21, 21, 21, 22, 26],
+      [
+        title('트레이너별 실적과 비용'),
+        note(
+          '${r.period}  ·  ${r.state}  ·  판매자와 수업 진행자를 구분하며 실적이 있는 경우에만 표시합니다.',
+        ),
+        header([
+          '트레이너',
+          '판매 건수',
+          '계약 매출',
+          '완료 횟수',
+          '인센티브',
+          '수업료',
+          '정산 비용',
+          '잔여 매출',
+          '상태',
+        ]),
+        for (final t in r.trainers)
+          [
+            cell(t.name),
+            count(t.contracts),
+            money(t.sales),
+            count(t.lessons),
+            money(t.incentive),
+            money(t.teaching),
+            money(t.cost),
+            money(t.balance),
+            cell(t.issue ?? (r.closed ? '확정' : '예상')),
+          ],
+      ],
+      filterRow: 3,
+    ),
+  ]);
+}
+
+List<Cell> _trendRow(MonthlySales row, MonthlySales? before) {
+  final change = before == null || row.unknown > 0 || before.unknown > 0
+      ? null
+      : row.sales - before.sales;
+  return [
+    cell(monthLabel(row.month)),
+    cell(row.sales, CellStyle.won),
+    cell(change, CellStyle.won),
+    cell(
+      change == null || before!.sales == 0 ? null : change / before.sales,
+      CellStyle.percent,
+    ),
+    cell(row.state),
+  ];
+}

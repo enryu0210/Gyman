@@ -85,6 +85,14 @@ class AdminDashboardScreen extends ConsumerWidget {
                     ),
                     const Divider(height: 1),
                     ListTile(
+                      leading: const Icon(Icons.bar_chart_outlined),
+                      title: const Text('월별 경영 리포트'),
+                      subtitle: const Text('매출 추이 · 회원 지표 · 엑셀'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => context.push('/admin/reports'),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
                       leading: const Icon(Icons.receipt_long_outlined),
                       title: const Text('매출·수업 정산'),
                       subtitle: const Text('월별 실적 · 인센티브 · 수업료'),

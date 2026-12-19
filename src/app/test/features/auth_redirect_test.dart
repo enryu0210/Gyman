@@ -179,6 +179,7 @@ void main() {
     for (final path in [
       '/admin/handover',
       '/admin/settlements',
+      '/admin/reports',
       '/admin/settlement-appeals',
     ]) {
       test('센터 관리자만 $path 경로를 열 수 있다', () {

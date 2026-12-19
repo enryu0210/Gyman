@@ -1,0 +1,165 @@
+import 'package:flutter/material.dart';
+
+import '../settlements/settlement.dart';
+import 'monthly_report.dart';
+import 'sales_chart.dart';
+
+class CenterSummary extends StatelessWidget {
+  const CenterSummary(this.report, {super.key});
+  final MonthlyReport report;
+  @override
+  Widget build(BuildContext context) {
+    final r = report;
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SalesChart(r, key: ValueKey(r.month)),
+        const SizedBox(height: 16),
+        Card(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 6,
+                  children: [
+                    Text('정산 비용', style: theme.textTheme.titleMedium),
+                    Text(r.state, style: theme.textTheme.labelLarge),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                _Amount('판매 인센티브', r.incentive),
+                _Amount('완료 수업료', r.teaching),
+                _Amount('정산 비용 합계', r.cost, bold: true),
+                const Divider(height: 20),
+                _Amount('잔여 매출', r.balance, bold: true),
+                const SizedBox(height: 6),
+                Text(
+                  '매출에서 정산 비용만 뺀 금액입니다. 기본급, 임대료, 세금 등은 포함하지 않습니다.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 6,
+          children: [
+            Text('회원 지표', style: theme.textTheme.titleMedium),
+            Text('계약 보유 ${r.remaining}명'),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Card(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, m) in r.rates.indexed) ...[
+                  if (i > 0) const Divider(height: 26),
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      Text(m.label, style: theme.textTheme.titleSmall),
+                      Text(
+                        '${m.part}명 / ${m.base}명   ${m.display}',
+                        style: theme.textTheme.titleSmall,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  if (m.ratio != null)
+                    LinearProgressIndicator(
+                      value: m.ratio,
+                      minHeight: 6,
+                      borderRadius: BorderRadius.circular(6),
+                      backgroundColor:
+                          theme.colorScheme.surfaceContainerHighest,
+                    ),
+                  const SizedBox(height: 6),
+                  Text(m.explanation, style: theme.textTheme.bodySmall),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          '회원은 한 번씩만 셉니다. 선등록을 포함하고, 현재 계약 정보와 집계일까지의 수업 차감 이력으로 계산합니다.',
+          style: theme.textTheme.bodySmall,
+        ),
+      ],
+    );
+  }
+}
+
+class TrainerReportCard extends StatelessWidget {
+  const TrainerReportCard(this.trainer, {super.key});
+  final TrainerResult trainer;
+  @override
+  Widget build(BuildContext context) {
+    final t = trainer;
+    final theme = Theme.of(context);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 6,
+              children: [
+                Text(t.name, style: theme.textTheme.titleMedium),
+                Text(
+                  '${t.unknown > 0 ? '확인된 ' : ''}매출 ${won(t.sales)}',
+                  style: theme.textTheme.titleMedium,
+                ),
+              ],
+            ),
+            Text('판매 ${t.contracts}건  ·  완료 수업 ${t.lessons}회'),
+            if (t.issue != null)
+              Text(t.issue!, style: TextStyle(color: theme.colorScheme.error)),
+            const SizedBox(height: 10),
+            _Amount('판매 인센티브', t.incentive),
+            _Amount('수업료', t.teaching),
+            _Amount('정산 비용 합계', t.cost, bold: true),
+            const Divider(height: 16),
+            _Amount('잔여 매출', t.balance, bold: true),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Amount extends StatelessWidget {
+  const _Amount(this.title, this.value, {this.bold = false});
+  final String title;
+  final int? value;
+  final bool bold;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: DefaultTextStyle.merge(
+      style: TextStyle(fontWeight: bold ? FontWeight.w700 : FontWeight.w400),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        spacing: 8,
+        children: [Text(title), Text(value == null ? '계산 보류' : won(value!))],
+      ),
+    ),
+  );
+}

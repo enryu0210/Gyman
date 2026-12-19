@@ -43,6 +43,7 @@
 | **Edge Function 파이프라인** | `supabase init` + `health` + `secrets` 워크플로 신설(`src/supabase/functions/`) | LLM 키를 서버에만 보관(클라 노출 금지) |
 | **`ai_call_logs`(0017)** | LLM 호출 감사 로그 + 일일 한도 테이블 신설 | 비용 폭주 가드 |
 | **view RLS(0018)** | `v_contract_status` security_invoker | 회원 측 잔여 조회 RLS 일관성 |
+| **센터 경영 리포트(0060)** | [월별 지표와 엑셀](monthly_report.md) | 최근 6개월 매출, 회원 등록·이탈, 트레이너별 정산 비용과 잔여 매출을 대조한다. |
 | **개인 정산과 이의 제기(0059)** | [확정액과 답변](settlement_appeals.md) | 본인에게 확정된 월별 실적만 공개하고 접수와 센터 답변을 확정본별로 보존한다. |
 | **트레이너별 매출·수업 정산(0057~0058)** | [월별 정산](trainer_settlements.md) | 계약 판매자와 수업 진행자를 별도로 집계하고 트레이너별 인센티브율과 회당 수업료로 정산액을 계산한다. |
 | **회원 인수인계(0049·0050·0056)** | [담당 변경과 이력](member_handover.md) | 센터 관리자가 기존 담당자와 인계받을 트레이너를 확인하고 일정 충돌이 없을 때 잔여 PT·수업·예약을 함께 넘긴다. |
@@ -65,6 +66,7 @@
 | **백엔드** | Supabase (1순위) / Firebase (대안) | Postgres 기반 RLS(행 단위 권한)이 "트레이너 전용 메모 비노출" 요구에 직결, SQL로 매출 대시보드(Phase 3) 구현 용이 |
 | **상태관리** | Riverpod | Provider 진화형, 테스트 용이, 단위 테스트 필수 영역(잔여 횟수/재등록 계산)과 궁합 좋음 |
 | **바로가기와 하단 탭** | `phosphor_icons` 3.0.1 | Flutter 3.44의 IconData와 호환되는 패키지로 바로가기의 두 톤, 처리할 일의 선, 선택 탭의 채움을 구분한다. 아이콘 글꼴은 앱에 포함해 오프라인에서도 표시한다. |
+| **월별 경영 리포트 엑셀** | `archive` 4.0.9 · `file_picker` 13.6.3 | 집계 결과를 기기에서 엑셀 통합 문서로 만들고 관리자가 직접 저장 위치를 선택한다. |
 | **푸시 알림** | FCM + (검토)카카오 알림톡 | "수업 전날 안내" "재등록 시점" 자동 발송에 필수 |
 | **앱 분리 전략** | 단일 코드베이스 + 역할 기반 라우팅 | 트레이너/회원/관리자 3종, 초기엔 한 앱 안에서 로그인 후 분기. Phase 3에 회원앱 분리 검토 |
 | **첫 개발 타겟** | 트레이너 앱 — 수업 기록 화면 | 친구가 혼자 써볼 수 있어야 정착 검증 가능 |
@@ -209,12 +211,13 @@ class RenewalCalculator {
 
 - `/operator/centers`에서 새 센터를 등록한 직후 또는 기존 센터별 관리자 초대를 발급·취소·재발급한다. 회원 초대 코드와 구분하며 같은 센터 트레이너는 설정에서 겸직 초대를 수락한다.
 - `/operator/dashboard` · `/operator/centers` · `/operator/incidents` · `/operator/support` · `/operator/deletions`
-- `/admin/dashboard` · `/admin/trainers` · `/admin/handover` · `/admin/settlements` · `/admin/settlement-appeals` · `/admin/center` · `/admin/support`
+- `/admin/dashboard` · `/admin/trainers` · `/admin/handover` · `/admin/reports` · `/admin/settlements` · `/admin/settlement-appeals` · `/admin/center` · `/admin/support`
 
 ```
 /admin/dashboard            → 재등록률/전환률/매출/노쇼율 (C1)
 /admin/trainers             → 소속 트레이너 초대·명단·근무표 조회·활동 관리 (C2)
 /admin/handover             → 회원별 담당자 변경·예약 충돌 확인·최근 50건 이력 (C2)
+/admin/reports              → 월별 경영 리포트와 엑셀 다운로드 (C2)
 /admin/settlements          → 트레이너별 월 정산·판매 및 수업 정정·확정 (C2)
 /admin/settlement-appeals   → 센터의 정산 이의 제기함·답변 대기와 완료 목록 (C2)
 /admin/members/expiring     → 만료 임박/이탈 위험 회원 (C1)
@@ -321,6 +324,7 @@ class RenewalCalculator {
 | 3.2-B | ✅ [회원 인수인계](member_handover.md) · 센터 관리자가 회원별로 담당자를 변경한다. 잔여 횟수·예약·수업 이력을 보존하고, 일정 충돌을 검사하며 이전 담당자의 비공개 메모를 분리한다. |
 | 3.2-C | ✅ [트레이너별 정산](trainer_settlements.md) · 계약 판매자와 수업 진행자의 실적을 구분하고 센터 관리자가 월별 금액을 확정한다. |
 | 3.2-D | ✅ [개인 정산과 이의 제기](settlement_appeals.md) · 트레이너가 확정된 본인 실적을 보고 해당 센터와 이의 및 답변을 주고받는다. |
+| 3.2-E | ✅ [센터 월별 경영 리포트](monthly_report.md) · 전월 비교, 회원 지표, 트레이너별 비용과 잔여 매출을 조회하고 엑셀로 저장한다. |
 | 3.3 | 회원 앱 정식 분리 (별도 빌드 또는 별도 진입점) |
 | 3.4 | 친구네 센터 파일럿 — 트레이너 3~5명 |
 | 3.5 | ⏳ **개인정보처리방침 / 이용약관 / 동의 + 탈퇴·문의** (운톡 P0 묶음, 2026-06-16) — `0033`(support_inquiries) + `0034`(account_deletion_logs·user_consents) + Edge Function `delete-account`(익명화 탈퇴). `features/settings/`(설정·문의·탈퇴), `features/legal/`(약관·정책 **임시 초안** — 정식 배포 전 법무 검토 필요), `features/admin/support/`(운영자 문의함 + 미처리 배지). 가입 시 필수 동의 2종 + 기록, 전 역할 설정 진입점(미연결 사용자 포함). 상세·근거: `docs/untok_improvement_plan.md`. ✅ 0033/0034 적용 완료. **남은 일: `delete-account` 배포 후 end-to-end 검증.** |

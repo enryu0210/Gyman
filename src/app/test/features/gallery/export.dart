@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gyman/features/operator/operator_providers.dart';
@@ -11,6 +13,7 @@ import 'roster_data.dart';
 import 'handover_data.dart';
 import 'settlement_data.dart';
 import 'appeal_data.dart';
+import 'monthly_report_data.dart';
 import 'package:gyman/features/admin/settlements/settlement_cards.dart';
 import 'package:gyman/features/admin/handover/handover_providers.dart';
 import 'package:gyman/features/admin/handover/handover_repository.dart';
@@ -106,6 +109,30 @@ void main() {
     await app.tap('답변 완료 1');
     await tester.pump(const Duration(seconds: 5));
     await app.shot('09-complete');
+  });
+
+  testWidgets('센터 월별 경영 리포트와 엑셀', (tester) async {
+    final app = Capture(tester, '11-monthly-report');
+    final repo = SampleReport();
+    await app.open(monthlyReportData(repo));
+    await app.shot('01-dashboard');
+    await app.tap('월별 경영 리포트');
+    await app.shot('02-summary');
+    await tester.drag(find.byType(ListView), const Offset(0, -620));
+    await app.shot('03-members');
+    await tester.drag(find.byType(ListView), const Offset(0, 690));
+    await app.settle();
+    await app.tap('트레이너별');
+    await app.shot('04-trainers');
+    await app.tap('엑셀 다운로드');
+    await tester.runAsync(() async {
+      final file = File('build/gallery/11-monthly-report/${repo.fileName!}');
+      await file.writeAsBytes(repo.file!);
+    });
+    await tester.pump(const Duration(seconds: 5));
+    repo.incomplete = true;
+    await tester.tap(find.byTooltip('리포트 새로고침'));
+    await app.shot('05-incomplete');
   });
 
   trainer('첫 접속', (app) async {

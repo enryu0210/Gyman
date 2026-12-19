@@ -4,7 +4,7 @@
 > **왜 그렇게 됐는지(과정·대안 비교)는 여기 없다** — git 이력과 각 원본 설계 문서에 있다(§5).
 > 앞으로 할 일은 여기 없다 → `docs/develop_plan.md`.
 >
-> 최종 갱신: 2026-12-19 (트레이너 본인 정산과 이의 제기·센터 답변)
+> 최종 갱신: 2026-12-19 (센터별 월간 경영 리포트와 엑셀 저장)
 
 ---
 
@@ -48,6 +48,7 @@
 | 대시보드 (매출·재등록·노쇼율·만료 임박) | `features/admin/dashboard/` |
 | [트레이너 초대·명단·근무표 확인·활동 중지와 재개](center_trainers.md) | `features/admin/trainers/` · `features/auth/` |
 | [회원 인수인계와 변경 이력](member_handover.md) | `features/admin/handover/` · 대시보드와 트레이너 상세에서 진입 |
+| [월별 경영 리포트와 엑셀 저장](monthly_report.md) | `features/admin/reports/` · 대시보드에서 진입 |
 | [정산 이의 제기함과 답변](settlement_appeals.md) | `features/settlements/appeal_inbox_screen.dart` · 대시보드에서 진입 |
 | [트레이너별 월 정산과 건별 정정·확정](trainer_settlements.md) | `features/admin/settlements/` · 대시보드에서 진입 |
 | 센터 규정 + PT FAQ 관리 | `features/admin/center/` |
@@ -67,7 +68,7 @@
 
 ## 2. 백엔드 자산
 
-- 이 브랜치는 **마이그레이션 `0001~0059`**을 포함한다. 2026-12-19 개발 DB에 0059까지 적용하고 트레이너·센터 관리자·서비스 운영자의 정산 접근 권한을 검증했다. [목록과 적용 방법](../src/supabase/migrations/README.md)
+- 이 브랜치는 **마이그레이션 `0001~0060`**을 포함한다. 2026-12-19 개발 DB에 0060까지 적용하고 월별 리포트의 센터 접근 범위와 정산 일치 여부를 검증했다. [목록과 적용 방법](../src/supabase/migrations/README.md)
 - **Edge Function 6종** — `generate-message-draft` / `generate-memo-draft` / `generate-renewal-pitch` / `generate-coaching-draft` / `delete-account` / `health`. 전부 배포·시크릿 설정 완료(`generate-coaching-draft`: 2026-10-05).
 - **Storage 버킷 3종** (전부 비공개 + 단기 서명 URL):
   | 버킷 | 용도 | object key 첫 세그먼트(=권한 키) |

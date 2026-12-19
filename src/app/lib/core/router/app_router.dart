@@ -46,6 +46,7 @@ import '../../features/admin/center/center_settings_screen.dart';
 import '../../features/admin/dashboard/admin_dashboard_screen.dart';
 import '../../features/admin/trainers/center_trainers_screen.dart';
 import '../../features/admin/handover/handover_screen.dart';
+import '../../features/admin/reports/monthly_report_screen.dart';
 import '../../features/admin/settlements/settlement_screen.dart';
 import '../../features/admin/support/support_inbox_screen.dart';
 import '../../features/auth/auth_providers.dart';
@@ -324,6 +325,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         '/admin/dashboard': (_) => const AdminDashboardScreen(),
         '/admin/center': (_) => const CenterSettingsScreen(),
         '/admin/trainers': (_) => const CenterTrainersScreen(),
+        '/admin/reports': (_) => const MonthlyReportScreen(),
         '/admin/settlements': (state) => SettlementScreen(
           initialMonth: state.extra is DateTime
               ? state.extra as DateTime
