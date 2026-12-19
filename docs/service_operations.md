@@ -38,7 +38,16 @@ Flutter 갤러리에서 예시 데이터로 실제 앱 화면을 렌더링했다
 
 ## 운영자 지정과 회수
 
-2026-12-19 개발 DB에 0052를 적용했다. 적용 전후 활성 센터 2곳, 센터 관리자 1명, 서비스 운영자 0명, 미배정 문의 1건을 확인했다. 계정 생성·승격·문의 재배정은 하지 않았다. **운영자 전용 계정이 지정되기 전에는 미배정 문의를 앱에서 처리할 수 없다.**
+2026-12-19 개발 서버에 첫 서비스 운영자 전용 계정을 개설했다. 0052 적용 후 지정받은 주소로 Supabase Auth 초대를 보냈고, 초대 대상의 이메일 인증과 첫 로그인 기록을 확인한 뒤 새 계정에만 운영 권한을 부여했다. 기존 센터 관리자는 그대로 유지했다. 이메일·인증 계정 UUID·초대 링크는 저장소에 남기지 않는다.
+
+### 첫 로그인
+
+1. 초대 메일에서 이메일을 인증한다. 담당자는 초대 대상과 인증 계정이 일치하고 다른 업무 프로필이 없는지 확인해 운영 권한을 지정한다.
+2. 권한 지정 전에 앱이 열려 회원 초대 코드 화면이 보이면 코드를 입력하지 않고 설정에서 로그아웃한다. 운영자 화면이 포함된 앱을 사용한다.
+3. 비밀번호를 따로 설정하지 않았다면 앱 로그인 화면에서 **비밀번호를 잊으셨나요?** 를 선택해 전용 이메일로 재설정 메일을 요청한다. 앱의 인증 방식에 따라 요청한 기기에서 최신 메일 링크를 열고 새 비밀번호를 설정한다. [Supabase PKCE 동작 방식](https://supabase.com/docs/guides/auth/sessions/pkce-flow)
+4. 다시 로그인한 뒤 **Gyman 서비스 운영** 화면을 확인한다. 회원 초대 코드 입력이나 센터 배정은 필요 없다.
+
+### 서버 담당자용 절차
 
 서버 담당자가 본인 확인을 마친 전용 인증 계정의 UUID를 확인한 뒤 아래 예시의 자리표시자를 바꿔 한 계정씩 실행한다. 일반 사용자 앱에는 이 권한을 제공하지 않는다. 기존 프로필을 승격하거나 덮어쓰지 않는다.
 
@@ -48,6 +57,12 @@ INSERT INTO public.admin_profiles (user_id, center_id, name, is_service_operator
 SELECT u.id, NULL, 'Gyman 서비스 운영자', true
 FROM auth.users u
 WHERE u.id = '<승인한 전용 계정 UUID>'::uuid
+  AND lower(u.email) = lower('<승인한 이메일>')
+  AND u.email_confirmed_at IS NOT NULL AND u.last_sign_in_at IS NOT NULL
+  AND u.deleted_at IS NULL AND (u.banned_until IS NULL OR u.banned_until <= now())
+  AND NOT u.is_anonymous AND NOT u.is_sso_user AND coalesce(u.email_change, '') = ''
+  AND EXISTS (SELECT 1 FROM auth.identities i WHERE i.user_id = u.id
+              AND i.provider = 'email' AND lower(i.email) = lower(u.email))
   AND NOT EXISTS (SELECT 1 FROM public.trainer_profiles t WHERE t.user_id = u.id)
   AND NOT EXISTS (SELECT 1 FROM public.member_profiles m WHERE m.user_id = u.id)
 ON CONFLICT (user_id) DO NOTHING
@@ -68,5 +83,5 @@ RETURNING user_id, is_service_operator, deleted_at;
 
 1. 새 DB에서는 [마이그레이션 목록](../src/supabase/migrations/README.md)에 따라 0046 이후 0052를 실행한다. 0047~0051은 다른 브랜치에서 쓰는 번호다. 이미 사용 중인 DB는 배정과 운영 권한을 겸한 기존 관리자가 없는지 먼저 확인한다.
 2. 격리 PostgreSQL(PGlite)에서 현재 브랜치 47개 SQL과 다른 브랜치의 0051까지 포함한 52개 SQL 두 구성을 검증했다. 0052 재실행과 [센터 권한](../src/supabase/tests/center_access.sql), [문의함](../src/supabase/tests/support_inbox.sql), [운영 권한](../src/supabase/tests/service_operations.sql) 검사를 통과했다. 운영 권한 테스트는 가상 계정을 쓰고 트랜잭션을 되돌린다.
-3. 개발 DB는 먼저 시험 적용 후 되돌리고, 실제 적용 후 함수 실행 권한과 컬럼 권한, 계정 및 문의 건수를 확인했다. 활성 운영자가 없어 실제 계정으로 운영 업무를 저장하지 않았다. 운영자 로그인과 쓰기 흐름은 [앱 테스트](../src/app/test/features/service_operator_test.dart)와 격리 DB에서 검증했다.
-4. `src/app`에서 `flutter analyze`, `flutter test` 496개, `flutter test test/features/gallery/export.dart` 29개, `flutter build apk --debug`를 검증했다. 운영자 전용 계정을 지정한 뒤 실제 기기에서 양쪽 계정의 로그인·재로그인과 직접 주소 접근을 재확인한다.
+3. 2026-12-19 개발 DB에서 운영자 1명, 센터 관리자 1명, 겸직 충돌 0건을 확인했다. 해당 운영자의 인증 식별자로 읽기 전용 트랜잭션에서 행 보안 정책과 `operator_overview()`를 확인했다. 운영 현황에는 센터 2곳, 미배정 문의함에는 1건이 표시됐다. 이 중 미처리 건은 0건이다. 회원·트레이너·PT 계약·매출·메모의 직접 조회 결과는 각각 0건이었다. 실제 문의나 수납 상태는 바꾸지 않았다.
+4. `src/app`에서 `flutter analyze`, `flutter test` 496개, `flutter test test/features/gallery/export.dart` 29개, `flutter build apk --debug`를 검증했다. 운영자 지정 후 [앱 권한 테스트](../src/app/test/features/service_operator_test.dart)와 로그인 분기, 문의함 검사를 다시 실행했다. 실제 기기에서 운영자 홈 진입 여부는 별도로 확인한다.
