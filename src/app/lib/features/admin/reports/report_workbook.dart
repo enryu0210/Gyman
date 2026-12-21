@@ -57,6 +57,19 @@ Uint8List buildReportWorkbook(MonthlyReport report) {
               : cell(r.balance, CellStyle.highlight),
           '매출 − 정산 비용 · 기본급, 임대료, 세금 등 제외',
         ),
+        header(['실제 수납', '금액', '기록한 거래일 기준']),
+        metric('결제액', money(r.collections.paid), '결제일 기준 · 취소 기록 제외'),
+        metric('환불액', money(r.collections.refunded), '환불일 기준 · 원결제 수단으로 집계'),
+        metric('순수납액', money(r.collections.net), '결제액 − 환불액'),
+        metric(
+          '순수납 − 계약 매출',
+          money(r.collectionDifference),
+          '계약 등록 월과 수납 월이 다를 수 있어 미수금과 구분',
+        ),
+        for (final item in r.collections.methods.entries) ...[
+          metric('${item.key.label} 결제', money(item.value.paid), '결제일 기준'),
+          metric('${item.key.label} 환불', money(item.value.refunded), '환불일 기준'),
+        ],
         header(['회원 지표', '비율', '인원과 기준']),
         for (final m in r.rates)
           metric(

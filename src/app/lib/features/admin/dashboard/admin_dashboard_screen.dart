@@ -85,6 +85,14 @@ class AdminDashboardScreen extends ConsumerWidget {
                     ),
                     const Divider(height: 1),
                     ListTile(
+                      leading: const Icon(Icons.payments_outlined),
+                      title: const Text('회원 결제 관리'),
+                      subtitle: const Text('분할 결제 · 미수금 · 환불'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => context.push('/admin/payments'),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
                       leading: const Icon(Icons.bar_chart_outlined),
                       title: const Text('월별 경영 리포트'),
                       subtitle: const Text('매출 · 운영비 · 손익 · 엑셀'),

@@ -14,6 +14,7 @@ import 'handover_data.dart';
 import 'settlement_data.dart';
 import 'appeal_data.dart';
 import 'monthly_report_data.dart';
+import 'payment_data.dart';
 import 'package:gyman/features/admin/settlements/settlement_cards.dart';
 import 'package:gyman/features/admin/handover/handover_providers.dart';
 import 'package:gyman/features/admin/handover/handover_repository.dart';
@@ -109,6 +110,37 @@ void main() {
     await app.tap('답변 완료 1');
     await tester.pump(const Duration(seconds: 5));
     await app.shot('09-complete');
+  });
+
+  testWidgets('회원 결제와 미수금 및 환불', (tester) async {
+    final app = Capture(tester, '13-payments');
+    await app.open(paymentData(SamplePayments()));
+    await app.tap('회원 결제 관리');
+    await app.shot('01-directory');
+    await app.tap('서지안');
+    await app.shot('02-member');
+    await app.tap('결제 기록');
+    await app.tap('계좌이체');
+    await tester.enterText(find.byType(TextFormField), '200,000');
+    await app.shot('03-installment');
+    await app.tap('닫기');
+    await app.tap('청구액·예정일');
+    await app.shot('04-plan');
+    await app.tap('닫기');
+    await app.tap('건별 환불');
+    await tester.enterText(find.byType(TextFormField), '200,000');
+    await app.shot('05-refund');
+    await app.tap('환불 기록');
+    await tester.pump(const Duration(seconds: 5));
+    await app.shot('06-history');
+    await app.tap('계약 전체 환불');
+    await app.shot('07-full');
+    await app.tap('닫기');
+    await app.back();
+    await app.back();
+    await app.tap('월별 경영 리포트');
+    await app.scrollTo('계약 매출과 실제 수납');
+    await app.shot('08-collections');
   });
 
   testWidgets('센터 운영비와 월별 손익', (tester) async {

@@ -47,7 +47,7 @@ class ReportRepository {
 
   Future<MonthlyReport> load(DateTime month) async {
     final response = await _client.rpc(
-      'center_operating_report',
+      'center_collection_report',
       params: _period(month),
     );
     return MonthlyReport.fromJson(response);

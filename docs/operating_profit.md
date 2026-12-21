@@ -4,6 +4,8 @@
 
 [손익 화면](screenshots/2026-12-21/operating-profit/02-profit.png) · [센터 요약](screenshots/2026-12-21/operating-profit/01-summary.png) · [가상 데이터 예시 엑셀](examples/operating-profit-sample.xlsx)
 
+[회원 결제와 환불](member_payments.md)은 거래일 기준으로 리포트에서 따로 확인한다. 예상 영업이익과 손익분기 매출은 계속 계약 매출을 기준으로 계산한다.
+
 ## 비용을 입력하고 관리하는 방법
 
 1. 상단에서 월을 선택한다. 이번 달은 현재까지 등록한 매출에 입력한 월 비용을 반영하므로 아직 남은 기간에 따라 금액이 달라진다.

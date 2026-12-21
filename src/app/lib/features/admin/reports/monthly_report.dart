@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../../core/util/date_format_ko.dart';
 import '../../../domain/monthly_profit.dart';
+import '../payments/member_payment.dart';
 import 'operating_expense.dart';
 import '../settlements/settlement.dart';
 
@@ -61,6 +62,26 @@ class TrainerResult {
       : null;
 }
 
+// 계약 등록 월과 수납 월은 서로 다를 수 있어 월별 순수납을 미수금 계산에 쓰지 않는다.
+class CollectionTotals {
+  CollectionTotals(Map<String, dynamic> data)
+    : methods = {
+        for (final method in PayMethod.values)
+          method: (
+            paid: _count(data[method.name]?['paid'] ?? 0),
+            refunded: _count(data[method.name]?['refunded'] ?? 0),
+          ),
+      } {
+    if (data.keys.any((key) => !methods.keys.any((m) => m.name == key))) {
+      throw const FormatException('알 수 없는 수납 수단입니다.');
+    }
+  }
+  final Map<PayMethod, ({int paid, int refunded})> methods;
+  int get paid => methods.values.fold(0, (sum, m) => sum + m.paid);
+  int get refunded => methods.values.fold(0, (sum, m) => sum + m.refunded);
+  int get net => paid - refunded;
+}
+
 class MonthlyReport {
   final String center;
   final DateTime month, through;
@@ -70,6 +91,9 @@ class MonthlyReport {
   final List<MonthlySales> trend;
   final List<TrainerResult> trainers;
   final ExpenseBook expenses;
+  final CollectionTotals collections;
+  int? get collectionDifference =>
+      trend.last.unknown > 0 ? null : collections.net - sales;
   late final profit = MonthlyProfit(
     sales: sales,
     settlement: cost,
@@ -90,6 +114,7 @@ class MonthlyReport {
       needRates = _count(data['need_rates']),
       remaining = _count(data['members']['remaining']),
       expenses = ExpenseBook.fromJson(data['expenses']),
+      collections = CollectionTotals(data['collections']),
       rates = _rates(data['members']),
       trend = [
         for (final row in data['trend'] as List) MonthlySales.fromJson(row),

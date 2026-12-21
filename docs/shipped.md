@@ -4,7 +4,7 @@
 > **왜 그렇게 됐는지(과정·대안 비교)는 여기 없다** — git 이력과 각 원본 설계 문서에 있다(§5).
 > 앞으로 할 일은 여기 없다 → `docs/develop_plan.md`.
 >
-> 최종 갱신: 2026-12-21 (센터 운영비와 월별 손익 관리)
+> 최종 갱신: 2026-12-21 (회원별 결제·미수금·환불 관리)
 
 ---
 
@@ -48,6 +48,7 @@
 | 대시보드 (매출·재등록·노쇼율·만료 임박) | `features/admin/dashboard/` |
 | [트레이너 초대·명단·근무표 확인·활동 중지와 재개](center_trainers.md) | `features/admin/trainers/` · `features/auth/` |
 | [회원 인수인계와 변경 이력](member_handover.md) | `features/admin/handover/` · 대시보드와 트레이너 상세에서 진입 |
+| [회원 결제·미수금·환불](member_payments.md) | `features/admin/payments/` · 담당 센터의 수납 기록과 월별 계약 매출 비교 |
 | [센터 운영비와 월별 손익](operating_profit.md) | `features/admin/reports/`와 `domain/monthly_profit.dart` · 월별 경영 리포트에서 진입 |
 | [월별 경영 리포트와 엑셀 저장](monthly_report.md) | `features/admin/reports/` · 대시보드에서 진입 |
 | [정산 이의 제기함과 답변](settlement_appeals.md) | `features/settlements/appeal_inbox_screen.dart` · 대시보드에서 진입 |
@@ -69,7 +70,7 @@
 
 ## 2. 백엔드 자산
 
-- 이 브랜치는 **마이그레이션 `0001~0061`**을 포함한다. 2026-12-21 개발 DB에 0061까지 적용하고 센터별 운영비 접근 권한과 기존 리포트 유지 여부를 검증했다. [목록과 적용 방법](../src/supabase/migrations/README.md)
+- 이 브랜치는 **마이그레이션 `0001~0062`**을 포함한다. 2026-12-21 개발 DB에 0062까지 적용하고 센터별 수납 접근 권한과 기존 리포트 유지 여부를 검증했다. [목록과 적용 방법](../src/supabase/migrations/README.md)
 - **Edge Function 6종** — `generate-message-draft` / `generate-memo-draft` / `generate-renewal-pitch` / `generate-coaching-draft` / `delete-account` / `health`. 전부 배포·시크릿 설정 완료(`generate-coaching-draft`: 2026-10-05).
 - **Storage 버킷 3종** (전부 비공개 + 단기 서명 URL):
   | 버킷 | 용도 | object key 첫 세그먼트(=권한 키) |

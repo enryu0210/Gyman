@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../settlements/settlement.dart';
 import 'monthly_report.dart';
@@ -15,6 +16,8 @@ class CenterSummary extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SalesChart(r, key: ValueKey(r.month)),
+        const SizedBox(height: 16),
+        _CollectionCard(r),
         const SizedBox(height: 16),
         Card(
           margin: EdgeInsets.zero,
@@ -104,6 +107,51 @@ class CenterSummary extends StatelessWidget {
           style: theme.textTheme.bodySmall,
         ),
       ],
+    );
+  }
+}
+
+class _CollectionCard extends StatelessWidget {
+  const _CollectionCard(this.report);
+  final MonthlyReport report;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = report;
+    final theme = Theme.of(context);
+    final totals = r.collections;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('계약 매출과 실제 수납', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 10),
+            _Amount(r.trend.last.unknown > 0 ? '확인된 매출' : '계약 매출', r.sales),
+            _Amount('결제액', totals.paid),
+            _Amount('환불액', totals.refunded),
+            _Amount('순수납액', totals.net, bold: true),
+            _Amount('순수납 − 계약 매출', r.collectionDifference),
+            const Divider(height: 20),
+            for (final item in totals.methods.entries)
+              _Amount(
+                '${item.key.label} 순수납',
+                item.value.paid - item.value.refunded,
+              ),
+            const SizedBox(height: 8),
+            Text(
+              '기록한 결제일과 환불일 기준입니다. 계약 등록 월과 달라 차액은 미수금과 다를 수 있습니다. 손익은 계약 매출 기준입니다.',
+              style: theme.textTheme.bodySmall,
+            ),
+            TextButton(
+              onPressed: () => context.push('/admin/payments'),
+              child: const Text('회원별 수납 확인'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -43,6 +43,7 @@
 | **Edge Function 파이프라인** | `supabase init` + `health` + `secrets` 워크플로 신설(`src/supabase/functions/`) | LLM 키를 서버에만 보관(클라 노출 금지) |
 | **`ai_call_logs`(0017)** | LLM 호출 감사 로그 + 일일 한도 테이블 신설 | 비용 폭주 가드 |
 | **view RLS(0018)** | `v_contract_status` security_invoker | 회원 측 잔여 조회 RLS 일관성 |
+| **회원 결제와 미수금(0062)** | [회원별 수납 관리](member_payments.md) | 분할 결제, 예정일·연체, 부분·전체 환불과 월별 순수납을 확인한다. |
 | **센터 운영비와 손익(0061)** | [운영비 관리](operating_profit.md) | 기본급과 기타 고정비·변동비를 입력하고 예상 영업이익과 손익분기 매출을 확인한다. |
 | **센터 경영 리포트(0060)** | [월별 지표와 엑셀](monthly_report.md) | 최근 6개월 매출, 회원 등록·이탈, 트레이너별 정산 비용과 잔여 매출을 대조한다. |
 | **개인 정산과 이의 제기(0059)** | [확정액과 답변](settlement_appeals.md) | 본인에게 확정된 월별 실적만 공개하고 접수와 센터 답변을 확정본별로 보존한다. |
@@ -212,13 +213,14 @@ class RenewalCalculator {
 
 - `/operator/centers`에서 새 센터를 등록한 직후 또는 기존 센터별 관리자 초대를 발급·취소·재발급한다. 회원 초대 코드와 구분하며 같은 센터 트레이너는 설정에서 겸직 초대를 수락한다.
 - `/operator/dashboard` · `/operator/centers` · `/operator/incidents` · `/operator/support` · `/operator/deletions`
-- `/admin/dashboard` · `/admin/trainers` · `/admin/handover` · `/admin/reports` · `/admin/settlements` · `/admin/settlement-appeals` · `/admin/center` · `/admin/support`
+- `/admin/dashboard` · `/admin/trainers` · `/admin/handover` · `/admin/payments` · `/admin/reports` · `/admin/settlements` · `/admin/settlement-appeals` · `/admin/center` · `/admin/support`
 
 ```
 /admin/dashboard            → 재등록률/전환률/매출/노쇼율 (C1)
 /admin/trainers             → 소속 트레이너 초대·명단·근무표 조회·활동 관리 (C2)
 /admin/handover             → 회원별 담당자 변경·예약 충돌 확인·최근 50건 이력 (C2)
-/admin/reports              → 월별 경영 리포트, 운영비·손익, 엑셀 다운로드 (C2)
+/admin/payments             → 회원별 결제, 예정일, 미수금·환불 관리 (C2)
+/admin/reports              → 월별 경영 리포트, 수납 비교, 운영비·손익, 엑셀 다운로드 (C2)
 /admin/settlements          → 트레이너별 월 정산·판매 및 수업 정정·확정 (C2)
 /admin/settlement-appeals   → 센터의 정산 이의 제기함·답변 대기와 완료 목록 (C2)
 /admin/members/expiring     → 만료 임박/이탈 위험 회원 (C1)
@@ -327,6 +329,7 @@ class RenewalCalculator {
 | 3.2-D | ✅ [개인 정산과 이의 제기](settlement_appeals.md) · 트레이너가 확정된 본인 실적을 보고 해당 센터와 이의 및 답변을 주고받는다. |
 | 3.2-E | ✅ [센터 월별 경영 리포트](monthly_report.md) · 전월 비교, 회원 지표, 트레이너별 비용과 잔여 매출을 조회하고 엑셀로 저장한다. |
 | 3.2-F | ✅ [센터 운영비와 월별 손익](operating_profit.md) · 운영비 등록·수정·삭제, 고정비 복사, 영업이익률과 손익분기 매출을 지원한다. |
+| 3.2-G | ✅ [회원 결제와 미수금](member_payments.md) · 원결제별 환불, 미수금 확인, 연체 조회와 월별 결제수단별 합계를 지원한다. |
 | 3.3 | 회원 앱 정식 분리 (별도 빌드 또는 별도 진입점) |
 | 3.4 | 친구네 센터 파일럿 — 트레이너 3~5명 |
 | 3.5 | ⏳ **개인정보처리방침 / 이용약관 / 동의 + 탈퇴·문의** (운톡 P0 묶음, 2026-06-16) — `0033`(support_inquiries) + `0034`(account_deletion_logs·user_consents) + Edge Function `delete-account`(익명화 탈퇴). `features/settings/`(설정·문의·탈퇴), `features/legal/`(약관·정책 **임시 초안** — 정식 배포 전 법무 검토 필요), `features/admin/support/`(운영자 문의함 + 미처리 배지). 가입 시 필수 동의 2종 + 기록, 전 역할 설정 진입점(미연결 사용자 포함). 상세·근거: `docs/untok_improvement_plan.md`. ✅ 0033/0034 적용 완료. **남은 일: `delete-account` 배포 후 end-to-end 검증.** |

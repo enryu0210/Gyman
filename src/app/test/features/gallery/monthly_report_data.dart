@@ -73,6 +73,13 @@ class SampleReport extends Fake implements ReportRepository {
     return MonthlyReport.fromJson({
       'center': '그라운드짐 성수점',
       'expenses': (current ? expenses : otherExpenses).json,
+      'collections': empty
+          ? <String, dynamic>{}
+          : {
+              'card': {'paid': current ? 1950000 : 0, 'refunded': 120000},
+              if (current) 'cash': {'paid': 250000, 'refunded': 0},
+              if (current) 'transfer': {'paid': 600000, 'refunded': 0},
+            },
       'month': formatKoreanDate(month),
       'through': formatKoreanDate(through),
       'current': current,
