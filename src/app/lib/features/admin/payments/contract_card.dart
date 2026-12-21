@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/util/date_format_ko.dart';
 import '../settlements/settlement.dart';
+import 'contact_panel.dart';
 import 'member_payment.dart';
 import 'payment_form.dart';
 
@@ -151,6 +152,7 @@ class ContractCard extends StatelessWidget {
                 ],
               ),
             ],
+            ContactPanel(c, today, open: open),
             if (c.entries.isNotEmpty) ...[
               const Divider(height: 20),
               Text('거래 내역', style: theme.textTheme.titleSmall),

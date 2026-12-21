@@ -19,6 +19,8 @@ class CenterSummary extends StatelessWidget {
         const SizedBox(height: 16),
         _CollectionCard(r),
         const SizedBox(height: 16),
+        _RecoveryCard(r.recovery),
+        const SizedBox(height: 16),
         Card(
           margin: EdgeInsets.zero,
           child: Padding(
@@ -148,6 +150,59 @@ class _CollectionCard extends StatelessWidget {
             TextButton(
               onPressed: () => context.push('/admin/payments'),
               child: const Text('회원별 수납 확인'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RecoveryCard extends StatelessWidget {
+  const _RecoveryCard(this.recovery);
+  final MonthlyRecovery recovery;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final r = recovery;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 8,
+              children: [
+                Text('미수금 회수율', style: theme.textTheme.titleMedium),
+                Text(r.label, style: theme.textTheme.titleMedium),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (r.ratio != null) ...[
+              LinearProgressIndicator(
+                value: r.ratio,
+                backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                minHeight: 7,
+                borderRadius: BorderRadius.circular(5),
+              ),
+              const SizedBox(height: 10),
+            ],
+            _Amount('월초 이월 미수금', r.opening),
+            _Amount('신규 미수금', r.added),
+            _Amount('회수 대상 ${r.contracts}건', r.target, bold: true),
+            _Amount('미수금 회수액', r.recovered, bold: true),
+            const SizedBox(height: 6),
+            Text(
+              '회수액을 이월·신규 미수금 합계로 나눕니다. 첫 결제 후 남은 금액만 신규로 잡고, 약속과 청구액 조정은 회수액에서 제외합니다.',
+              style: theme.textTheme.bodySmall,
+            ),
+            TextButton(
+              onPressed: () => context.push('/admin/receivables'),
+              child: const Text('현재 미수금 회수 관리'),
             ),
           ],
         ),

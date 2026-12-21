@@ -70,6 +70,28 @@ Uint8List buildReportWorkbook(MonthlyReport report) {
           metric('${item.key.label} 결제', money(item.value.paid), '결제일 기준'),
           metric('${item.key.label} 환불', money(item.value.refunded), '환불일 기준'),
         ],
+        header(['미수금 회수', '금액·비율', '확인된 계약 기준']),
+        metric('월초 이월 미수금', money(r.recovery.opening), '전월 말 기준 미수 잔액'),
+        metric(
+          '신규 미수금',
+          money(r.recovery.added),
+          '이달 처음 확인한 청구액 중 첫 거래 후 남은 금액',
+        ),
+        metric(
+          '회수 대상액',
+          money(r.recovery.target),
+          '이월 + 신규 · ${r.recovery.contracts}건',
+        ),
+        metric(
+          '미수금 회수액',
+          money(r.recovery.recovered),
+          '계약별 한도 내 실제 결제액 · 해당 결제의 당월 환불과 기록 취소 제외',
+        ),
+        metric(
+          '미수금 회수율',
+          rate(r.recovery.ratio),
+          '회수액 ÷ 회수 대상액 · 대상이 없는 달은 — 로 표시',
+        ),
         header(['회원 지표', '비율', '인원과 기준']),
         for (final m in r.rates)
           metric(

@@ -5,6 +5,7 @@ import '../../../core/supabase/supabase_client.dart';
 import '../../../core/util/clock_providers.dart';
 import '../../auth/auth_providers.dart';
 import 'member_payment.dart';
+import 'payment_contact.dart';
 
 final paymentRepositoryProvider = Provider((ref) {
   final scope = ref.watch(managementScopeProvider);
@@ -40,10 +41,25 @@ class PaymentRepository {
 
   Future<PaymentBook> load(String? member) async {
     final response = await _client.rpc(
-      'member_payment_book',
+      'member_recovery_book',
       params: {'p_center_id': _center, 'p_member_id': member},
     );
     return PaymentBook.fromJson(response);
+  }
+
+  Future<void> saveContact(
+    PaymentContract contract,
+    ContactChange change,
+  ) async {
+    await _client.rpc(
+      'manage_receivable_contact',
+      params: {
+        'p_center_id': _center,
+        'p_contract_id': contract.id,
+        'p_revision': contract.revision,
+        ...change.params,
+      },
+    );
   }
 
   Future<void> save(PaymentContract contract, PaymentChange change) async {

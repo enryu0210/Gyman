@@ -1,4 +1,5 @@
 import '../../../core/util/date_format_ko.dart';
+import 'payment_contact.dart';
 
 enum PayMethod {
   card('카드'),
@@ -87,6 +88,9 @@ class PaymentContract {
       closed = row['closed'],
       paid = row['paid'],
       refunded = row['refunded'],
+      contacts = [
+        for (final item in row['contacts'] ?? []) PaymentContact.fromJson(item),
+      ],
       entries = [
         for (final item in row['entries'] ?? []) PaymentEntry.fromJson(item),
       ] {
@@ -109,6 +113,8 @@ class PaymentContract {
   final bool archived, closed;
   final int paid, refunded;
   final List<PaymentEntry> entries;
+  final List<PaymentContact> contacts;
+  PaymentContact? get latestContact => contacts.firstOrNull;
 
   bool get unknown => !archived && base == null;
   int get net => paid - refunded;

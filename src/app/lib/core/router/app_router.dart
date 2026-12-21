@@ -326,6 +326,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         '/admin/dashboard': (_) => const AdminDashboardScreen(),
         '/admin/center': (_) => const CenterSettingsScreen(),
         '/admin/trainers': (_) => const CenterTrainersScreen(),
+        '/admin/receivables': (state) => switch (state.extra) {
+          {'member': final String member, 'contract': final String contract} =>
+            PaymentsScreen(
+              recovery: true,
+              memberId: member,
+              contractId: contract,
+            ),
+          _ => const PaymentsScreen(recovery: true),
+        },
         '/admin/payments': (state) => PaymentsScreen(
           memberId: state.extra is String ? state.extra as String : null,
         ),

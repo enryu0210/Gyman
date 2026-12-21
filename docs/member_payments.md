@@ -46,6 +46,6 @@
 - 같은 날 Flutter 정적 분석과 앱 테스트 560개, 화면 시나리오 38개, Android 디버그 빌드가 통과했다. [캡처 8장](screenshots/2026-12-21/payments/)은 Flutter 앱에 [가상 회원](../src/app/test/features/gallery/payment_data.dart)을 연결해 생성했다. 리포트와 엑셀은 별도 월간 예시 데이터로 생성하고 수단별 합계와 손익을 다시 계산했다.
 - 재검증하려면 앱 폴더에서 `flutter analyze`, `flutter test`, `flutter test test/features/gallery/export.dart`, `flutter build apk --debug`를 실행한다. 데이터베이스 쓰기 검사는 격리된 테스트 환경에서만 실행한다.
 
-## 다음 제안
+## 미수금 회수와 연락
 
-결제 예정일이 다가오는 회원과 연체 회원에 대해 센터 관리자가 연락 여부, 다음 연락일과 약속 내용을 남기는 기능을 권장한다. 여러 관리자가 같은 회원에게 중복 연락하는 일을 줄일 수 있다. 회원에게 메시지를 자동 발송하는 기능은 포함하지 않았다.
+[미수금 회수 관리](receivable_followups.md)에서 연체 구간과 예정일별로 대상을 추려 연락 결과와 다음 일정을 기록한다. 계약 상세에서도 연락 내역을 확인할 수 있다. 납부 약속일이 바뀌어도 결제 예정일은 유지되며, 입금은 결제 기록으로 별도 등록한다.

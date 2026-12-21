@@ -2,9 +2,11 @@
 
 **관리자 대시보드 → 월별 경영 리포트**에서 소속 센터의 계약 매출, 회원 지표, 트레이너별 실적과 정산 비용을 확인한다. 센터 관리자 권한이 있는 트레이너도 관리자 화면에서 사용할 수 있다. 일반 트레이너·회원·Gyman 서비스 운영자와 다른 센터 관리자는 접근할 수 없다.
 
-[수납·운영비 포함 예시 엑셀](examples/member-payments-sample.xlsx) · [센터 요약](screenshots/2026-12-21/operating-profit/01-summary.png) · [회원 지표](screenshots/2026-12-19/monthly-report/03-members.png) · [트레이너별 실적](screenshots/2026-12-19/monthly-report/04-trainers.png)
+[수납·회수율·운영비 포함 예시 엑셀](examples/receivable-recovery-sample.xlsx) · [센터 요약](screenshots/2026-12-21/operating-profit/01-summary.png) · [회원 지표](screenshots/2026-12-19/monthly-report/03-members.png) · [트레이너별 실적](screenshots/2026-12-19/monthly-report/04-trainers.png)
 
 [계약 매출과 실제 수납](screenshots/2026-12-21/payments/08-collections.png)에서 거래일 기준 결제액과 환불액, 수단별 순수납을 확인한다. [회원별 수납](member_payments.md)과 연결되며 거래가 기록된 달과 계약이 등록된 달이 다를 수 있다. 두 금액의 차이만으로 미수금을 판단할 수 없다. 엑셀의 월간 요약에도 수단별 결제액과 환불액을 포함한다.
+
+[미수금 회수율](receivable_followups.md)은 월초 이월액과 이달 처음 확인한 미수금 중 실제로 회수한 금액의 비율이다. 월간 요약 시트에도 같은 수치가 들어간다. 상담 메모와 납부 약속은 내보내지 않는다. **현재 미수금 회수 관리**는 선택한 월에 관계없이 오늘의 연락 목록으로 연결된다.
 
 ## 조회와 저장
 

@@ -181,6 +181,7 @@ void main() {
       '/admin/settlements',
       '/admin/reports',
       '/admin/payments',
+      '/admin/receivables',
       '/admin/settlement-appeals',
     ]) {
       test('센터 관리자만 $path 경로를 열 수 있다', () {

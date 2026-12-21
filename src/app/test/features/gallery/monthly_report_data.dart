@@ -73,6 +73,14 @@ class SampleReport extends Fake implements ReportRepository {
     return MonthlyReport.fromJson({
       'center': '그라운드짐 성수점',
       'expenses': (current ? expenses : otherExpenses).json,
+      'recovery': current && !empty
+          ? {
+              'opening': 800000,
+              'new': 400000,
+              'contracts': 5,
+              'recovered': 750000,
+            }
+          : {'opening': 0, 'new': 0, 'contracts': 0, 'recovered': 0},
       'collections': empty
           ? <String, dynamic>{}
           : {

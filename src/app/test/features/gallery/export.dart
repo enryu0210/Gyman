@@ -112,6 +112,32 @@ void main() {
     await app.shot('09-complete');
   });
 
+  testWidgets('미수금 회수와 연락 관리', (tester) async {
+    final app = Capture(tester, '14-recovery');
+    await app.open(paymentData(SamplePayments()..seedContacts()));
+    await app.tap('미수금 회수 관리');
+    await app.shot('01-queue');
+    await app.tap('약속 경과');
+    await app.shot('02-overdue');
+    await app.tap('서지안');
+    await app.shot('03-member');
+    await app.tap('연락 기록 추가');
+    await app.tap('납부 약속일  2026-12-15');
+    await app.tap('선택');
+    await tester.enterText(find.byType(TextField).last, '오늘 저녁까지 입금하기로 함');
+    await app.shot('04-record');
+    await app.tap('연락 저장');
+    await tester.pump(const Duration(seconds: 5));
+    await app.tap('이전 연락 2건');
+    await app.scrollTo('미수금 연락');
+    await app.shot('05-history');
+    await app.back();
+    await app.back();
+    await app.tap('월별 경영 리포트');
+    await app.scrollTo('미수금 회수율');
+    await app.shot('06-report');
+  });
+
   testWidgets('회원 결제와 미수금 및 환불', (tester) async {
     final app = Capture(tester, '13-payments');
     await app.open(paymentData(SamplePayments()));

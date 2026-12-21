@@ -93,6 +93,14 @@ class AdminDashboardScreen extends ConsumerWidget {
                     ),
                     const Divider(height: 1),
                     ListTile(
+                      leading: const Icon(Icons.contact_phone_outlined),
+                      title: const Text('미수금 회수 관리'),
+                      subtitle: const Text('연체 일수 · 연락 기록 · 납부 약속'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => context.push('/admin/receivables'),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
                       leading: const Icon(Icons.bar_chart_outlined),
                       title: const Text('월별 경영 리포트'),
                       subtitle: const Text('매출 · 운영비 · 손익 · 엑셀'),

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gyman/features/admin/payments/member_payment.dart';
 import 'package:gyman/features/admin/payments/payment_repository.dart';
+import 'package:gyman/features/admin/payments/payment_contact.dart';
 
 import 'monthly_report_data.dart';
 
@@ -13,6 +14,72 @@ List<Override> paymentData(SamplePayments repo) => [
 // 가상 거래만 사용한다. 장부 화면과 보고서 화면은 각각 독립된 예시다.
 class SamplePayments extends Fake implements PaymentRepository {
   final changes = <PaymentChange>[];
+  final contactChanges = <ContactChange>[];
+  final contacts = <String, List<Map<String, dynamic>>>{};
+
+  void seedContacts() {
+    contacts['a13d7b20'] = [
+      {
+        'id': 'latest',
+        'date': '2026-12-14',
+        'channel': 'phone',
+        'result': 'reached',
+        'note': '15일에 남은 금액을 입금하기로 함',
+        'author': '한지우',
+        'promised': '2026-12-15',
+        'follow_up': '2026-12-16',
+      },
+      {
+        'id': 'older',
+        'date': '2026-12-12',
+        'channel': 'text',
+        'result': 'missed',
+        'note': '결제일 안내 후 답변 대기',
+        'author': '한지우',
+        'follow_up': '2026-12-14',
+      },
+    ];
+    contacts['df932f24'] = [
+      {
+        'id': 'other',
+        'date': '2026-12-15',
+        'channel': 'chat',
+        'result': 'missed',
+        'note': '답변 대기',
+        'author': '한지우',
+        'follow_up': '2026-12-17',
+      },
+    ];
+  }
+
+  @override
+  Future<void> saveContact(
+    PaymentContract contract,
+    ContactChange change,
+  ) async {
+    contactChanges.add(change);
+    if (offline) throw StateError('통신 오류');
+    final history = contacts[contract.id] ??= [];
+    final params = change.params;
+    if (params['p_action'] == 'void') {
+      history.removeAt(0);
+    } else {
+      history.insert(0, {
+        'id': 'contact-${contactChanges.length}',
+        'author': '이지훈',
+        for (final key in [
+          'date',
+          'channel',
+          'result',
+          'note',
+          'promised',
+          'follow_up',
+        ])
+          key: params['p_$key'],
+      });
+    }
+  }
+
   bool fail = false, offline = false;
   final rows = <Map<String, dynamic>>[
     for (final (id, member, name, base, paid, due) in [
@@ -58,7 +125,20 @@ class SamplePayments extends Fake implements PaymentRepository {
       'contracts': [
         for (final row in rows)
           if (member == null || row['member'] == member)
-            {...row, if (member == null) 'entries': null},
+            {
+              ...row,
+              if (member == null) 'entries': null,
+              'contacts': member != null
+                  ? contacts[row['id']]
+                  : [
+                      for (final contact
+                          in contacts[row['id']]?.take(1) ??
+                              const <Map<String, dynamic>>[])
+                        {...contact}
+                          ..remove('note')
+                          ..remove('author'),
+                    ],
+            },
       ],
     });
   }

@@ -82,6 +82,28 @@ class CollectionTotals {
   int get net => paid - refunded;
 }
 
+class MonthlyRecovery {
+  MonthlyRecovery.fromJson(Map<String, dynamic> data)
+    : opening = _count(data['opening']),
+      added = _count(data['new']),
+      contracts = _count(data['contracts']),
+      recovered = _count(data['recovered']) {
+    // 분모가 없는 달을 0%로 표시하면 미수금을 전혀 회수하지 못한 달과 구분되지 않는다.
+    if (opening < 0 ||
+        added < 0 ||
+        recovered < 0 ||
+        recovered > target ||
+        contracts < 0 ||
+        (target == 0) != (contracts == 0)) {
+      throw const FormatException('회수 대상 금액과 회수액을 확인해 주세요.');
+    }
+  }
+  final int opening, added, contracts, recovered;
+  int get target => opening + added;
+  double? get ratio => target == 0 ? null : recovered / target;
+  String get label => ratio == null ? '대상 없음' : percent(ratio!);
+}
+
 class MonthlyReport {
   final String center;
   final DateTime month, through;
@@ -92,6 +114,7 @@ class MonthlyReport {
   final List<TrainerResult> trainers;
   final ExpenseBook expenses;
   final CollectionTotals collections;
+  final MonthlyRecovery recovery;
   int? get collectionDifference =>
       trend.last.unknown > 0 ? null : collections.net - sales;
   late final profit = MonthlyProfit(
@@ -115,6 +138,7 @@ class MonthlyReport {
       remaining = _count(data['members']['remaining']),
       expenses = ExpenseBook.fromJson(data['expenses']),
       collections = CollectionTotals(data['collections']),
+      recovery = MonthlyRecovery.fromJson(data['recovery']),
       rates = _rates(data['members']),
       trend = [
         for (final row in data['trend'] as List) MonthlySales.fromJson(row),
