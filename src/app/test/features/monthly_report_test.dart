@@ -70,7 +70,7 @@ void main() {
     expect(() => MonthlyReport.fromJson(data), throwsFormatException);
   });
 
-  test('직원명은 수식이 되지 않고 금액은 숫자인 엑셀 시트 세 개를 만든다', () async {
+  test('직원명은 수식이 되지 않고 금액은 숫자인 엑셀 시트 네 개를 만든다', () async {
     final repo = SampleReport()..name = '=1+2 & <테스트>\u0001';
     final zip = ZipDecoder().decodeBytes(
       buildReportWorkbook(await repo.load(month)),
@@ -84,6 +84,7 @@ void main() {
     expect(sheet(3), isNot(contains('<f>')));
     expect(sheet(3), isNot(contains('\u0001')));
     expect(sheet(3), contains('<v>319000</v>'));
+    expect(sheet(4), contains('운영비 미입력'));
   });
 
   Future<Capture> open(WidgetTester tester, SampleReport repo) async {

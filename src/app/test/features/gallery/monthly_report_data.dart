@@ -7,6 +7,8 @@ import 'package:gyman/features/admin/reports/monthly_report.dart';
 import 'package:gyman/features/admin/reports/report_repository.dart';
 import 'package:gyman/features/admin/settlements/settlement_repository.dart';
 
+import 'package:gyman/features/admin/reports/operating_expense.dart';
+import 'expense_data.dart';
 import 'role_data.dart';
 import 'settlement_data.dart';
 
@@ -20,6 +22,14 @@ List<Override> monthlyReportData(SampleReport repo) => [
 // 월 정산 화면과 같은 가상 트레이너를 사용해 두 화면을 금액까지 대조할 수 있게 한다.
 class SampleReport extends Fake implements ReportRepository {
   final settlements = SampleSettlement()..closed = true;
+  final expenses = SampleExpenses();
+  final otherExpenses = SampleExpenses();
+
+  @override
+  Future<void> saveExpense(MonthlyReport report, ExpenseChange change) async {
+    (report.current ? expenses : otherExpenses).save(change);
+  }
+
   bool fail = false,
       incomplete = false,
       missingPrice = false,
@@ -62,6 +72,7 @@ class SampleReport extends Fake implements ReportRepository {
     ];
     return MonthlyReport.fromJson({
       'center': '그라운드짐 성수점',
+      'expenses': (current ? expenses : otherExpenses).json,
       'month': formatKoreanDate(month),
       'through': formatKoreanDate(through),
       'current': current,

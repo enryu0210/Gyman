@@ -111,6 +111,39 @@ void main() {
     await app.shot('09-complete');
   });
 
+  testWidgets('센터 운영비와 월별 손익', (tester) async {
+    final app = Capture(tester, '12-operating-profit');
+    final repo = SampleReport();
+    repo.expenses.seed();
+    repo.otherExpenses.seed(preview: true);
+    await app.open(monthlyReportData(repo));
+    await app.tap('월별 경영 리포트');
+    await app.shot('01-summary');
+    await app.tap('운영비·손익');
+    await app.shot('02-profit');
+    await app.tap('운영비 추가');
+    await tester.enterText(find.byType(TextFormField).first, '별관 임대료');
+    await tester.enterText(find.byType(TextFormField).last, '300,000');
+    await app.shot('03-add');
+    await app.tap('취소');
+    await tester.drag(find.byType(ListView), const Offset(0, -495));
+    await app.shot('04-list');
+    await tester.tap(find.byTooltip('강현우 수정'));
+    await app.shot('05-salary');
+    await app.tap('취소');
+    await app.tap('엑셀 다운로드');
+    await tester.runAsync(() async {
+      await File(
+        'build/gallery/12-operating-profit/${repo.fileName!}',
+      ).writeAsBytes(repo.file!);
+    });
+    await tester.pump(const Duration(seconds: 5));
+    await tester.tap(find.byTooltip('이전 달'));
+    await app.settle();
+    await app.tap('전월 고정비 가져오기 4건');
+    await app.shot('06-copy');
+  });
+
   testWidgets('센터 월별 경영 리포트와 엑셀', (tester) async {
     final app = Capture(tester, '11-monthly-report');
     final repo = SampleReport();

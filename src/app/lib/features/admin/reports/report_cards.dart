@@ -37,9 +37,13 @@ class CenterSummary extends StatelessWidget {
                 _Amount('정산 비용 합계', r.cost, bold: true),
                 const Divider(height: 20),
                 _Amount('잔여 매출', r.balance, bold: true),
+                _Amount('운영비', r.expenses.entered ? r.expenses.total : null),
+                _Amount('예상 영업이익', r.profit.profit, bold: true),
                 const SizedBox(height: 6),
                 Text(
-                  '매출에서 정산 비용만 뺀 금액입니다. 기본급, 임대료, 세금 등은 포함하지 않습니다.',
+                  r.expenses.entered
+                      ? '잔여 매출에서 입력한 운영비를 뺀 금액입니다.'
+                      : '운영비·손익에서 기본급, 임대료 등을 입력해 주세요.',
                   style: theme.textTheme.bodySmall,
                 ),
               ],

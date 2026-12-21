@@ -7,6 +7,7 @@ import '../../../core/supabase/supabase_client.dart';
 import '../../../core/util/date_format_ko.dart';
 import '../../auth/auth_providers.dart';
 import 'monthly_report.dart';
+import 'operating_expense.dart';
 
 final reportRepositoryProvider = Provider((ref) {
   final scope = ref.watch(managementScopeProvider);
@@ -26,16 +27,28 @@ class ReportRepository {
   final SupabaseClient _client;
   final ManagementScope _scope;
 
-  Future<MonthlyReport> load(DateTime month) async {
+  Map<String, dynamic> _period(DateTime month) {
     if (_client.auth.currentUser?.id != _scope.userId) {
       throw StateError('로그인 계정이 변경되었습니다.');
     }
-    final response = await _client.rpc(
-      'center_monthly_report',
+    return {'p_center_id': _scope.centerId, 'p_month': formatKoreanDate(month)};
+  }
+
+  Future<void> saveExpense(MonthlyReport report, ExpenseChange change) async {
+    await _client.rpc(
+      'manage_operating_expenses',
       params: {
-        'p_center_id': _scope.centerId,
-        'p_month': formatKoreanDate(month),
+        ..._period(report.month),
+        'p_revision': report.expenses.revision,
+        ...change.params,
       },
+    );
+  }
+
+  Future<MonthlyReport> load(DateTime month) async {
+    final response = await _client.rpc(
+      'center_operating_report',
+      params: _period(month),
     );
     return MonthlyReport.fromJson(response);
   }

@@ -10,6 +10,8 @@ String reportFilename(DateTime month) =>
 
 Uint8List buildReportWorkbook(MonthlyReport report) {
   final r = report;
+  final p = r.profit;
+  final expenses = r.expenses;
   List<Cell> header(List<String> labels) => [
     for (final label in labels) cell(label, CellStyle.header),
   ];
@@ -64,6 +66,26 @@ Uint8List buildReportWorkbook(MonthlyReport report) {
           ),
         metric('계약 보유 회원', count(r.remaining), '집계일 종료 기준 · 선등록 포함'),
         note('회원 지표는 현재 계약과 차감 이력으로 복원합니다. 인원은 중복을 제외하며 대상이 없는 비율은 — 로 표시합니다.'),
+        header(['손익', '금액·비율', '계산 기준']),
+        metric(
+          '운영비',
+          money(expenses.entered ? expenses.total : null),
+          expenses.state,
+        ),
+        metric('고정비', money(p.fixed), '트레이너 기본급 포함'),
+        metric('변동비', money(p.variable), '운영비 중 변동비와 정산 비용의 합'),
+        metric(
+          '예상 영업이익',
+          p.profit == null ? money(null) : cell(p.profit, CellStyle.highlight),
+          p.blocked ?? '계약 매출 − 정산 비용 − 입력한 운영비',
+        ),
+        metric('영업이익률', rate(p.margin), '예상 영업이익 ÷ 계약 매출'),
+        metric(
+          '손익분기 매출',
+          p.breakEven == null ? cell('산출 불가') : money(p.breakEven),
+          p.breakEvenNote ?? '고정비 ÷ (1 − 변동비 ÷ 매출) · 원 미만 올림',
+        ),
+        note('입력한 달에 장비 구입비를 전액 반영합니다. 이달의 매출 대비 변동비 비율이 유지된다고 가정합니다.'),
       ],
     ),
     ReportSheet(
@@ -111,6 +133,33 @@ Uint8List buildReportWorkbook(MonthlyReport report) {
           ],
       ],
       filterRow: 3,
+    ),
+    ReportSheet(
+      '운영비 내역',
+      [15, 24, 48, 23, 18],
+      [
+        title('운영비 내역'),
+        note(
+          '${expenses.state} · 기본급은 고정비에 포함합니다. 인센티브와 수업료는 월간 요약의 정산 비용에만 집계합니다.',
+        ),
+        [
+          cell('기본급'),
+          money(expenses.entered ? expenses.salaries : null),
+          cell('고정비와 변동비를 합한 운영비'),
+          money(expenses.entered ? expenses.total : null),
+          cell(expenses.state),
+        ],
+        header(['구분', '비용 분류', '항목 이름', '월 비용', '입력 방식']),
+        for (final entry in expenses.entries)
+          [
+            cell(entry.kind),
+            cell(entry.category.label),
+            cell(entry.title),
+            money(entry.amount),
+            cell(entry.copied ? '전월 복사' : '직접 입력'),
+          ],
+      ],
+      filterRow: 4,
     ),
   ]);
 }

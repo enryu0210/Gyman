@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import '../../../core/util/date_format_ko.dart';
+import '../../../domain/monthly_profit.dart';
+import 'operating_expense.dart';
 import '../settlements/settlement.dart';
 
 int _count(dynamic value) => (value as num).toInt();
@@ -67,6 +69,13 @@ class MonthlyReport {
   final List<MemberRate> rates;
   final List<MonthlySales> trend;
   final List<TrainerResult> trainers;
+  final ExpenseBook expenses;
+  late final profit = MonthlyProfit(
+    sales: sales,
+    settlement: cost,
+    fixed: expenses.entered ? expenses.fixed : null,
+    otherVariable: expenses.entered ? expenses.variable : null,
+  );
   // 저장 직전 다시 받은 응답을 화면과 비교한다. 서버에서 받은 집계값만 포함한다.
   final String revision;
 
@@ -80,6 +89,7 @@ class MonthlyReport {
       missing = _count(data['missing']),
       needRates = _count(data['need_rates']),
       remaining = _count(data['members']['remaining']),
+      expenses = ExpenseBook.fromJson(data['expenses']),
       rates = _rates(data['members']),
       trend = [
         for (final row in data['trend'] as List) MonthlySales.fromJson(row),
