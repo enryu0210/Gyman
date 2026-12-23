@@ -120,7 +120,33 @@ class MessageDraft {
 // =====================================================================
 
 /// AI 초안 생성 결과 — 생성된 draft id + 본문(생성 즉시 화면에 보여주기 위함).
-typedef AiDraftResult = ({String draftId, String content});
+class AiDraftResult {
+  const AiDraftResult({
+    required this.draftId,
+    required this.content,
+    this.fallback = false,
+    this.reused = false,
+  });
+
+  factory AiDraftResult.fromJson(Map data) => AiDraftResult(
+    draftId: (data['draftId'] ?? data['noteId']) as String,
+    content: (data['content'] as String?) ?? '',
+    fallback: data['fallback'] == true,
+    reused: data['reused'] == true,
+  );
+
+  final String draftId;
+  final String content;
+  final bool fallback;
+  final bool reused;
+
+  // 중복 요청은 새 초안 생성으로 표시하지 않고, 실제 반환된 결과의 출처를 알린다.
+  String feedback(String success) {
+    if (reused) return fallback ? '기존 기본 문구 초안을 불러왔습니다.' : '기존 AI 초안을 불러왔습니다.';
+    if (fallback) return 'AI 한도로 기본 문구를 사용했습니다. 초안을 검수해 주세요.';
+    return success;
+  }
+}
 
 class ReviewChanged implements Exception {
   const ReviewChanged();
@@ -192,22 +218,22 @@ class AiReviewRepository {
   /// 발송 승인 payload — status='approved' + approved_at 채움.
   /// approved_at 을 채워야 이후 sent 전이의 CHECK(chk_sent_requires_approval)를 통과.
   static Map<String, dynamic> approvePayload(DateTime now) => {
-        'status': _statusToDb(NotificationStatus.approved),
-        'approved_at': now.toIso8601String(),
-      };
+    'status': _statusToDb(NotificationStatus.approved),
+    'approved_at': now.toIso8601String(),
+  };
 
   /// 보류/취소 payload — status='canceled'. 발송 큐에서 제외.
   static Map<String, dynamic> cancelPayload() => {
-        'status': _statusToDb(NotificationStatus.canceled),
-      };
+    'status': _statusToDb(NotificationStatus.canceled),
+  };
 
   /// 발송(앱 내 전달) payload — status='sent' + sent_at + send_channel='in_app'.
   /// approved_at 은 건드리지 않는다 — 승인 시점 기록을 보존해야 CHECK 가 유지된다.
   static Map<String, dynamic> markSentPayload(DateTime now) => {
-        'status': _statusToDb(NotificationStatus.sent),
-        'sent_at': now.toIso8601String(),
-        'send_channel': 'in_app',
-      };
+    'status': _statusToDb(NotificationStatus.sent),
+    'sent_at': now.toIso8601String(),
+    'send_channel': 'in_app',
+  };
 
   /// **승인+발송을 한 번의 원자적 update 로** — status='sent' + approved_at + sent_at
   /// + send_channel='in_app'. approved_at 을 sent 와 같이 채워 CHECK
@@ -217,20 +243,20 @@ class AiReviewRepository {
   /// "승인하고 발송"을 한 번 누르면 바로 회원 "받은 안내"에 뜨게 한다. 감사용으로
   /// approved_at·sent_at 을 모두 남긴다(승인 시점 = 발송 시점).
   static Map<String, dynamic> approveAndSendPayload(DateTime now) => {
-        'status': _statusToDb(NotificationStatus.sent),
-        'approved_at': now.toIso8601String(),
-        'sent_at': now.toIso8601String(),
-        'send_channel': 'in_app',
-      };
+    'status': _statusToDb(NotificationStatus.sent),
+    'approved_at': now.toIso8601String(),
+    'sent_at': now.toIso8601String(),
+    'send_channel': 'in_app',
+  };
 
   /// 내용 수정 payload — **항상 draft 로 되돌리고 approved_at 을 null 로**(재검수 강제).
   /// 승인 후 수정해도 승인을 무효화해서 "검수 안 된 내용이 승인 상태로 남는" 구멍을 막음
   /// (와이어 6.2: "내용 수정 → status='draft' 유지").
   static Map<String, dynamic> editPayload(String content) => {
-        'content': content,
-        'status': _statusToDb(NotificationStatus.draft),
-        'approved_at': null,
-      };
+    'content': content,
+    'status': _statusToDb(NotificationStatus.draft),
+    'approved_at': null,
+  };
 
   // ---------------------------------------------------------------------
   // 변경 — 검수 액션 (위 payload 를 실제 update 로 적용)
@@ -302,26 +328,25 @@ class AiReviewRepository {
   ///
   /// **LLM 키는 서버(시크릿)에만** 있으므로 클라이언트는 함수 호출만 한다.
   /// 서버가 동의 확인 / 외부 입력 제한 / 호출 한도 / Gemini 호출 / draft 적재를 모두 처리.
-  /// 성공 시 생성된 draft id 반환(초안은 검수 큐에 status='draft' 로 쌓임).
+  /// 성공 시 초안과 생성 방식 반환(초안은 검수 큐에 status='draft' 로 쌓임).
   ///
   /// 실패는 [AiGenerationException] 으로 던진다(code 로 폴백 UX 분기):
   ///   - consent_required : 회원 AI 동의 없음
-  ///   - rate_limited     : 일일 한도 초과
+  ///   - duplicate_request : 같은 초안을 이미 생성 중
   ///   - llm_failed       : LLM/네트워크 오류 → 수동 작성 폴백 유도
-  Future<String> generateMessageDraft({
+  Future<AiDraftResult> generateMessageDraft({
     required String memberId,
     required String triggerType,
     String? tone,
     String? sessionId,
   }) async {
-    final result = await _invokeDraftFunction('generate-message-draft', {
+    return _invokeDraftFunction('generate-message-draft', {
       'memberId': memberId,
       'triggerType': triggerType,
       // null-aware 맵 요소: 값이 null 이면 해당 키 자체가 빠짐.
       'tone': ?tone,
       'sessionId': ?sessionId,
     });
-    return result.draftId;
   }
 
   /// `generate-renewal-pitch` Edge Function 을 호출해 재등록 유도 멘트 초안을 만든다.
@@ -336,7 +361,7 @@ class AiReviewRepository {
   ///
   /// 실패는 [AiGenerationException] 으로 던진다(code 로 폴백 UX 분기):
   ///   - consent_required  : 회원 AI 동의 없음
-  ///   - rate_limited      : 일일 한도 초과
+  ///   - duplicate_request : 같은 초안을 이미 생성 중
   ///   - no_progress_data  : 분석할 운동/인바디 기록 없음 → 직접 작성 유도
   ///   - llm_failed        : LLM/네트워크 오류
   Future<AiDraftResult> generateRenewalPitch({
@@ -350,10 +375,13 @@ class AiReviewRepository {
   }
 
   /// 회원용 코칭 근거를 엮은 초안을 검수 큐에만 저장한다.
-  /// 실패 코드: consent_required / rate_limited / no_coaching_data / llm_failed.
+  /// 실패 코드: consent_required / duplicate_request / no_coaching_data / llm_failed.
   Future<AiDraftResult> generateCoachingDraft({required String memberId}) {
-    return _invokeDraftFunction('generate-coaching-draft', {'memberId': memberId});
+    return _invokeDraftFunction('generate-coaching-draft', {
+      'memberId': memberId,
+    });
   }
+
   /// AI 초안 생성 Edge Function 공용 호출 헬퍼.
   ///
   /// generate-message-draft / generate-renewal-pitch 가 응답 스키마
@@ -368,15 +396,13 @@ class AiReviewRepository {
       final res = await _client.functions.invoke(functionName, body: body);
       final data = res.data;
       if (data is Map && data['ok'] == true && data['draftId'] != null) {
-        return (
-          draftId: data['draftId'] as String,
-          content: (data['content'] as String?) ?? '',
-        );
+        return AiDraftResult.fromJson(data);
       }
       // 2xx 인데 ok=false 인 비정상 응답.
       throw AiGenerationException(
         code: (data is Map ? data['code'] as String? : null) ?? 'unknown',
-        message: (data is Map ? data['message'] as String? : null) ??
+        message:
+            (data is Map ? data['message'] as String? : null) ??
             'AI 초안 생성에 실패했습니다.',
       );
     } on FunctionException catch (e) {
@@ -384,7 +410,8 @@ class AiReviewRepository {
       final d = e.details;
       throw AiGenerationException(
         code: (d is Map ? d['code'] as String? : null) ?? 'unknown',
-        message: (d is Map ? d['message'] as String? : null) ??
+        message:
+            (d is Map ? d['message'] as String? : null) ??
             'AI 초안 생성에 실패했습니다. (오류 ${e.status})',
       );
     } on AiGenerationException {
@@ -402,7 +429,7 @@ class AiReviewRepository {
 
 /// AI 초안 생성 실패 — [code] 로 폴백 UX 를 분기한다.
 class AiGenerationException implements Exception {
-  /// consent_required / rate_limited / llm_failed / unknown 등.
+  /// consent_required / duplicate_request / llm_failed / unknown 등.
   final String code;
 
   /// 사용자에게 보여줄 한국어 메시지(서버 제공).

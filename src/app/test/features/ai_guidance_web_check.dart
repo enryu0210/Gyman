@@ -1,3 +1,4 @@
+import 'ai_quota_web_check.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gyman/features/videos/video_mark_repository.dart';
 import 'package:gyman/domain/models/class_video_mark.dart';
@@ -174,10 +175,8 @@ Future<void> _reviewAndSend(
     review.generateMessageDraft(memberId: memberId, triggerType: '기타 자유 입력'),
     _blocked('bad_request'),
   );
-  final manualId = await review.generateMessageDraft(
-    memberId: memberId,
-    triggerType: 'manual',
-  );
+  final generated = await checkRepeatedDraft(coach, memberId);
+  final manualId = generated.draftId;
   final manual = (await review.listPendingMessages()).singleWhere(
     (row) => row.id == manualId,
   );
@@ -200,11 +199,11 @@ Future<void> _reviewAndSend(
       .firstOrNull;
   final reminderId =
       auto?.id ??
-      await review.generateMessageDraft(
+      (await review.generateMessageDraft(
         memberId: memberId,
         triggerType: 'pre_session',
         tone: '짧게',
-      );
+      )).draftId;
   final reminder = (await review.listPendingMessages()).singleWhere(
     (row) => row.id == reminderId,
   );
@@ -387,6 +386,15 @@ Future<void> checkAiGuidance({
     expect(content, contains('스쿼트'));
     expect(content.contains('비공개 다음 수업 메모'), sensitive);
     await _reviewAndSend(coach, member, otherMember, id, name, sensitive);
+    if (!sensitive) {
+      await checkQuotaFallback(
+        coach,
+        otherTrainer,
+        member,
+        id,
+        memo.data['noteId'] as String,
+      );
+    }
     // 이전 담당자가 관리자 겸직으로 센터 통계를 조회할 수 있어도 초안은 만들 수 없다.
     final centerId =
         (await coach

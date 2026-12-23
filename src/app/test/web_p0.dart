@@ -3,6 +3,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'features/retention_status_test.dart' as retention;
+import 'features/ai_quota_test.dart' as quota;
 import 'features/ai_guidance_test.dart' as guidance;
 import 'features/auth_redirect_test.dart' as redirect;
 import 'features/booking_availability_test.dart' as booking;
@@ -45,6 +46,7 @@ void main() {
   group('회원 인수인계', handover.main);
   group('체형 설명과 AI 메모', conditions.main);
   group('전날 안내', notice.main);
+  group('AI 공용 한도와 기본 문구', quota.main);
   group('AI 재등록과 코칭 가이드', guidance.main);
   group('동의 기록', consent.main);
   group('건강정보 동의 설정', sensitive.main);

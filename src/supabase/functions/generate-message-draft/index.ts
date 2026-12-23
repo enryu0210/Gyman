@@ -1,13 +1,13 @@
 // =====================================================================
 // generate-message-draft — AI-B 회원 안내 메시지 초안 생성 (Phase 1.9 + 1.11)
 //
-// 흐름 (모두 트레이너 JWT 컨텍스트 = RLS 적용):
+// 흐름 (회원 자료는 트레이너 JWT로만 접근):
 //   1) 인증 확인 (verify_jwt=true 기본)
 //   2) 입력 검증 (memberId, triggerType)
 //   3) 회원 조회 + AI 사용 동의(ai_consent_effective) 확인 — 거부 시 차단
 //      ※ 트레이너 기록(ai_consent) AND NOT 회원 거부(ai_consent_member_optout).
 //        회원이 거부하면 트레이너가 켜도 전송되지 않는다 (0040).
-//   4) 일일 호출 한도(비용 가드) 확인 — 초과 시 차단
+//   4) 근거 확인 후 공용 한도를 선점하고 초과 시 기본 문구 사용
 //   5) 실제 예약과 계약은 Gyman 서버에서만 확인한다.
 //   6) Gemini는 지정된 말투의 공통 마무리 문장만 작성한다.
 //   7) 회원과 일정 정보를 내부에서 결합한 뒤 검수함에 저장한다.
@@ -15,13 +15,13 @@
 // 환경변수(supabase secrets):
 //   LLM_API_KEY   : Gemini API 키 (필수)
 //   LLM_MODEL     : 모델명 (기본값은 _shared/gemini.ts에서 관리)
-//   AI_DAILY_LIMIT: 트레이너 1인 일일 성공 호출 한도 (기본 50)
 //
 // 참고: docs/develop_plan.md §4 1.9/1.11, §6, 와이어 06_ai_review.md.
 // =====================================================================
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { geminiFailureCode, geminiModel, generateDraftText, noticeKind } from "../_shared/gemini.ts";
+import { prepareDraft } from "../_shared/ai_quota.ts";
+import { geminiModel, noticeKind } from "../_shared/gemini.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -30,7 +30,6 @@ const corsHeaders = {
 };
 
 const MODEL = geminiModel(Deno.env.get("LLM_MODEL"));
-const DAILY_LIMIT = Number(Deno.env.get("AI_DAILY_LIMIT") ?? "50");
 
 // 수업 시각이나 잔여 횟수가 외부로 새지 않도록 안내 목적별 본문은 서버에서 조립한다.
 const noticeTypes = new Set([
@@ -138,31 +137,9 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  // ----- 4) 일일 호출 한도(비용 가드) -----
-  // KST 기준 오늘 시작 이후의 성공 호출 수.
+  // 전날 안내 발송 시간만 한국 시각을 기준으로 계산한다.
   const kstNow = new Date(Date.now() + 9 * 60 * 60 * 1000);
   const todayKst = kstNow.toISOString().slice(0, 10); // YYYY-MM-DD (KST)
-  const todayStartIso = new Date(`${todayKst}T00:00:00+09:00`).toISOString();
-  // trainer_id 를 명시적으로 건다 — 현재는 RLS(0017, trainer_id=auth.uid())가
-  // 암묵적으로 본인 행만 세지만, 향후 admin read 정책 등이 추가돼도 '1인 한도'가
-  // 전체 합산으로 새지 않도록 방어한다(defense in depth).
-  const { count } = await supabase
-    .from("ai_call_logs")
-    .select("*", { count: "exact", head: true })
-    .eq("trainer_id", trainer.id)
-    .eq("status", "success")
-    .gte("created_at", todayStartIso);
-  if ((count ?? 0) >= DAILY_LIMIT) {
-    await log("blocked", "rate_limited");
-    return json(
-      {
-        ok: false,
-        code: "rate_limited",
-        message: "오늘 AI 생성 한도를 초과했습니다. 내일 다시 시도하거나 수동 작성해 주세요.",
-      },
-      429,
-    );
-  }
 
   // ----- pre_session: 내일 '예정(scheduled)' 수업이 실제로 있는지 검증 -----
   // 트리거 이름만 믿고 "내일 수업 있다"는 안내를 만들면, 취소/미존재 시 거짓 안내가 됨.
@@ -234,20 +211,12 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  let draft;
-  try {
-    draft = await generateDraftText({ apiKey, model: MODEL, kind });
-  } catch (e) {
-    await log("failed", geminiFailureCode(e));
-    return json(
-      {
-        ok: false,
-        code: "llm_failed",
-        message: "AI 초안 생성에 실패했습니다. 잠시 후 다시 시도하거나 수동으로 작성해 주세요.",
-      },
-      502,
-    );
-  }
+  const draft = await prepareDraft({
+    supabase, trainerId: trainer.id, memberId: member.id, apiKey, model: MODEL, kind,
+    context: [member.name, triggerType, resolvedSessionId, sourceScheduledAt, detail],
+    log, json,
+  });
+  if (draft instanceof Response) return draft;
 
   const finalContent = [`${member.name}님,`, detail, draft.text].filter(Boolean).join(" ");
   // 발송 예정: pre_session 은 오늘 20:00(KST), 그 외는 1시간 뒤(검수 여유).
@@ -265,13 +234,14 @@ Deno.serve(async (req: Request) => {
       trigger_type: triggerType,
       content: finalContent,
       status: "draft",
-      ai_generated: true,
-      ai_original_content: finalContent,
+      ai_generated: !draft.fallback,
+      ai_original_content: draft.fallback ? null : finalContent,
       scheduled_for: scheduledFor,
     })
     .select("id")
     .single();
 
+  await draft.finish(insertErr ? null : inserted?.id ?? null);
   if (insertErr || !inserted) {
     // AI 응답을 기다리는 동안 정기 작업 또는 인수인계에서 먼저 처리했을 수 있다.
     if (triggerType === "pre_session" && insertErr?.code === "23505") {
@@ -289,6 +259,5 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  await log("success");
-  return json({ ok: true, draftId: inserted.id, content: finalContent });
+  return json({ ok: true, draftId: inserted.id, content: finalContent, fallback: draft.fallback, reused: false });
 });

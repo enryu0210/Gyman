@@ -13,7 +13,8 @@
 // =====================================================================
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { geminiFailureCode, geminiModel, generateDraftText } from "../_shared/gemini.ts";
+import { prepareDraft } from "../_shared/ai_quota.ts";
+import { geminiModel } from "../_shared/gemini.ts";
 import { conditionInKorean, localizeMemoConditions } from "./condition_text.ts";
 
 const corsHeaders = {
@@ -23,7 +24,6 @@ const corsHeaders = {
 };
 
 const MODEL = geminiModel(Deno.env.get("LLM_MODEL"));
-const DAILY_LIMIT = Number(Deno.env.get("AI_DAILY_LIMIT") ?? "50");
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -114,31 +114,6 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  // ----- 일일 한도 -----
-  const kstNow = new Date(Date.now() + 9 * 60 * 60 * 1000);
-  const todayKst = kstNow.toISOString().slice(0, 10);
-  const todayStartIso = new Date(`${todayKst}T00:00:00+09:00`).toISOString();
-  // trainer_id 를 명시적으로 건다 — 현재는 RLS(0017, trainer_id=auth.uid())가
-  // 암묵적으로 본인 행만 세지만, 향후 admin read 정책 등이 추가돼도 '1인 한도'가
-  // 전체 합산으로 새지 않도록 방어한다(generate-message-draft/-renewal-pitch 와 대칭).
-  const { count } = await supabase
-    .from("ai_call_logs")
-    .select("*", { count: "exact", head: true })
-    .eq("trainer_id", trainer.id)
-    .eq("status", "success")
-    .gte("created_at", todayStartIso);
-  if ((count ?? 0) >= DAILY_LIMIT) {
-    await log("blocked", "rate_limited");
-    return json(
-      {
-        ok: false,
-        code: "rate_limited",
-        message: "오늘 AI 생성 한도를 초과했습니다. 내일 다시 시도하거나 직접 작성해 주세요.",
-      },
-      429,
-    );
-  }
-
   // 운동 종목과 건강정보를 분리해 동의가 없거나 확인에 실패하면 자유 메모도 읽지 않는다.
   let sensitiveConsent = false;
   try {
@@ -192,20 +167,12 @@ Deno.serve(async (req: Request) => {
     return json({ ok: false, code: "llm_failed", message: "AI 키가 설정되지 않았습니다." }, 502);
   }
 
-  let draft;
-  try {
-    draft = await generateDraftText({ apiKey, model: MODEL, kind: "memo" });
-  } catch (e) {
-    await log("failed", geminiFailureCode(e));
-    return json(
-      {
-        ok: false,
-        code: "llm_failed",
-        message: "AI 메모 초안 생성에 실패했습니다. 잠시 후 다시 시도하거나 직접 작성해 주세요.",
-      },
-      502,
-    );
-  }
+  const draft = await prepareDraft({
+    supabase, trainerId: trainer.id, memberId: contract.member_id, apiKey, model: MODEL, kind: "memo",
+    context: [session.id, exerciseNames, condition, rec?.pain, rec?.next_memo],
+    log, json,
+  });
+  if (draft instanceof Response) return draft;
 
   // 모델은 회원 기록을 모르므로 확인 질문과 실제 기록을 구분해 표시한다.
   const summary = [
@@ -225,12 +192,14 @@ Deno.serve(async (req: Request) => {
       content: finalContent,
       visibility: "trainer_only",
       source: "ai_draft",
+      is_template: draft.fallback,
       uses_sensitive_data: Boolean(condition || rec?.pain?.trim() || rec?.next_memo?.trim()),
       source_session_id: session.id,
     })
     .select("id")
     .single();
 
+  await draft.finish(insertErr ? null : inserted?.id ?? null);
   if (insertErr?.code === "PT409") {
     await log("blocked", "consent_changed");
     return json({ ok: false, code: "consent_changed", message: "동의 상태가 바뀌었습니다. 초안을 다시 생성해 주세요." }, 409);
@@ -240,6 +209,5 @@ Deno.serve(async (req: Request) => {
     return json({ ok: false, code: "save_failed", message: "메모 초안 저장에 실패했습니다." }, 500);
   }
 
-  await log("success");
-  return json({ ok: true, noteId: inserted.id, content: finalContent });
+  return json({ ok: true, noteId: inserted.id, content: finalContent, fallback: draft.fallback, reused: false });
 });

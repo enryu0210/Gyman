@@ -55,6 +55,12 @@ BEGIN
     VALUES(first_id,member,morning,'pre_session',true,day_start+interval '16 hours','이전 시각',now());
     RAISE EXCEPTION '오래된 모델 응답 저장 성공';
   EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
+  BEGIN
+    INSERT INTO public.outgoing_notifications(trainer_id,target_member_id,source_session_id,trigger_type,
+       ai_generated,source_scheduled_at,content,scheduled_for)
+    VALUES(first_id,member,morning,'pre_session',false,day_start+interval '16 hours','이전 시각',now());
+    RAISE EXCEPTION '오래된 기본 문구 저장 성공';
+  EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
   PERFORM private.enqueue_member_notices(member,false);
   UPDATE public.sessions SET scheduled_at=day_start+interval '40 hours' WHERE id=morning;
   IF EXISTS(SELECT 1 FROM public.outgoing_notifications WHERE source_session_id=morning AND status='draft')

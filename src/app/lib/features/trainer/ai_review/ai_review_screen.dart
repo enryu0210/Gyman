@@ -22,6 +22,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/widgets/async_state_views.dart';
 import '../../../domain/models/enums.dart';
+import 'ai_quota.dart';
 import 'ai_review_providers.dart';
 import 'ai_review_repository.dart';
 import 'message_review_dialog.dart';
@@ -40,24 +41,40 @@ class AiReviewScreen extends ConsumerWidget {
           IconButton(
             tooltip: '새로고침',
             icon: const Icon(Icons.refresh),
-            onPressed: () => ref.invalidate(pendingMessagesProvider),
+            onPressed: () {
+              ref.invalidate(aiQuotaProvider);
+              ref.invalidate(pendingMessagesProvider);
+            },
           ),
         ],
       ),
-      body: async.when(
-        loading: () => const AppLoadingView(),
-        error: (e, _) => AppErrorView(
-          message: '검수 목록을 불러오지 못했습니다.',
-          detail: e.toString(),
-          onRetry: () => ref.invalidate(pendingMessagesProvider),
-        ),
-        data: (list) {
-          if (list.isEmpty) return const _EmptyView();
-          return RefreshIndicator(
-            onRefresh: () async => ref.invalidate(pendingMessagesProvider),
-            child: _MessageList(items: list),
-          );
-        },
+      body: Column(
+        children: [
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: AiQuotaBanner(),
+          ),
+          Expanded(
+            child: async.when(
+              loading: () => const AppLoadingView(),
+              error: (e, _) => AppErrorView(
+                message: '검수 목록을 불러오지 못했습니다.',
+                detail: e.toString(),
+                onRetry: () => ref.invalidate(pendingMessagesProvider),
+              ),
+              data: (list) {
+                if (list.isEmpty) return const _EmptyView();
+                return RefreshIndicator(
+                  onRefresh: () async {
+                    ref.invalidate(aiQuotaProvider);
+                    ref.invalidate(pendingMessagesProvider);
+                  },
+                  child: _MessageList(items: list),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -74,10 +91,12 @@ class _MessageList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // 검수 대기(draft) 가 위로, 승인 대기(approved) 가 아래로.
-    final drafts =
-        items.where((m) => m.status == NotificationStatus.draft).toList();
-    final approved =
-        items.where((m) => m.status == NotificationStatus.approved).toList();
+    final drafts = items
+        .where((m) => m.status == NotificationStatus.draft)
+        .toList();
+    final approved = items
+        .where((m) => m.status == NotificationStatus.approved)
+        .toList();
     final busy = ref.watch(messageReviewControllerProvider).isLoading;
 
     return ListView(
@@ -126,8 +145,10 @@ class _MessageList extends ConsumerWidget {
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('모두 발송'),
-        content: Text('검수 대기 ${drafts.length}건을 승인하고 회원에게 바로 발송할까요?\n'
-            '내용을 개별 확인하지 않고 발송됩니다.'),
+        content: Text(
+          '검수 대기 ${drafts.length}건을 승인하고 회원에게 바로 발송할까요?\n'
+          '내용을 개별 확인하지 않고 발송됩니다.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -143,18 +164,22 @@ class _MessageList extends ConsumerWidget {
     if (ok != true) return;
 
     if (!context.mounted) return;
-    await ref.read(messageReviewControllerProvider.notifier).approveAndSendMany(
-          drafts.map((m) => m.id).toList(growable: false),
-        );
+    await ref
+        .read(messageReviewControllerProvider.notifier)
+        .approveAndSendMany(drafts.map((m) => m.id).toList(growable: false));
     if (!context.mounted) return;
     final state = ref.read(messageReviewControllerProvider);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text(state.hasError
-            ? (state.error?.toString() ?? '일괄 발송 실패')
-            : '${drafts.length}건을 발송했습니다.'),
-      ));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            state.hasError
+                ? (state.error?.toString() ?? '일괄 발송 실패')
+                : '${drafts.length}건을 발송했습니다.',
+          ),
+        ),
+      );
   }
 }
 
@@ -169,8 +194,8 @@ class _SectionLabel extends StatelessWidget {
       child: Text(
         text,
         style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
       ),
     );
   }
@@ -204,8 +229,11 @@ class _MessageCard extends ConsumerWidget {
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
                   ),
-                  if (draft.aiGenerated)
-                    _Pill(text: 'AI', color: colors.tertiaryContainer, fg: colors.onTertiaryContainer),
+                  _Pill(
+                    text: draft.aiGenerated ? 'AI' : '기본',
+                    color: colors.tertiaryContainer,
+                    fg: colors.onTertiaryContainer,
+                  ),
                   const SizedBox(width: 6),
                   _Pill(
                     text: isApproved ? '승인됨' : '검수 대기',
@@ -221,9 +249,9 @@ class _MessageCard extends ConsumerWidget {
               const SizedBox(height: 2),
               Text(
                 '${triggerTypeLabel(draft.triggerType)} · 발송 예정 $scheduled',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
               ),
               const SizedBox(height: 8),
               Text(
@@ -237,9 +265,9 @@ class _MessageCard extends ConsumerWidget {
                 alignment: Alignment.centerRight,
                 child: Text(
                   isApproved ? '발송 →' : '검수 →',
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: colors.primary,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelMedium?.copyWith(color: colors.primary),
                 ),
               ),
             ],
@@ -300,9 +328,9 @@ class _EmptyView extends StatelessWidget {
           child: Text(
             '내일 확정된 수업의 안내는 매일 오전 9시에 준비됩니다. 검수 후 발송하면 회원이 앱에서 볼 수 있습니다.',
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
           ),
         ),
       ],

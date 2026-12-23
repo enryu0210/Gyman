@@ -46,13 +46,14 @@ Claude Code 프롬프트에서 `!` 를 앞에 붙이면 이 세션에서 바로 
 # 필수: Gemini API 키
 !cd src && npx supabase secrets set LLM_API_KEY=<gemini-api-key>
 
-# 선택: 모델/한도 (미설정 시 기본값 사용)
+# 모델을 지정하지 않으면 공통 기본값을 쓴다.
 !cd src && npx supabase secrets set LLM_MODEL=gemini-helium
-!cd src && npx supabase secrets set AI_DAILY_LIMIT=50
 
 # 현재 등록된 시크릿 목록(값은 안 보임)
 !cd src && npx supabase secrets list
 ```
+
+0072부터 [공용 한도](../../../docs/shared_ai_quota.md)를 DB에서 관리한다. 모델을 바꾸기 전에 프로젝트의 분당·일일 제한도 확인한다.
 
 기본 모델은 [Gemini Helium](https://aistudio.google.com/docs/models/gemini-helium)이다. 이미 `LLM_MODEL`이 설정된 프로젝트는 서버 설정을 우선한다. [공통 모듈](./_shared/gemini.ts)을 바꾸면 안내·메모·재등록·코칭 함수 4개를 각각 재배포한다.
 
@@ -112,7 +113,7 @@ curl -i "https://<ref>.supabase.co/functions/v1/health" \
 ### generate-message-draft 배포 & 사전 조건
 
 ```bash
-# 사전: 0017_ai_call_logs.sql 적용(SQL Editor) + LLM_API_KEY 시크릿 설정
+# 0072까지 적용하고 서버에 LLM_API_KEY를 설정한다.
 !cd src && npx supabase functions deploy generate-message-draft
 ```
 
@@ -122,8 +123,8 @@ curl -i "https://<ref>.supabase.co/functions/v1/health" \
 // 요청
 { "memberId": "<member_profiles.id>", "triggerType": "renewal_five_left", "tone": "친근하게" }
 // 성공
-{ "ok": true, "draftId": "...", "content": "..." }
-// 실패(앱은 수동 입력으로 폴백) — code: consent_required | rate_limited | llm_failed ...
+{ "ok": true, "draftId": "...", "content": "...", "fallback": false, "reused": false }
+// 한도 소진 시 fallback이 true다. 처리 중인 동일 요청은 duplicate_request로 안내한다.
 { "ok": false, "code": "llm_failed", "message": "..." }
 ```
 

@@ -22,6 +22,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'ai_quota.dart';
 import 'ai_review_providers.dart';
 import 'ai_review_repository.dart';
 
@@ -66,6 +67,7 @@ class _RenewalPitchDialogState extends ConsumerState<_RenewalPitchDialog> {
 
   /// 생성된 초안 id. null 이면 아직 생성 전(1단계).
   String? _draftId;
+  String? _sourceNotice;
 
   /// 생성 직후 원본 — 트레이너가 수정했는지 판별용.
   String _originalContent = '';
@@ -96,15 +98,19 @@ class _RenewalPitchDialogState extends ConsumerState<_RenewalPitchDialog> {
       _error = null;
     });
     try {
-      final result =
-          await ref.read(aiReviewRepositoryProvider).generateRenewalPitch(
-                memberId: widget.memberId,
-                contractId: widget.contractId,
-              );
+      final result = await ref
+          .read(aiReviewRepositoryProvider)
+          .generateRenewalPitch(
+            memberId: widget.memberId,
+            contractId: widget.contractId,
+          );
       if (!mounted) return;
       ref.invalidate(pendingMessagesProvider);
       setState(() {
         _draftId = result.draftId;
+        if (result.fallback || result.reused) {
+          _sourceNotice = result.feedback('');
+        }
         _originalContent = result.content;
         _contentCtrl.text = result.content;
       });
@@ -114,10 +120,17 @@ class _RenewalPitchDialogState extends ConsumerState<_RenewalPitchDialog> {
     } catch (e) {
       // 예상 못한 오류도 앱이 멈추지 않게 흡수.
       if (!mounted) return;
-      setState(() => _error =
-          AiGenerationException(code: 'unknown', message: e.toString()));
+      setState(
+        () => _error = AiGenerationException(
+          code: 'unknown',
+          message: e.toString(),
+        ),
+      );
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        ref.invalidate(aiQuotaProvider);
+        setState(() => _busy = false);
+      }
     }
   }
 
@@ -146,18 +159,24 @@ class _RenewalPitchDialogState extends ConsumerState<_RenewalPitchDialog> {
       ref.invalidate(pendingMessagesProvider);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(
-          content: Text(send ? '재등록 유도 멘트를 회원에게 발송했습니다.' : 'AI 검수함에 보관했습니다.'),
-        ));
+        ..showSnackBar(
+          SnackBar(
+            content: Text(send ? '재등록 유도 멘트를 회원에게 발송했습니다.' : 'AI 검수함에 보관했습니다.'),
+          ),
+        );
       Navigator.of(context).pop(send);
     } on ReviewChanged catch (error) {
       if (!mounted) return;
       ref.invalidate(pendingMessagesProvider);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
       Navigator.of(context).pop(false);
     } catch (_) {
       if (mounted) {
-        setState(() => _reviewError = '처리 결과를 확인하지 못했습니다. 검수함을 확인한 후 다시 시도해 주세요.');
+        setState(
+          () => _reviewError = '처리 결과를 확인하지 못했습니다. 검수함을 확인한 후 다시 시도해 주세요.',
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -176,7 +195,9 @@ class _RenewalPitchDialogState extends ConsumerState<_RenewalPitchDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: _generated ? _reviewChildren(colors) : _introChildren(colors),
+            children: _generated
+                ? _reviewChildren(colors)
+                : _introChildren(colors),
           ),
         ),
       ),
@@ -188,12 +209,13 @@ class _RenewalPitchDialogState extends ConsumerState<_RenewalPitchDialog> {
   // ----- 1단계 본문/버튼 -----
   List<Widget> _introChildren(ColorScheme colors) {
     return [
+      const AiQuotaBanner(),
       Text(
         '${widget.memberName} 회원의 수업 참여와 운동 기록을 바탕으로 재등록 멘트 초안을 만듭니다. '
         'AI에는 공통 문구만 요청합니다. 인바디는 동의한 경우에만 Gyman 서버에서 비교 가능한 기록이 있는지 확인합니다.',
-        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: colors.onSurfaceVariant,
-            ),
+        style: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
       ),
       if (_error != null) ...[
         const SizedBox(height: 12),
@@ -212,7 +234,13 @@ class _RenewalPitchDialogState extends ConsumerState<_RenewalPitchDialog> {
         onPressed: _busy ? null : _generate,
         child: _busy
             ? const _BtnSpinner()
-            : Text(_error == null ? '분석하고 생성' : '다시 시도'),
+            : Text(
+                useBasicDraft(ref)
+                    ? '기본 문구로 생성'
+                    : _error == null
+                    ? '분석하고 생성'
+                    : '다시 시도',
+              ),
       ),
     ];
   }
@@ -220,6 +248,7 @@ class _RenewalPitchDialogState extends ConsumerState<_RenewalPitchDialog> {
   // ----- 2단계 본문/버튼 -----
   List<Widget> _reviewChildren(ColorScheme colors) {
     return [
+      if (_sourceNotice != null) Text(_sourceNotice!),
       TextField(
         controller: _contentCtrl,
         enabled: !_busy,
@@ -335,16 +364,16 @@ class _ErrorBox extends StatelessWidget {
                 Text(
                   error.message,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colors.onErrorContainer,
-                      ),
+                    color: colors.onErrorContainer,
+                  ),
                 ),
                 if (hint != null) ...[
                   const SizedBox(height: 4),
                   Text(
                     hint,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: colors.onErrorContainer,
-                        ),
+                      color: colors.onErrorContainer,
+                    ),
                   ),
                 ],
               ],

@@ -6,25 +6,26 @@
 // outgoing_notifications 에 trigger_type='renewal_pitch', status='draft' 로 쌓이고,
 // 기존 AI 검수 허브(1.9) → 승인 → markSent 게이트를 그대로 통과해야 회원에게 간다.
 //
-// 흐름(모두 트레이너 JWT 컨텍스트 = RLS 적용):
+// 흐름(회원 자료는 트레이너 JWT로만 접근):
 //   1) 인증 확인 (verify_jwt=true 기본)
 //   2) 입력 검증 (memberId, contractId?)
 //   3) 회원 조회 + AI 사용 동의(ai_consent_effective) 확인 — 거부 시 차단
 //      ※ 트레이너 기록(ai_consent) AND NOT 회원 거부(ai_consent_member_optout).
 //        회원이 거부하면 트레이너가 켜도 전송되지 않는다 (0040).
-//   4) 일일 호출 한도(비용 가드) 확인 — 초과 시 차단
+//   4) 근거 확인 후 공용 한도를 선점하고 초과 시 기본 문구 사용
 //   5) 진척 근거 수집: 계약 현황(v_contract_status) + 종목별 중량 향상 + 인바디 변화
 //   6) 근거가 하나도 없으면 차단(no_progress_data) — "성장"을 지어내지 않기 위함
 //   7) Gemini에는 공통 재등록 권유 문장만 요청한다.
 //   8) 이름과 성과는 서버에서 결합해 트레이너 검수함에만 저장한다.
 //
-// 환경변수(supabase secrets): LLM_API_KEY(필수) / LLM_MODEL / AI_DAILY_LIMIT.
+// 환경변수(supabase secrets): LLM_API_KEY(필수) / LLM_MODEL.
 // 모델 선택과 응답 처리는 다른 초안 함수와 공유한다.
 // 참고: docs/develop_plan.md §4 1.7/1.9/1.11, 와이어 06_ai_review.md.
 // =====================================================================
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { geminiFailureCode, geminiModel, generateDraftText } from "../_shared/gemini.ts";
+import { prepareDraft } from "../_shared/ai_quota.ts";
+import { geminiModel } from "../_shared/gemini.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -33,7 +34,6 @@ const corsHeaders = {
 };
 
 const MODEL = geminiModel(Deno.env.get("LLM_MODEL"));
-const DAILY_LIMIT = Number(Deno.env.get("AI_DAILY_LIMIT") ?? "50");
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -129,30 +129,6 @@ Deno.serve(async (req: Request) => {
         message: "회원이 AI 사용에 동의하지 않았습니다. 멘트를 직접 작성해 주세요.",
       },
       403,
-    );
-  }
-
-  // ----- 4) 일일 호출 한도(비용 가드) -----
-  // KST 기준 오늘 시작 이후의 성공 호출 수. trainer_id 를 명시적으로 걸어
-  // '1인 한도'가 전체 합산으로 새지 않게 방어(defense in depth).
-  const kstNow = new Date(Date.now() + 9 * 60 * 60 * 1000);
-  const todayKst = kstNow.toISOString().slice(0, 10);
-  const todayStartIso = new Date(`${todayKst}T00:00:00+09:00`).toISOString();
-  const { count } = await supabase
-    .from("ai_call_logs")
-    .select("*", { count: "exact", head: true })
-    .eq("trainer_id", trainer.id)
-    .eq("status", "success")
-    .gte("created_at", todayStartIso);
-  if ((count ?? 0) >= DAILY_LIMIT) {
-    await log("blocked", "rate_limited");
-    return json(
-      {
-        ok: false,
-        code: "rate_limited",
-        message: "오늘 AI 생성 한도를 초과했습니다. 내일 다시 시도하거나 직접 작성해 주세요.",
-      },
-      429,
     );
   }
 
@@ -281,20 +257,12 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  let draft;
-  try {
-    draft = await generateDraftText({ apiKey, model: MODEL, kind: "renewal" });
-  } catch (e) {
-    await log("failed", geminiFailureCode(e));
-    return json(
-      {
-        ok: false,
-        code: "llm_failed",
-        message: "AI 멘트 생성에 실패했습니다. 잠시 후 다시 시도하거나 직접 작성해 주세요.",
-      },
-      502,
-    );
-  }
+  const draft = await prepareDraft({
+    supabase, trainerId: trainer.id, memberId: member.id, apiKey, model: MODEL, kind: "renewal",
+    context: [member.name, status.contract_id, status.remaining_sessions, improvement, attended, comparable],
+    log, json,
+  });
+  if (draft instanceof Response) return draft;
 
   const facts: string[] = [];
   if (improvement) {
@@ -319,14 +287,15 @@ Deno.serve(async (req: Request) => {
       trigger_type: "renewal_pitch",
       content: finalContent,
       status: "draft",
-      ai_generated: true,
+      ai_generated: !draft.fallback,
       uses_sensitive_data: comparable,
-      ai_original_content: finalContent,
+      ai_original_content: draft.fallback ? null : finalContent,
       scheduled_for: scheduledFor,
     })
     .select("id")
     .single();
 
+  await draft.finish(insertErr ? null : inserted?.id ?? null);
   if (insertErr?.code === "PT409") {
     await log("blocked", "consent_changed");
     return json({ ok: false, code: "consent_changed", message: "동의 상태가 바뀌었습니다. 초안을 다시 생성해 주세요." }, 409);
@@ -339,6 +308,5 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  await log("success");
-  return json({ ok: true, draftId: inserted.id, content: finalContent });
+  return json({ ok: true, draftId: inserted.id, content: finalContent, fallback: draft.fallback, reused: false });
 });

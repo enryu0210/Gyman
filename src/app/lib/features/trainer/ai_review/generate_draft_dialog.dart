@@ -16,17 +16,18 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'ai_quota.dart';
 import 'ai_review_providers.dart';
 import 'ai_review_repository.dart';
 
-/// 생성 다이얼로그 호출. 생성 성공 시 true.
-Future<bool?> showGenerateDraftDialog(
+/// 생성 다이얼로그 호출. 생성한 초안 또는 직전에 만든 초안을 반환한다.
+Future<AiDraftResult?> showGenerateDraftDialog(
   BuildContext context, {
   required String memberId,
   required String memberName,
   String defaultTrigger = 'manual',
 }) {
-  return showDialog<bool>(
+  return showDialog<AiDraftResult>(
     context: context,
     builder: (_) => _GenerateDraftDialog(
       memberId: memberId,
@@ -71,20 +72,23 @@ class _GenerateDraftDialogState extends ConsumerState<_GenerateDraftDialog> {
   AiGenerationException? _error;
 
   Future<void> _generate() async {
+    if (_busy) return;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await ref.read(aiReviewRepositoryProvider).generateMessageDraft(
+      final result = await ref
+          .read(aiReviewRepositoryProvider)
+          .generateMessageDraft(
             memberId: widget.memberId,
             triggerType: _trigger,
             tone: _tone,
           );
       // 검수 큐/배지 갱신.
-      ref.invalidate(pendingMessagesProvider);
       if (!mounted) return;
-      Navigator.of(context).pop(true);
+      ref.invalidate(pendingMessagesProvider);
+      Navigator.of(context).pop(result);
     } on AiGenerationException catch (e) {
       if (!mounted) return;
       if (e.code == 'notice_exists') ref.invalidate(pendingMessagesProvider);
@@ -92,10 +96,17 @@ class _GenerateDraftDialogState extends ConsumerState<_GenerateDraftDialog> {
     } catch (e) {
       // 예상 못한 오류도 앱이 멈추지 않게 흡수.
       if (!mounted) return;
-      setState(() => _error =
-          AiGenerationException(code: 'unknown', message: e.toString()));
+      setState(
+        () => _error = AiGenerationException(
+          code: 'unknown',
+          message: e.toString(),
+        ),
+      );
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        ref.invalidate(aiQuotaProvider);
+        setState(() => _busy = false);
+      }
     }
   }
 
@@ -104,6 +115,7 @@ class _GenerateDraftDialogState extends ConsumerState<_GenerateDraftDialog> {
     final colors = Theme.of(context).colorScheme;
 
     return AlertDialog(
+      scrollable: true,
       title: const Text('AI 안내 메시지 초안'),
       content: SizedBox(
         width: double.maxFinite,
@@ -114,11 +126,11 @@ class _GenerateDraftDialogState extends ConsumerState<_GenerateDraftDialog> {
             Text(
               '${widget.memberName} 회원의 정보는 외부 AI에 보내지 않습니다. AI는 공통 문구만 작성합니다. '
               '생성된 초안은 검수 큐에 쌓이고, 승인 전엔 회원에게 전송되지 않습니다.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
             ),
-            const SizedBox(height: 16),
+            const AiQuotaBanner(),
 
             // 트리거 선택 — Flutter 3.32+ 는 value → initialValue.
             DropdownButtonFormField<String>(
@@ -166,7 +178,7 @@ class _GenerateDraftDialogState extends ConsumerState<_GenerateDraftDialog> {
       ),
       actions: [
         TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+          onPressed: _busy ? null : () => Navigator.of(context).pop(),
           child: const Text('닫기'),
         ),
         FilledButton(
@@ -177,7 +189,13 @@ class _GenerateDraftDialogState extends ConsumerState<_GenerateDraftDialog> {
                   height: 18,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : Text(_error == null ? '생성' : '다시 시도'),
+              : Text(
+                  useBasicDraft(ref)
+                      ? '기본 문구로 생성'
+                      : _error == null
+                      ? '생성'
+                      : '다시 시도',
+                ),
         ),
       ],
     );
@@ -222,16 +240,16 @@ class _ErrorBox extends StatelessWidget {
                 Text(
                   error.message,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colors.onErrorContainer,
-                      ),
+                    color: colors.onErrorContainer,
+                  ),
                 ),
                 if (hint != null) ...[
                   const SizedBox(height: 4),
                   Text(
                     hint,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: colors.onErrorContainer,
-                        ),
+                      color: colors.onErrorContainer,
+                    ),
                   ),
                 ],
               ],

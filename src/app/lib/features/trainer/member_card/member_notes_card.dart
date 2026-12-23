@@ -17,6 +17,7 @@ import 'package:intl/intl.dart';
 
 import '../../../domain/models/enums.dart';
 import '../ai_review/ai_review_repository.dart' show AiGenerationException;
+import '../ai_review/ai_quota.dart';
 import 'member_note_providers.dart';
 import 'member_note_repository.dart';
 
@@ -47,18 +48,24 @@ class MemberNotesCard extends ConsumerWidget {
                 Icon(Icons.lock_outline, size: 18, color: colors.primary),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text('트레이너 전용 메모',
-                      style: Theme.of(context).textTheme.titleMedium),
+                  child: Text(
+                    '트레이너 전용 메모',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
                 Tooltip(
                   message: '회원에게는 보이지 않습니다',
-                  child: Icon(Icons.visibility_off_outlined,
-                      size: 16, color: colors.onSurfaceVariant),
+                  child: Icon(
+                    Icons.visibility_off_outlined,
+                    size: 16,
+                    color: colors.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 8),
 
+            const AiQuotaBanner(),
             // 액션
             Row(
               children: [
@@ -71,7 +78,7 @@ class MemberNotesCard extends ConsumerWidget {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.auto_awesome, size: 18),
-                  label: const Text('AI 초안 생성'),
+                  label: Text(useBasicDraft(ref) ? '기본 초안' : 'AI 초안 생성'),
                 ),
                 const SizedBox(width: 8),
                 TextButton.icon(
@@ -90,8 +97,10 @@ class MemberNotesCard extends ConsumerWidget {
               ),
               error: (e, _) => Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text('메모를 불러오지 못했습니다.\n$e',
-                    style: Theme.of(context).textTheme.bodySmall),
+                child: Text(
+                  '메모를 불러오지 못했습니다.\n$e',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
               ),
               data: (notes) {
                 if (notes.isEmpty) {
@@ -100,8 +109,8 @@ class MemberNotesCard extends ConsumerWidget {
                     child: Text(
                       '아직 메모가 없습니다. AI 초안을 생성하거나 직접 추가하세요.',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
                   );
                 }
@@ -111,11 +120,9 @@ class MemberNotesCard extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     for (final n in drafts)
-                      _DraftNoteTile(
-                          memberId: memberId, note: n),
+                      _DraftNoteTile(memberId: memberId, note: n),
                     for (final n in confirmed)
-                      _ConfirmedNoteTile(
-                          memberId: memberId, note: n),
+                      _ConfirmedNoteTile(memberId: memberId, note: n),
                   ],
                 );
               },
@@ -129,13 +136,16 @@ class MemberNotesCard extends ConsumerWidget {
   Future<void> _generate(BuildContext context, WidgetRef ref) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref
+      final result = await ref
           .read(memberNoteControllerProvider.notifier)
           .generate(memberId: memberId);
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
-            const SnackBar(content: Text('AI 메모 초안이 생성되었습니다. 검수 후 확정하세요.')));
+          SnackBar(
+            content: Text(result.feedback('AI 메모 초안이 생성되었습니다. 검수 후 확정하세요.')),
+          ),
+        );
     } on AiGenerationException catch (e) {
       // 폴백: 앱이 멈추지 않고 사유 안내.
       messenger
@@ -187,15 +197,20 @@ class _DraftNoteTile extends ConsumerWidget {
             children: [
               Icon(Icons.auto_awesome, size: 14, color: colors.tertiary),
               const SizedBox(width: 6),
-              Text('AI 초안 — 검수 필요',
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: colors.tertiary,
-                        fontWeight: FontWeight.w700,
-                      )),
+              Text(
+                note.isTemplate ? '기본 문구 · 검수 필요' : 'AI 초안 — 검수 필요',
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: colors.tertiary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 6),
-          Text(note.displayContent, style: Theme.of(context).textTheme.bodyMedium),
+          Text(
+            note.displayContent,
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
           const SizedBox(height: 4),
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
@@ -207,11 +222,17 @@ class _DraftNoteTile extends ConsumerWidget {
               ),
               TextButton(
                 onPressed: () async {
-                  final edited = await showNoteEditDialog(context,
-                      title: '메모 수정', initial: note.displayContent);
+                  final edited = await showNoteEditDialog(
+                    context,
+                    title: '메모 수정',
+                    initial: note.displayContent,
+                  );
                   if (edited == null || !context.mounted) return;
                   await controller.editContent(
-                      id: note.id, memberId: memberId, content: edited.trim());
+                    id: note.id,
+                    memberId: memberId,
+                    content: edited.trim(),
+                  );
                 },
                 child: const Text('수정'),
               ),
@@ -248,35 +269,54 @@ class _ConfirmedNoteTile extends ConsumerWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.sticky_note_2_outlined,
-              size: 16, color: colors.onSurfaceVariant),
+          Icon(
+            Icons.sticky_note_2_outlined,
+            size: 16,
+            color: colors.onSurfaceVariant,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(note.displayContent,
-                    style: Theme.of(context).textTheme.bodyMedium),
+                Text(
+                  note.displayContent,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
                 const SizedBox(height: 2),
                 Text(
-                  '${note.source == NoteSource.aiConfirmed ? 'AI 확정' : '직접 작성'}'
+                  '${note.isTemplate
+                      ? '기본 문구 확정'
+                      : note.source == NoteSource.aiConfirmed
+                      ? 'AI 확정'
+                      : '직접 작성'}'
                   ' · ${dateFmt.format(note.createdAt)}',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
+                    color: colors.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
           ),
           PopupMenuButton<String>(
-            icon: Icon(Icons.more_vert, size: 18, color: colors.onSurfaceVariant),
+            icon: Icon(
+              Icons.more_vert,
+              size: 18,
+              color: colors.onSurfaceVariant,
+            ),
             onSelected: (v) async {
               if (v == 'edit') {
-                final edited = await showNoteEditDialog(context,
-                    title: '메모 수정', initial: note.displayContent);
+                final edited = await showNoteEditDialog(
+                  context,
+                  title: '메모 수정',
+                  initial: note.displayContent,
+                );
                 if (edited == null || !context.mounted) return;
                 await controller.editContent(
-                    id: note.id, memberId: memberId, content: edited.trim());
+                  id: note.id,
+                  memberId: memberId,
+                  content: edited.trim(),
+                );
               } else if (v == 'delete') {
                 await controller.delete(id: note.id, memberId: memberId);
               }
@@ -332,8 +372,9 @@ class _NoteEditDialog extends StatefulWidget {
 }
 
 class _NoteEditDialogState extends State<_NoteEditDialog> {
-  late final TextEditingController _ctrl =
-      TextEditingController(text: widget.initial ?? '');
+  late final TextEditingController _ctrl = TextEditingController(
+    text: widget.initial ?? '',
+  );
 
   @override
   void dispose() {

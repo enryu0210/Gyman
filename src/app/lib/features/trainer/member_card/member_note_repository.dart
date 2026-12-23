@@ -13,7 +13,8 @@ library;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../domain/models/enums.dart';
-import '../ai_review/ai_review_repository.dart' show AiGenerationException;
+import '../ai_review/ai_review_repository.dart'
+    show AiGenerationException, AiDraftResult;
 import 'memo_condition_text.dart';
 
 // =====================================================================
@@ -53,6 +54,7 @@ class MemberNote {
   final String memberId;
   final String content;
   final NoteSource source;
+  final bool isTemplate;
   final String? sourceSessionId;
   final DateTime? confirmedAt;
   final DateTime createdAt;
@@ -62,6 +64,7 @@ class MemberNote {
     required this.memberId,
     required this.content,
     required this.source,
+    this.isTemplate = false,
     required this.sourceSessionId,
     required this.confirmedAt,
     required this.createdAt,
@@ -94,6 +97,7 @@ class MemberNoteRepository {
       id: r['id'] as String,
       memberId: r['member_id'] as String,
       content: r['content'] as String,
+      isTemplate: r['is_template'] == true,
       source: _sourceFromDb(r['source'] as String),
       sourceSessionId: r['source_session_id'] as String?,
       confirmedAt: r['confirmed_at'] == null
@@ -109,7 +113,8 @@ class MemberNoteRepository {
     final rows = await _client
         .from(_table)
         .select(
-            'id, member_id, content, source, source_session_id, confirmed_at, created_at')
+          'id, member_id, content, source, is_template, source_session_id, confirmed_at, created_at',
+        )
         .eq('member_id', memberId)
         .order('created_at', ascending: false);
     return (rows as List)
@@ -121,7 +126,7 @@ class MemberNoteRepository {
   /// AI 메모 초안 생성 — generate-memo-draft Edge Function 호출.
   /// [sessionId] 미지정 시 서버가 회원의 최근 done 수업을 기반으로 생성.
   /// 실패는 [AiGenerationException](code)으로 던짐(consent/rate/llm/no_session).
-  Future<String> generateMemoDraft({
+  Future<AiDraftResult> generateMemoDraft({
     required String memberId,
     String? sessionId,
   }) async {
@@ -132,18 +137,20 @@ class MemberNoteRepository {
       );
       final data = res.data;
       if (data is Map && data['ok'] == true && data['noteId'] != null) {
-        return data['noteId'] as String;
+        return AiDraftResult.fromJson(data);
       }
       throw AiGenerationException(
         code: (data is Map ? data['code'] as String? : null) ?? 'unknown',
-        message: (data is Map ? data['message'] as String? : null) ??
+        message:
+            (data is Map ? data['message'] as String? : null) ??
             'AI 메모 초안 생성에 실패했습니다.',
       );
     } on FunctionException catch (e) {
       final d = e.details;
       throw AiGenerationException(
         code: (d is Map ? d['code'] as String? : null) ?? 'unknown',
-        message: (d is Map ? d['message'] as String? : null) ??
+        message:
+            (d is Map ? d['message'] as String? : null) ??
             'AI 메모 초안 생성에 실패했습니다. (오류 ${e.status})',
       );
     } on AiGenerationException {
@@ -159,14 +166,20 @@ class MemberNoteRepository {
 
   /// 초안 확정 — source='ai_confirmed', confirmed_at=now.
   Future<void> confirm(String id) async {
-    await _client.from(_table).update({
-      'source': _sourceToDb(NoteSource.aiConfirmed),
-      'confirmed_at': DateTime.now().toIso8601String(),
-    }).eq('id', id);
+    await _client
+        .from(_table)
+        .update({
+          'source': _sourceToDb(NoteSource.aiConfirmed),
+          'confirmed_at': DateTime.now().toIso8601String(),
+        })
+        .eq('id', id);
   }
 
   /// 내용 수정. source 는 유지(초안이면 초안 그대로 — 재검수).
-  Future<void> editContent({required String id, required String content}) async {
+  Future<void> editContent({
+    required String id,
+    required String content,
+  }) async {
     await _client.from(_table).update({'content': content}).eq('id', id);
   }
 

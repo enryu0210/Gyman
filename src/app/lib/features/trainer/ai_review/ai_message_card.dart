@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'generate_draft_dialog.dart';
+import 'ai_quota.dart';
 import 'ai_review_providers.dart';
 import 'ai_review_repository.dart';
 
@@ -44,7 +45,11 @@ class _AiMessageCardState extends ConsumerState<AiMessageCard> {
           children: [
             Row(
               children: [
-                Icon(Icons.auto_awesome_outlined, size: 18, color: colors.primary),
+                Icon(
+                  Icons.auto_awesome_outlined,
+                  size: 18,
+                  color: colors.primary,
+                ),
                 const SizedBox(width: 8),
                 Text(
                   'AI 안내 메시지',
@@ -56,16 +61,16 @@ class _AiMessageCardState extends ConsumerState<AiMessageCard> {
             Text(
               'AI가 쓴 공통 문구에 Gyman 서버가 회원별 기록을 더합니다. '
               '검수 후 발송하면 회원에게 표시됩니다.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
             ),
-            const SizedBox(height: 12),
+            const AiQuotaBanner(),
             Align(
               alignment: Alignment.centerLeft,
               child: FilledButton.tonalIcon(
                 icon: const Icon(Icons.auto_awesome, size: 18),
-                label: const Text('AI 초안 생성'),
+                label: Text(useBasicDraft(ref) ? '기본 안내 초안' : 'AI 초안 생성'),
                 onPressed: () => _onGenerate(context),
               ),
             ),
@@ -76,11 +81,12 @@ class _AiMessageCardState extends ConsumerState<AiMessageCard> {
                 onPressed: _generatingCoaching ? null : _onGenerateCoaching,
                 icon: _generatingCoaching
                     ? const SizedBox(
-                        width: 18, height: 18,
+                        width: 18,
+                        height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.fitness_center, size: 18),
-                label: const Text('AI 코칭 가이드'),
+                label: Text(useBasicDraft(ref) ? '기본 코칭 가이드' : 'AI 코칭 가이드'),
               ),
             ),
           ],
@@ -94,20 +100,22 @@ class _AiMessageCardState extends ConsumerState<AiMessageCard> {
     if (_generatingCoaching) return;
     setState(() => _generatingCoaching = true);
     try {
-      await ref.read(aiReviewRepositoryProvider).generateCoachingDraft(
-            memberId: widget.memberId,
-          );
+      final result = await ref
+          .read(aiReviewRepositoryProvider)
+          .generateCoachingDraft(memberId: widget.memberId);
       if (!mounted) return;
       ref.invalidate(pendingMessagesProvider);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(
-          content: const Text('AI 코칭 가이드가 검수 큐에 추가되었습니다.'),
-          action: SnackBarAction(
-            label: 'AI 검수',
-            onPressed: () => context.push('/trainer/ai-review'),
+        ..showSnackBar(
+          SnackBar(
+            content: Text(result.feedback('AI 코칭 가이드가 검수 큐에 추가되었습니다.')),
+            action: SnackBarAction(
+              label: 'AI 검수',
+              onPressed: () => context.push('/trainer/ai-review'),
+            ),
           ),
-        ));
+        );
     } on AiGenerationException catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -121,7 +129,10 @@ class _AiMessageCardState extends ConsumerState<AiMessageCard> {
       );
     } finally {
       // 화면을 나간 뒤 비동기 응답이 도착해도 폐기된 상태를 수정하지 않는다.
-      if (mounted) setState(() => _generatingCoaching = false);
+      if (mounted) {
+        ref.invalidate(aiQuotaProvider);
+        setState(() => _generatingCoaching = false);
+      }
     }
   }
 
@@ -131,12 +142,12 @@ class _AiMessageCardState extends ConsumerState<AiMessageCard> {
       memberId: widget.memberId,
       memberName: widget.memberName,
     );
-    if (created != true || !context.mounted) return;
+    if (created == null || !context.mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: const Text('AI 초안이 검수 큐에 추가되었습니다.'),
+          content: Text(created.feedback('AI 초안이 검수 큐에 추가되었습니다.')),
           action: SnackBarAction(
             label: 'AI 검수',
             onPressed: () => context.push('/trainer/ai-review'),

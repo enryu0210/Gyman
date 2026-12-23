@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { geminiFailureCode, geminiModel, generateDraftText, noticeKind } from "../functions/_shared/gemini.ts";
+import { GeminiLimit, geminiFailureCode, geminiModel, generateDraftText, noticeKind } from "../functions/_shared/gemini.ts";
 
 const request = {
   apiKey: "local-test-only",
@@ -92,6 +92,20 @@ test("무료 한도 오류는 한 번만 요청하고 원문을 기록하지 않
     new Response("오류에 포함된 비공개 정보", { status: 429 }));
   await assert.rejects(generateDraftText(request), { message: "gemini_http_429" });
   assert.equal(calls.mock.callCount(), 1);
+});
+
+test("429에 일일 한도 표시가 있을 때만 자정까지 기본 문구를 사용한다", async (t) => {
+  for (const [quotaId, period] of [
+    ["GenerateRequestsPerDayPerProjectPerModel-FreeTier", "daily"],
+    ["GenerateRequestsPerMinutePerProjectPerModel-FreeTier", "temporary"],
+  ]) {
+    const calls = t.mock.method(globalThis, "fetch", async () =>
+      Response.json({error: {details: [{ violations: [{quotaId}] }] }}, {status: 429}));
+    await assert.rejects(generateDraftText(request),
+      (e) => e instanceof GeminiLimit && e.period === period);
+    assert.equal(calls.mock.callCount(), 1);
+    calls.mock.restore();
+  }
 });
 
 test("통신 오류와 잘못된 응답에도 외부 예외 원문을 남기지 않는다", async (t) => {

@@ -37,6 +37,10 @@ globalThis.fetch = async (input, init) => {
     // 거절한 원문이나 회원 자료는 오류 로그에도 기록하지 않는다.
     return new Response("승인되지 않은 AI 입력", { status: 422 });
   }
+  // 격식체 요청으로 실제 한도를 소모하지 않고 제공자의 일일 제한을 재현한다.
+  if (prompt === "문의가 있으면 알려 달라는 정중한 안내 문장을 작성하세요.") {
+    return Response.json({ error: { details: [{ violations: [{ quotaId: "GenerateRequestsPerDayPerProjectPerModel-FreeTier" }] }] } }, { status: 429 });
+  }
   const parts = [{ thought: true, text: "검수용 추론 조각" }, { text }];
   return Response.json({ candidates: [{ finishReason: "STOP", content: { parts } }] });
 };

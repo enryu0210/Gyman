@@ -34,7 +34,7 @@ class _Guidance extends Fake implements AiReviewRepository {
         message: 'AI 사용에 동의하지 않았습니다.',
       );
     }
-    return (draftId: 'draft', content: '재등록 초안');
+    return const AiDraftResult(draftId: 'draft', content: '재등록 초안');
   }
 
   @override
@@ -199,7 +199,9 @@ void main() {
     await tester.pump();
     await tester.tap(button);
     expect(repo.coachingCalls, 1);
-    repo.coaching.complete((draftId: 'guide', content: '코칭 초안'));
+    repo.coaching.complete(
+      const AiDraftResult(draftId: 'guide', content: '코칭 초안'),
+    );
     await tester.pumpAndSettle();
     expect(find.text('AI 코칭 가이드가 검수 큐에 추가되었습니다.'), findsOneWidget);
     expect(repo.sent, isEmpty);

@@ -20,7 +20,7 @@ const prompts = Object.freeze({
   coaching: "동작을 연습할 때 트레이너와 함께 자세를 확인하자는 격려 문장을 작성하세요. 진단이나 교정 효과를 단정하지 마세요.",
 });
 
-type DraftKind = keyof typeof prompts;
+export type DraftKind = keyof typeof prompts;
 
 interface DraftRequest {
   apiKey: string;
@@ -42,6 +42,15 @@ export function noticeKind(tone: unknown): DraftKind | null {
 interface TextPart {
   text?: string;
   thought?: boolean;
+}
+
+// 오류 본문은 보관하지 않고 제공자가 일일 한도를 명시했는지만 확인한다.
+export class GeminiLimit extends Error {
+  readonly period: "daily" | "temporary";
+  constructor(period: "daily" | "temporary") {
+    super("gemini_http_429");
+    this.period = period;
+  }
 }
 
 export async function generateDraftText(
@@ -72,6 +81,15 @@ export async function generateDraftText(
     // 호출 로그에 인증 정보나 입력 문구가 남지 않도록 외부 예외를 그대로 전달하지 않는다.
     throw new Error("gemini_network_failed");
   });
+  if (response.status === 429) {
+    const details = (await response.json().catch(() => null))?.error?.details;
+    const daily = Array.isArray(details) && details.some((detail) =>
+      Array.isArray(detail?.violations) && detail.violations.some(
+        (v: { quotaId?: string }) => typeof v?.quotaId === "string" && /perDay/i.test(v.quotaId)
+      )
+    );
+    throw new GeminiLimit(daily ? "daily" : "temporary");
+  }
   if (!response.ok) {
     // 한도를 다 써도 다른 모델로 자동 전환하거나 반복 요청하지 않는다.
     throw new Error(`gemini_http_${response.status}`);

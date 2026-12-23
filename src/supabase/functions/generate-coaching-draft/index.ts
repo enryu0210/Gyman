@@ -1,6 +1,7 @@
 // 기존 생성 함수와 인증·검수 골격을 맞춰 미검수 회원 노출을 방지한다.
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { geminiFailureCode, geminiModel, generateDraftText } from "../_shared/gemini.ts";
+import { prepareDraft } from "../_shared/ai_quota.ts";
+import { geminiModel } from "../_shared/gemini.ts";
 import {
   buildCoachingGuide,
   type CoachingInput,
@@ -14,7 +15,6 @@ const corsHeaders = {
 };
 
 const MODEL = geminiModel(Deno.env.get("LLM_MODEL"));
-const DAILY_LIMIT = Number(Deno.env.get("AI_DAILY_LIMIT") ?? "50");
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -102,31 +102,6 @@ Deno.serve(async (req: Request) => {
           "회원이 AI 사용에 동의하지 않았습니다. 멘트를 직접 작성해 주세요.",
       },
       403,
-    );
-  }
-
-  // ----- 4) 일일 호출 한도(비용 가드) -----
-  // KST 기준 오늘 시작 이후의 성공 호출 수. trainer_id 를 명시적으로 걸어
-  // '1인 한도'가 전체 합산으로 새지 않게 방어(defense in depth).
-  const kstNow = new Date(Date.now() + 9 * 60 * 60 * 1000);
-  const todayKst = kstNow.toISOString().slice(0, 10);
-  const todayStartIso = new Date(`${todayKst}T00:00:00+09:00`).toISOString();
-  const { count } = await supabase
-    .from("ai_call_logs")
-    .select("*", { count: "exact", head: true })
-    .eq("trainer_id", trainer.id)
-    .eq("status", "success")
-    .gte("created_at", todayStartIso);
-  if ((count ?? 0) >= DAILY_LIMIT) {
-    await log("blocked", "rate_limited");
-    return json(
-      {
-        ok: false,
-        code: "rate_limited",
-        message:
-          "오늘 AI 생성 한도를 초과했습니다. 내일 다시 시도하거나 직접 작성해 주세요.",
-      },
-      429,
     );
   }
 
@@ -236,21 +211,12 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  let draft;
-  try {
-    draft = await generateDraftText({ apiKey, model: MODEL, kind: "coaching" });
-  } catch (e) {
-    await log("failed", geminiFailureCode(e));
-    return json(
-      {
-        ok: false,
-        code: "llm_failed",
-        message:
-          "AI 멘트 생성에 실패했습니다. 잠시 후 다시 시도하거나 직접 작성해 주세요.",
-      },
-      502,
-    );
-  }
+  const draft = await prepareDraft({
+    supabase, trainerId: trainer.id, memberId: member.id, apiKey, model: MODEL, kind: "coaching",
+    context: input,
+    log, json,
+  });
+  if (draft instanceof Response) return draft;
 
   // 회원에게 공개할 근거는 외부 응답을 받은 뒤에만 더한다.
   const finalContent = buildCoachingGuide(input, draft.text);
@@ -268,14 +234,15 @@ Deno.serve(async (req: Request) => {
       trigger_type: "coaching_guide",
       content: finalContent,
       status: "draft",
-      ai_generated: true,
+      ai_generated: !draft.fallback,
       uses_sensitive_data: constraints.length > 0 || marks.length > 0,
-      ai_original_content: finalContent,
+      ai_original_content: draft.fallback ? null : finalContent,
       scheduled_for: scheduledFor,
     })
     .select("id")
     .single();
 
+  await draft.finish(insertErr ? null : inserted?.id ?? null);
   if (insertErr?.code === "PT409") {
     await log("blocked", "consent_changed");
     return json({ ok: false, code: "consent_changed", message: "동의 상태가 바뀌었습니다. 초안을 다시 생성해 주세요." }, 409);
@@ -288,6 +255,5 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  await log("success");
-  return json({ ok: true, draftId: inserted.id, content: finalContent });
+  return json({ ok: true, draftId: inserted.id, content: finalContent, fallback: draft.fallback, reused: false });
 });

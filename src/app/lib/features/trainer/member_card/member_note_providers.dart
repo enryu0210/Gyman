@@ -11,6 +11,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/supabase/supabase_client.dart';
 import '../../auth/auth_providers.dart';
+import '../ai_review/ai_review_repository.dart';
+import '../ai_review/ai_quota.dart';
 import 'member_note_repository.dart';
 
 final memberNoteRepositoryProvider = Provider<MemberNoteRepository>((ref) {
@@ -19,8 +21,10 @@ final memberNoteRepositoryProvider = Provider<MemberNoteRepository>((ref) {
 });
 
 /// 회원 1명의 트레이너 전용 메모(초안+확정). 최신 먼저.
-final notesForMemberProvider =
-    FutureProvider.family<List<MemberNote>, String>((ref, memberId) async {
+final notesForMemberProvider = FutureProvider.family<List<MemberNote>, String>((
+  ref,
+  memberId,
+) async {
   if (!ref.watch(isSupabaseReadyProvider)) return const [];
   final user = ref.watch(authStateProvider).value;
   if (user == null) return const [];
@@ -35,19 +39,24 @@ class MemberNoteController extends AutoDisposeAsyncNotifier<void> {
   @override
   Future<void> build() async {}
 
-  /// AI 메모 초안 생성. 성공 시 noteId 반환, 실패 시 예외 rethrow(폴백 UX 용).
-  Future<String> generate({required String memberId, String? sessionId}) async {
+  /// AI 메모 초안 생성. 성공 시 초안과 생성 방식 반환, 실패 시 예외 rethrow(폴백 UX 용).
+  Future<AiDraftResult> generate({
+    required String memberId,
+    String? sessionId,
+  }) async {
     state = const AsyncLoading();
     try {
-      final id = await ref
+      final result = await ref
           .read(memberNoteRepositoryProvider)
           .generateMemoDraft(memberId: memberId, sessionId: sessionId);
       ref.invalidate(notesForMemberProvider(memberId));
       state = const AsyncData(null);
-      return id;
+      return result;
     } catch (e, st) {
       state = AsyncError(e, st);
       rethrow; // 호출 측이 code 별 폴백 처리
+    } finally {
+      ref.invalidate(aiQuotaProvider);
     }
   }
 
@@ -91,11 +100,9 @@ class MemberNoteController extends AutoDisposeAsyncNotifier<void> {
       if (user == null) {
         throw StateError('로그인이 필요합니다.');
       }
-      await ref.read(memberNoteRepositoryProvider).addManual(
-            memberId: memberId,
-            content: content,
-            trainerId: user.id,
-          );
+      await ref
+          .read(memberNoteRepositoryProvider)
+          .addManual(memberId: memberId, content: content, trainerId: user.id);
       ref.invalidate(notesForMemberProvider(memberId));
     });
   }
@@ -103,5 +110,5 @@ class MemberNoteController extends AutoDisposeAsyncNotifier<void> {
 
 final memberNoteControllerProvider =
     AutoDisposeAsyncNotifierProvider<MemberNoteController, void>(
-  MemberNoteController.new,
-);
+      MemberNoteController.new,
+    );

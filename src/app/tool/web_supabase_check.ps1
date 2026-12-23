@@ -15,7 +15,7 @@ $backend = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../../supabase')
 # 실제 배포 구조와 같은 경로로 공통 호출 코드를 복사한다.
 $shared = Join-Path $project 'supabase/functions/_shared'
 New-Item -ItemType Directory -Path $shared -Force | Out-Null
-Copy-Item -LiteralPath "$backend/functions/_shared/gemini.ts" -Destination $shared -Force
+Copy-Item -LiteralPath "$backend/functions/_shared/gemini.ts","$backend/functions/_shared/ai_quota.ts" -Destination $shared -Force
 function Install-LocalModel([string]$FunctionName, [string]$Route, [string]$Helper) {
   $mock = Join-Path $project "supabase/functions/$Route"
   New-Item -ItemType Directory -Path $mock -Force | Out-Null
@@ -102,12 +102,20 @@ function New-LocalVerification([string]$Kind) {
 $signup=New-LocalVerification 'signup'
 $recovery=New-LocalVerification 'recovery'
 
+# 가상 회원 시나리오를 한 번에 실행하기 위해 격리 서버의 분당 한도만 임시로 늘린다.
+# 실제 분당 5회와 하루 20회 경계는 별도 SQL 테스트에서 원래 설정으로 검증한다.
+Invoke-GymanLocalSql "TRUNCATE private.ai_attempts, private.ai_request_guard;
+  UPDATE private.ai_budget SET blocked_until=NULL, minute_limit=20;"
+try {
 # 브라우저에는 공개용 로컬 키와 이번에 발급한 일회용 가상 계정 정보만 필요하다.
 flutter test --no-pub --platform chrome --reporter expanded test/web_supabase.dart `
   "--dart-define=LOCAL_ANON_KEY=$($local.ANON_KEY)" `
   "--dart-define=LOCAL_REGISTRATION=$signup" "--dart-define=LOCAL_RECOVERY=$recovery" `
   "--dart-define=LOCAL_PASSWORD=$password" "--dart-define=LOCAL_RUN=$runId"
 if ($LASTEXITCODE -ne 0) { throw '웹 통합 테스트 실패' }
+} finally {
+  Invoke-GymanLocalSql "UPDATE private.ai_budget SET minute_limit=5, blocked_until=NULL;"
+}
 
 # RLS로 가려져 빈 목록이 되는 경우와 실제 삭제를 구분하기 위해 관리자 권한으로 대조한다.
 Invoke-GymanLocalSql @"
@@ -115,6 +123,11 @@ DO `$`$
 DECLARE
   old_id uuid;
 BEGIN
+  IF EXISTS (SELECT 1 FROM private.ai_request_guard g JOIN public.member_profiles m ON m.id=g.member_id
+      WHERE m.deleted_at IS NOT NULL)
+    OR EXISTS (SELECT 1 FROM public.outgoing_notifications n JOIN auth.users t ON t.id=n.trainer_id
+      WHERE t.email='gyman-$runId-coach@example.com' AND NOT n.ai_generated AND n.ai_original_content IS NOT NULL)
+    THEN RAISE EXCEPTION '탈퇴 후 중복 방지 서명 또는 기본 문구의 AI 원본이 남음'; END IF;
   -- 호출에 성공한 네 종류 모두 동일한 모델로 기록해야 잘못된 개별 설정을 발견할 수 있다.
   IF (SELECT count(DISTINCT l.function_name) FROM public.ai_call_logs l
       JOIN auth.users t ON t.id=l.trainer_id
