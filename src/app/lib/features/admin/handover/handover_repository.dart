@@ -87,18 +87,43 @@ class HandoverOverview {
           .toList();
 }
 
+enum BookingIssue {
+  conflict('다른 수업과 겹침'),
+  outside('근무 시간 밖 또는 휴무'),
+  unknown('근무 시간 미등록'),
+  elapsed('지난 예약 · 처리 필요');
+
+  const BookingIssue(this.label);
+  final String label;
+}
+
+class HandoverSchedule {
+  final List<({String time, BookingIssue issue})> warnings;
+  HandoverSchedule.fromJson(Json data)
+    : warnings = [
+        for (final row in data['warnings'] as List)
+          (
+            time: row['time'] as String,
+            issue: BookingIssue.values.byName(row['status'] as String),
+          ),
+      ];
+
+  bool get hasConflict => warnings.any((w) => w.issue == BookingIssue.conflict);
+}
+
 class HandoverFailure implements Exception {
   const HandoverFailure(this.message);
   final String message;
 }
 
 class HandoverRepository {
-  HandoverRepository(this._client, this._account);
+  HandoverRepository(this._client, this._account, this._center);
+  final String _center;
   final SupabaseClient _client;
-  final String? _account;
+  final String _account;
 
   void _checkAccount() {
-    if (_account == null || _client.auth.currentUser?.id != _account) {
+    if (_client.auth.currentUser?.id != _account) {
       throw const HandoverFailure('로그인 계정이 변경되었습니다. 목록을 다시 열어 주세요.');
     }
   }
@@ -110,19 +135,37 @@ class HandoverRepository {
     return HandoverOverview.fromJson(data as Json);
   }
 
+  // 미리보기와 확정이 서로 다른 대상이나 계약 버전으로 실행되지 않도록 같은 값을 사용한다.
+  Json _params(HandoverMember member, String nextId) => {
+    'p_member_id': member.id,
+    'p_previous_id': member.trainerId,
+    'p_next_id': nextId,
+    'p_revision': member.revision,
+  };
+
+  Future<HandoverSchedule> schedule(
+    HandoverMember member,
+    String nextId,
+  ) async {
+    _checkAccount();
+    final data =
+        await _client.rpc(
+              'center_handover_schedule',
+              params: {'p_center_id': _center, ..._params(member, nextId)},
+            )
+            as Json;
+    _checkAccount();
+    if (data['total'] != member.bookings) {
+      throw const HandoverFailure('예약 수가 달라졌습니다. 목록을 다시 확인해 주세요.');
+    }
+    return HandoverSchedule.fromJson(data);
+  }
+
   Future<void> transfer(HandoverMember member, String nextId) async {
     _checkAccount();
     try {
       // 확인 시점과 계약·수업이 달라졌으면 DB가 전체를 거절한다.
-      await _client.rpc(
-        'handover_member',
-        params: {
-          'p_member_id': member.id,
-          'p_previous_id': member.trainerId,
-          'p_next_id': nextId,
-          'p_revision': member.revision,
-        },
-      );
+      await _client.rpc('handover_member', params: _params(member, nextId));
     } on PostgrestException catch (error) {
       if (const {'PT400', 'PT403', 'PT409', 'PT422'}.contains(error.code)) {
         throw HandoverFailure(error.message);

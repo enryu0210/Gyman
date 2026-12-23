@@ -36,10 +36,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'auth_redirect.dart';
+import '../../domain/models/enums.dart';
+import '../../features/operator/operator_dashboard.dart';
+import '../../features/operator/operator_centers.dart';
+import '../../features/operator/operator_incidents.dart';
+import '../../features/operator/deletion_reasons_screen.dart';
 import '../theme/app_theme.dart';
 import '../../features/admin/center/center_settings_screen.dart';
 import '../../features/admin/dashboard/admin_dashboard_screen.dart';
+import '../../features/admin/trainers/center_trainers_screen.dart';
 import '../../features/admin/handover/handover_screen.dart';
+import '../../features/admin/payments/payments_screen.dart';
+import '../../features/admin/reports/monthly_report_screen.dart';
+import '../../features/admin/settlements/settlement_screen.dart';
 import '../../features/admin/support/support_inbox_screen.dart';
 import '../../features/auth/auth_providers.dart';
 import '../../features/auth/claim_member_screen.dart';
@@ -48,6 +57,10 @@ import '../../features/auth/reset_password_screen.dart';
 import '../../features/faq/faq_screen.dart';
 import '../../features/legal/legal_content.dart';
 import '../../features/legal/legal_screen.dart';
+import '../../features/legal/required_documents.dart';
+import '../../features/legal/required_documents_screen.dart';
+import '../../features/settlements/my_settlement_screen.dart';
+import '../../features/settlements/appeal_inbox_screen.dart';
 import '../../features/settings/settings_screen.dart';
 import '../../features/member/attendance/attendance_calendar_screen.dart';
 import '../../features/member/booking/member_booking_screen.dart';
@@ -77,12 +90,44 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   // Provider가 폐기될 때 listener도 같이 해제 — 메모리 누수 방지.
   ref.onDispose(refresh.dispose);
 
+  // 백그라운드에서 센터가 활동 상태를 바꿨을 때만 역할을 다시 읽어 작성 중인 화면을 보존한다.
+  var disposed = false;
+  final lifecycle = AppLifecycleListener(
+    onResume: () async {
+      final info = ref.read(currentRoleInfoProvider).asData?.value;
+      if (info == null ||
+          (info.role != UserRole.trainer && !info.isTrainerPaused)) {
+        return;
+      }
+      final paused = await ref.read(roleRepositoryProvider).trainerPaused();
+      if (!disposed &&
+          paused != null &&
+          paused != info.isTrainerPaused &&
+          ref.read(currentRoleInfoProvider).asData?.value == info) {
+        ref.invalidate(currentRoleInfoProvider);
+      }
+    },
+  );
+  ref.onDispose(() {
+    disposed = true;
+    lifecycle.dispose();
+  });
+
   return GoRouter(
     initialLocation: '/login',
     debugLogDiagnostics: true,
     refreshListenable: refresh,
     redirect: _redirect(ref),
     routes: [
+      GoRoute(
+        path: '/documents',
+        builder: (context, state) => Consumer(
+          builder: (_, ref, _) {
+            final id = ref.watch(authStateProvider).asData?.value?.id ?? '';
+            return RequiredDocumentsScreen(key: ValueKey(id), userId: id);
+          },
+        ),
+      ),
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
       GoRoute(
         // 로그인됐지만 프로필 미연결 → 초대 코드 입력(회원 연결).
@@ -193,6 +238,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/trainer/ai-review',
         builder: (context, state) => const AiReviewScreen(),
       ),
+      GoRoute(
+        path: '/trainer/settlements',
+        builder: (context, state) => const MySettlementScreen(),
+      ),
       // ───────────────────────── 회원 앱 셸 (하단 탭 5개) ────────────────────
       // 트레이너 셸과 같은 원칙: 탭 루트만 브랜치에 두고, 파고드는 화면
       // (변화 추이·출석 달력·셀프 기록·영상·안내·FAQ)은 셸 밖 최상위 라우트.
@@ -283,26 +332,58 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) =>
             Theme(data: AppTheme.dark, child: const SelfLogScreen()),
       ),
-      GoRoute(
-        // 관리자 대시보드 (C1) — Phase 3.1-B. 역할 admin 만 진입(아래 redirect).
-        path: '/admin/dashboard',
-        builder: (context, state) => const AdminDashboardScreen(),
-      ),
-      GoRoute(
-        // 운영 전용 계정은 기존 관리자 경로 검사에서 문의함으로 돌아간다.
-        path: '/admin/handovers',
-        builder: (context, state) => const HandoverScreen(),
-      ),
-      GoRoute(
-        // 센터 설정 (C2) — Phase 3.2. 규정 + PT 규정 FAQ 관리. 대시보드에서 push.
-        path: '/admin/center',
-        builder: (context, state) => const CenterSettingsScreen(),
-      ),
-      GoRoute(
-        // 운영자 문의함 — 관리자 대시보드에서 push. /admin/* 라 admin/겸직만 진입.
-        path: '/admin/support',
-        builder: (context, state) => const SupportInboxScreen(),
-      ),
+      // 권한 판정 중에도 딥링크로 이전 사용자의 화면이 잠시 보이는 일을 막는다.
+      for (final page in <String, Widget Function(GoRouterState)>{
+        '/admin/dashboard': (_) => const AdminDashboardScreen(),
+        '/admin/center': (_) => const CenterSettingsScreen(),
+        '/admin/trainers': (_) => const CenterTrainersScreen(),
+        '/admin/receivables': (state) => switch (state.extra) {
+          {'member': final String member, 'contract': final String contract} =>
+            PaymentsScreen(
+              recovery: true,
+              memberId: member,
+              contractId: contract,
+            ),
+          _ => const PaymentsScreen(recovery: true),
+        },
+        '/admin/payments': (state) => PaymentsScreen(
+          memberId: state.extra is String ? state.extra as String : null,
+        ),
+        '/admin/reports': (_) => const MonthlyReportScreen(),
+        '/admin/settlements': (state) => SettlementScreen(
+          initialMonth: state.extra is DateTime
+              ? state.extra as DateTime
+              : null,
+        ),
+        '/admin/settlement-appeals': (_) => const AppealInboxScreen(),
+        '/admin/handover': (state) =>
+            HandoverScreen(trainerId: state.uri.queryParameters['trainer']),
+        '/admin/support': (_) => const SupportInboxScreen(),
+        '/operator/dashboard': (_) => const OperatorDashboard(),
+        '/operator/centers': (_) => const OperatorCenters(),
+        '/operator/incidents': (_) => const OperatorIncidents(),
+        '/operator/support': (_) => const SupportInboxScreen(),
+        '/operator/deletions': (_) => const DeletionReasonsScreen(),
+      }.entries)
+        GoRoute(
+          path: page.key,
+          builder: (context, state) => Consumer(
+            builder: (context, ref, _) {
+              final scope = ref.watch(managementScopeProvider);
+              if (scope == null ||
+                  scope.isServiceOperator !=
+                      page.key.startsWith('/operator/')) {
+                return const Scaffold(
+                  body: Center(child: CircularProgressIndicator()),
+                );
+              }
+              return KeyedSubtree(
+                key: ValueKey(scope),
+                child: page.value(state),
+              );
+            },
+          ),
+        ),
       GoRoute(
         // 설정 — 모든 역할 공통. 문의/약관/정책/로그아웃/탈퇴 집결지.
         // 역할 무관 진입 허용(미연결 사용자도 닿게 — U1). 진입은 각 홈에서 push.
@@ -339,6 +420,15 @@ GoRouterRedirect _redirect(Ref ref) {
     final user = authValue.value;
     final info = roleInfoValue.value;
 
+    // 문서 열람과 비밀번호 복구는 동의 화면에서도 가능해야 한다.
+    final path = state.matchedLocation;
+    if (user != null &&
+        !ref.read(passwordRecoveryProvider) &&
+        !path.startsWith('/legal/')) {
+      final ready = ref.read(requiredDocumentsProvider).asData?.value == true;
+      if (!ready) return path == '/documents' ? null : '/documents';
+      if (path == '/documents') return '/login';
+    }
     return computeAuthRedirect(
       path: state.matchedLocation,
       authLoading: authValue.isLoading,
@@ -347,8 +437,7 @@ GoRouterRedirect _redirect(Ref ref) {
       passwordRecovery: ref.read(passwordRecoveryProvider),
       roleLoading: roleInfoValue.isLoading,
       role: info?.role,
-      isAdmin: info?.isAdmin ?? false,
-      supportOnly: info?.supportOnly ?? false,
+      management: info?.managementAccess ?? ManagementAccess.none,
       resolvedForUserId: info?.resolvedForUserId,
       trainerHoursReady:
           ref.read(trainerHoursSetupProvider).asData?.value == true,
@@ -374,6 +463,7 @@ class _RouterRefresh extends ChangeNotifier {
     );
     // 비번 재설정 딥링크 복귀 플래그가 바뀌면 redirect 재평가(→ /reset-password).
     ref.listen<bool>(passwordRecoveryProvider, (_, _) => notifyListeners());
+    ref.listen(requiredDocumentsProvider, (_, _) => notifyListeners());
     ref.listen(trainerHoursSetupProvider, (_, _) => notifyListeners());
   }
 }

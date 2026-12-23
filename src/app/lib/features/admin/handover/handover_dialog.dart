@@ -24,10 +24,36 @@ class _HandoverDialogState extends ConsumerState<HandoverDialog> {
   HandoverTrainer? _next;
   bool _busy = false;
   String? _error;
+  HandoverSchedule? _schedule;
+  bool _previewFailed = false;
+  int _request = 0;
+
+  // 연달아 후보를 바꾸면 이전 담당자에 대한 늦은 응답은 무시한다.
+  Future<void> _select(HandoverTrainer? next) async {
+    final request = ++_request;
+    setState(() {
+      _next = next;
+      _schedule = null;
+      _previewFailed = false;
+    });
+    if (next == null || widget.member.bookings == 0) return;
+    try {
+      final result = await widget.repository.schedule(widget.member, next.id);
+      if (mounted && request == _request) setState(() => _schedule = result);
+    } catch (_) {
+      if (mounted && request == _request) setState(() => _previewFailed = true);
+    }
+  }
+
+  bool get _canConfirm =>
+      _next != null &&
+      !_busy &&
+      _error == null &&
+      (widget.member.bookings == 0 || _schedule?.hasConflict == false);
 
   Future<void> _confirm() async {
     final next = _next;
-    if (next == null || _busy || _error != null) return;
+    if (next == null || !_canConfirm) return;
     setState(() => _busy = true);
     try {
       await widget.repository.transfer(widget.member, next.id);
@@ -46,7 +72,7 @@ class _HandoverDialogState extends ConsumerState<HandoverDialog> {
             ? error.message
             : '결과를 확인하지 못했습니다. 변경 이력을 확인해 주세요.';
       });
-      ref.invalidate(handoverOverviewProvider);
+      refreshAfterHandover(ref, widget.member.id);
     }
   }
 
@@ -69,6 +95,7 @@ class _HandoverDialogState extends ConsumerState<HandoverDialog> {
       canPop: !_busy,
       child: AlertDialog(
         scrollable: true,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         title: const Text('담당 트레이너 변경'),
         content: SizedBox(
           width: 400,
@@ -93,23 +120,25 @@ class _HandoverDialogState extends ConsumerState<HandoverDialog> {
                       ),
                     ),
                 ],
-                onChanged: _busy || _error != null
-                    ? null
-                    : (value) => setState(() => _next = value),
+                onChanged: _busy || _error != null ? null : _select,
               ),
-              const SizedBox(height: 16),
+              if (next != null && member.bookings > 0) ...[
+                const SizedBox(height: 12),
+                _ScheduleSummary(
+                  schedule: _schedule,
+                  failed: _previewFailed,
+                  retry: () => _select(next),
+                ),
+              ],
+              const Divider(height: 26),
               const Text(
-                '회원 정보와 삭제되지 않은 모든 계약, 잔여 횟수, 수업 기록, 신청·확정 예약을 함께 넘깁니다.',
+                '회원 정보와 모든 유효·종료 계약, 잔여 횟수, 수업 기록, 신청·확정 예약을 함께 넘깁니다.',
               ),
               const SizedBox(height: 8),
-              const Text(
-                '비공개 메모, 과거 대화, 개인 운동, 측정·체형 기록과 사진·영상은 공유하지 않습니다. '
-                '새 담당자는 수업 전 회원에게 주의사항을 다시 확인해 주세요.',
-              ),
+              const Text('비공개 메모, 과거 대화, 개인 운동, 측정·체형 기록과 사진·영상은 공유하지 않습니다.'),
               const SizedBox(height: 8),
               const Text(
-                '이전 담당자의 미발송 안내는 취소됩니다. 내일 확정 수업의 미발송 초안은 '
-                '새 담당자 이름으로 다시 준비하며, 이미 발송했거나 직접 취소한 안내는 제외합니다.',
+                '미발송 안내는 취소하고 내일 수업 안내는 새 담당자 이름으로 다시 준비합니다. 발송·직접 취소한 건은 제외합니다.',
               ),
               if (!member.linked) ...[
                 const SizedBox(height: 8),
@@ -117,7 +146,7 @@ class _HandoverDialogState extends ConsumerState<HandoverDialog> {
               ],
               if (member.bookings > 0) ...[
                 const SizedBox(height: 8),
-                const Text('예약 시각은 그대로 유지됩니다. 새 담당자의 근무 여부를 확인해 주세요.'),
+                const Text('기존 예약 시각은 그대로 유지됩니다.'),
               ],
               if (next != null) ...[
                 const SizedBox(height: 16),
@@ -143,11 +172,59 @@ class _HandoverDialogState extends ConsumerState<HandoverDialog> {
           ),
           if (_error == null)
             FilledButton(
-              onPressed: next == null || _busy ? null : _confirm,
+              onPressed: _canConfirm ? _confirm : null,
               child: Text(_busy ? '인계 중' : '인수인계 확정'),
             ),
         ],
       ),
+    );
+  }
+}
+
+// 겹치는 수업만 인계를 차단한다. 기존 예약은 근무표를 바꾸기 전에 잡혔을 수도 있다.
+class _ScheduleSummary extends StatelessWidget {
+  const _ScheduleSummary({
+    required this.schedule,
+    required this.failed,
+    required this.retry,
+  });
+  final HandoverSchedule? schedule;
+  final bool failed;
+  final VoidCallback retry;
+
+  @override
+  Widget build(BuildContext context) {
+    if (failed) {
+      return Column(
+        children: [
+          const Text('일정을 확인할 수 없습니다. 다시 시도하거나 회원 목록을 새로고침해 주세요.'),
+          TextButton(onPressed: retry, child: const Text('일정 다시 확인')),
+        ],
+      );
+    }
+    final result = schedule;
+    if (result == null) return const LinearProgressIndicator();
+    if (result.warnings.isEmpty) {
+      return const Text('예약이 근무 시간에 맞고 겹치는 수업이 없습니다.');
+    }
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          result.hasConflict
+              ? '수업이 겹칩니다. 예약을 조정하거나 다른 담당자를 선택해 주세요.'
+              : '새 담당자와 아래 예약을 확인해 주세요.',
+          style: theme.textTheme.titleSmall?.copyWith(
+            color: result.hasConflict ? theme.colorScheme.error : null,
+          ),
+        ),
+        for (final warning in result.warnings)
+          Text(
+            '${warning.time} · ${warning.issue.label}',
+            style: theme.textTheme.bodySmall,
+          ),
+      ],
     );
   }
 }

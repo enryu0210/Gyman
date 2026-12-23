@@ -19,6 +19,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'features/ai_guidance_web_check.dart';
 import 'features/center_web_check.dart';
+import 'features/operations_web_check.dart';
 import 'features/condition_web_check.dart';
 import 'features/sensitive_consent_web_check.dart';
 import 'features/handover_web_check.dart';
@@ -439,7 +440,13 @@ void main() {
         profiles.first.id,
         profiles.first.inviteCode!,
       );
-      await checkOperatorAccess(await _login('operator'), coach, _run);
+      final operator = await _login('operator');
+      await checkOperatorAccess(operator, coach, _run);
+      await checkOperations(operator, other, _email, (role) async {
+        final client=_client();
+        await client.auth.signUp(email:_email(role),password:_password);
+        return client;
+      });
     },
     timeout: const Timeout(Duration(minutes: 3)),
   );

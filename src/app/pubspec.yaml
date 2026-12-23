@@ -45,11 +45,18 @@ dependencies:
   # Supabase 클라이언트 (Auth + DB + Realtime)
   supabase_flutter: ^2.5.0
 
+  # 운영자가 초대 메일 수신자와 내용을 직접 확인하고 보내도록 메일 앱을 연다.
+  url_launcher: 6.3.2
+
   # 환경변수(.env) 로딩 — Supabase URL/anon key 코드 분리
   flutter_dotenv: ^5.1.0
 
   # 날짜/시간 포맷 — "다음 수업까지 N일" 등
   intl: ^0.19.0
+
+  # 월별 보고서는 회원 원자료를 외부에 보내지 않고 기기에서 엑셀로 저장한다.
+  archive: 4.0.9
+  file_picker: 13.6.3
 
   # 채팅 사진 첨부 — 갤러리/카메라에서 이미지 선택 (S2 / 2.3, develop_plan §0)
   # 수업 영상 업로드(촬영/갤러리 선택)에도 재사용 — pickVideo(maxDuration)
@@ -75,6 +82,8 @@ dev_dependencies:
 
   # 단위 테스트용 mock (renewal_calculator 등 도메인 로직 테스트에 사용)
   mocktail: ^1.0.0
+  # 문의함 목록·미처리 건수·처리 요청을 실제 서버에 보내지 않고 검사한다.
+  http: ^1.6.0
 
   # 브랜드 에셋 생성기 (빌드 타임 전용 — 앱에 번들되지 않음).
   # 런처 아이콘/스플래시를 assets/brand/ 소스 PNG에서 네이티브 리소스로 일괄 생성.

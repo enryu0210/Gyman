@@ -20,7 +20,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/config/env.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../domain/models/enums.dart';
+import '../legal/required_documents.dart';
 import '../settings/settings_repository.dart';
+import '../settings/settings_providers.dart';
 import 'auth_repository.dart';
 import 'role_repository.dart';
 
@@ -77,7 +79,30 @@ final currentRoleProvider = FutureProvider<UserRole?>((ref) async {
   return info.role;
 });
 
-/// 현재 사용자가 관리자 권한을 가지는가(겸직 포함).
+/// 계정 전환이나 역할 갱신 중에는 이전 계정의 관리 화면을 렌더링하지 않는다.
+typedef ManagementScope = ({
+  String userId,
+  String? centerId,
+  bool isServiceOperator,
+});
+
+final managementScopeProvider = Provider<ManagementScope?>((ref) {
+  final id = ref.watch(authStateProvider).asData?.value?.id;
+  final info = ref.watch(currentRoleInfoProvider).asData?.value;
+  if (id == null ||
+      info == null ||
+      info.resolvedForUserId != id ||
+      info.managementAccess == ManagementAccess.none) {
+    return null;
+  }
+  return (
+    userId: id,
+    centerId: info.adminCenterId,
+    isServiceOperator: info.managementAccess == ManagementAccess.service,
+  );
+});
+
+/// 현재 사용자가 센터 관리자 권한을 가지는가(겸직 포함).
 ///
 /// [currentRoleProvider]는 우선순위상 하나의 역할만 돌려주므로(trainer>admin>member),
 /// 트레이너 겸 관리자는 role=trainer 가 된다. 관리자 대시보드 진입 메뉴 노출과
@@ -85,7 +110,7 @@ final currentRoleProvider = FutureProvider<UserRole?>((ref) async {
 /// 결정되므로 "trainer 인데 isAdmin=false" 같은 레이스 불일치가 없다.
 final isAdminProvider = FutureProvider<bool>((ref) async {
   final info = await ref.watch(currentRoleInfoProvider.future);
-  return info.isAdmin;
+  return info.managementAccess == ManagementAccess.center;
 });
 
 /// 비밀번호 재설정 딥링크 복귀 여부.
@@ -146,57 +171,66 @@ class SignInController extends AutoDisposeAsyncNotifier<void> {
     });
   }
 
-  /// 회원 셀프 가입 — **유효한 초대 코드가 있어야만** 가입된다.
-  ///
-  /// 흐름:
-  ///   1) 코드 사전 검증(verify_invite_code) — 유효하지 않으면 계정 생성 자체를 막음.
-  ///   2) Supabase Auth 가입.
-  ///   3) (이메일 인증 OFF로 세션이 바로 생기면) 즉시 코드 연결(claim) → 회원 홈.
-  ///      (이메일 인증 ON이면) 세션이 없어 연결은 인증·로그인 후 /member/claim 에서.
-  Future<void> signUp({
+  /// 관리자·트레이너 초대는 대상 센터를 확인하고 수락한 뒤에만 가입한다.
+  Future<bool> signUp({
     required String email,
     required String password,
     required String inviteCode,
-    required bool sensitiveAgreed,
+    bool sensitiveAgreed = false,
+    Future<bool> Function(String)? confirmStaff,
   }) async {
-    // 인증 직후 라우터가 먼저 화면을 닫아도 선택한 동의와 연결 절차를 끝낸다.
-    final pending = ref.keepAlive();
+    if (state.isLoading) return false;
+    // 가입 직후 로그인 화면이 사라져도 초대 수락과 역할 갱신까지 완료한다.
+    final hold = ref.keepAlive();
+    var completed = false;
+    state = const AsyncLoading();
     try {
-      state = const AsyncLoading();
       state = await AsyncValue.guard(() async {
         final role = ref.read(roleRepositoryProvider);
         final auth = ref.read(authRepositoryProvider);
-        final settings = SettingsRepository(ref.read(supabaseClientProvider));
-
-        // 1) 코드 사전 검증 — 무효면 가입 진행 안 함(계정 안 만들어짐).
-        final ok = await role.verifyInviteCode(inviteCode);
-        if (!ok) {
+        final settings = ref.read(settingsRepositoryProvider);
+        final staff = RoleRepository.isStaffCode(inviteCode);
+        if (staff) {
+          final center = await role.previewStaffInvite(inviteCode, email);
+          if (center == null) {
+            throw AuthFailure('초대 코드와 수신 이메일, 유효기간을 확인해 주세요.');
+          }
+          if (confirmStaff == null || !await confirmStaff(center)) return;
+        } else if (!await role.verifyInviteCode(inviteCode)) {
           throw AuthFailure('초대 코드가 올바르지 않거나 이미 사용되었습니다.');
         }
-
         final signedUpId = await auth.signUp(email: email, password: password);
-        if (signedUpId == null) return;
+        if (signedUpId == null) {
+          completed = true;
+          return;
+        }
         if (auth.currentUser?.id != signedUpId) {
           throw AuthFailure('로그인 계정이 변경되었습니다.');
         }
 
         try {
-          await settings.recordConsent(sensitiveAgreed: sensitiveAgreed);
+          await settings.recordConsent(
+            sensitiveAgreed: staff ? null : sensitiveAgreed,
+          );
+          ref.invalidate(requiredDocumentsProvider);
         } on SettingsFailure {
           throw AuthFailure('동의를 저장할 수 없습니다. 계정 연결 화면에서 다시 확인해 주세요.');
         }
         if (auth.currentUser?.id != signedUpId) {
           throw AuthFailure('로그인 계정이 변경되었습니다.');
         }
-        final memberId = await role.claimMemberProfile(inviteCode);
-        if (memberId == null) {
-          throw AuthFailure('초대 코드 연결에 실패했습니다. 코드를 확인해 주세요.');
+        final linked = staff
+            ? await role.acceptStaffInvite(inviteCode)
+            : await role.claimMemberProfile(inviteCode);
+        if (linked == null) {
+          throw AuthFailure('가입한 계정으로 로그인 후 초대 코드를 다시 확인해 주세요.');
         }
-        // 라우터는 파생된 역할이 아니라 이 원본을 구독한다.
         ref.invalidate(currentRoleInfoProvider);
+        completed = true;
       });
+      return completed;
     } finally {
-      pending.close();
+      hold.close();
     }
   }
 

@@ -1,54 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gyman/domain/models/enums.dart';
-import 'package:gyman/features/admin/handover/handover_providers.dart';
-import 'package:gyman/features/admin/handover/handover_repository.dart';
 
 import '../redesign_samples.dart';
 import 'capture.dart';
 import 'role_data.dart';
 import 'trainer_data.dart';
-
-// 인수인계 확인창까지 열어도 실제 담당자를 바꿀 수 없도록 조회만 지원한다.
-class _HandoverSamples extends Fake implements HandoverRepository {
-  @override
-  Future<HandoverOverview> load() async => HandoverOverview.fromJson({
-    'trainers': [
-      {'id': 'a', 'name': '한지우'},
-      {'id': 'b', 'name': '강현우'},
-    ],
-    'members': [
-      for (final (index, person) in people.indexed)
-        {
-          'id': person.id,
-          'name': person.name,
-          'trainer_id': index.isEven ? 'a' : 'b',
-          'trainer': index.isEven ? '한지우' : '강현우',
-          'contracts': 1,
-          'remaining': 2 + index * 3,
-          'bookings': index % 3 + 1,
-          'mixed': false,
-          'linked': person.userId != null,
-          'revision': 'sample',
-        },
-    ],
-    'history': [
-      for (final i in [1, 2, 3])
-        {
-          'name': people[i].name,
-          'previous': i.isEven ? '강현우' : '한지우',
-          'next': i.isEven ? '한지우' : '강현우',
-          'actor': '센터 관리자',
-          'created_at': galleryNow
-              .subtract(Duration(days: i * 2))
-              .toIso8601String(),
-          'contracts': 1,
-          'remaining': 5 + i * 3,
-          'bookings': 2,
-        },
-    ],
-  });
-}
 
 // 문단 앞의 다른 문구가 바뀌어도 지정한 제목부터 보이도록 실제 앱의 줄 위치로 이동한다.
 Future<void> _section(Capture app, String title, String name) async {
@@ -142,34 +99,5 @@ void captureUpdates() {
     await app.shot('14e-withdrawn');
     await app.tap('재동의');
     await app.shot('14f-reconsent');
-  });
-  testWidgets('관리자 · 회원 인수인계와 변경 이력', (tester) async {
-    final app = Capture(tester, '04-admin');
-    await app.open([
-      ...adminData(),
-      handoverRepositoryProvider.overrideWithValue(_HandoverSamples()),
-    ]);
-    await app.route('/admin/handovers');
-    await app.shot('04-handovers');
-    await app.tap('이서윤');
-    await tester.tap(find.byType(DropdownButton<HandoverTrainer>));
-    await app.settle();
-    await app.tap('강현우');
-    expect(find.text('한지우 → 강현우'), findsOneWidget);
-    await app.shot('05-transfer');
-    await app.tap('취소');
-    await app.tap('변경 이력');
-    await app.shot('06-history');
-  });
-  testWidgets('서비스 운영자 · 전체 문의와 탈퇴 사유', (tester) async {
-    final app = Capture(tester, '05-operator');
-    await app.open(adminData(operator: true));
-    if (find.text('전체 문의함').evaluate().isEmpty) {
-      await app.route('/admin/support');
-    }
-    expect(find.text('전체 문의함'), findsOneWidget);
-    await app.shot('01-inbox');
-    await tester.tap(find.byTooltip('탈퇴 사유'));
-    await app.shot('02-reasons');
   });
 }

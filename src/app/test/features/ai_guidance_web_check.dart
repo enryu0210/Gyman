@@ -353,7 +353,8 @@ Future<void> checkAiGuidance({
     expect(content.contains('비공개 다음 수업 메모'), sensitive);
     await _reviewAndSend(coach, member, otherMember, id, name, sensitive);
     // 이전 담당자가 관리자 겸직으로 센터 통계를 조회할 수 있어도 초안은 만들 수 없다.
-    final admin = HandoverRepository(coach, trainerId);
+    final centerId = (await coach.from('admin_profiles').select('center_id').eq('user_id',coach.auth.currentUser!.id).single())['center_id'] as String;
+  final admin = HandoverRepository(coach, trainerId, centerId);
     final current = (await admin.load()).members.singleWhere(
       (row) => row.id == id,
     );

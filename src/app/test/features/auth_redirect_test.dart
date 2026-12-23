@@ -18,8 +18,7 @@ void main() {
     bool passwordRecovery = false,
     bool roleLoading = false,
     UserRole? role,
-    bool isAdmin = false,
-    bool supportOnly = false,
+    ManagementAccess? management,
     bool trainerHoursReady = true,
     String? resolvedForUserId = 'user-x',
   }) {
@@ -31,37 +30,15 @@ void main() {
       passwordRecovery: passwordRecovery,
       roleLoading: roleLoading,
       role: role,
-      isAdmin: isAdmin,
-      supportOnly: supportOnly,
+      management:
+          management ??
+          (role == UserRole.admin
+              ? ManagementAccess.center
+              : ManagementAccess.none),
       trainerHoursReady: trainerHoursReady,
       resolvedForUserId: resolvedForUserId,
     );
   }
-
-  test('센터 없는 운영자는 문의함과 설정을 사용하고 센터 화면에는 진입하지 않는다', () {
-    String? operatorRoute(String path) => redirect(
-      path: path,
-      role: UserRole.admin,
-      isAdmin: true,
-      supportOnly: true,
-    );
-    for (final path in [
-      '/login',
-      '/admin/dashboard',
-      '/admin/center',
-      '/admin/handovers',
-      '/member/home',
-    ]) {
-      expect(operatorRoute(path), '/admin/support');
-    }
-    for (final path in ['/admin/support', '/settings', '/legal/privacy']) {
-      expect(operatorRoute(path), isNull);
-    }
-    expect(
-      redirect(path: '/login', role: UserRole.admin, isAdmin: true),
-      '/admin/dashboard',
-    );
-  });
 
   group('staleness 가드 — 콜드스타트 첫 로그인 튕김 회귀', () {
     test('로그인 직후 역할값이 이전(로그아웃) 값(resolvedForUserId=null)이면 튕기지 않고 보류', () {
@@ -179,18 +156,76 @@ void main() {
         redirect(
           path: '/admin/dashboard',
           role: UserRole.trainer,
-          isAdmin: true,
+          management: ManagementAccess.center,
         ),
         isNull,
       );
     });
 
+    test('트레이너만 개인 정산을 조회한다', () {
+      const path = '/trainer/settlements';
+      expect(redirect(path: path, role: UserRole.trainer), isNull);
+      expect(redirect(path: path, role: UserRole.admin), '/admin/dashboard');
+      expect(redirect(path: path, role: UserRole.member), '/member/home');
+      expect(
+        redirect(
+          path: path,
+          role: UserRole.admin,
+          management: ManagementAccess.service,
+        ),
+        '/operator/dashboard',
+      );
+    });
+    for (final path in [
+      '/admin/handover',
+      '/admin/settlements',
+      '/admin/reports',
+      '/admin/payments',
+      '/admin/receivables',
+      '/admin/settlement-appeals',
+    ]) {
+      test('센터 관리자만 $path 경로를 열 수 있다', () {
+        expect(
+          redirect(
+            path: path,
+            role: UserRole.admin,
+            management: ManagementAccess.center,
+          ),
+          isNull,
+        );
+        expect(
+          redirect(
+            path: path,
+            role: UserRole.trainer,
+            management: ManagementAccess.center,
+          ),
+          isNull,
+        );
+        expect(
+          redirect(
+            path: path,
+            role: UserRole.admin,
+            management: ManagementAccess.service,
+          ),
+          '/operator/dashboard',
+        );
+        expect(
+          redirect(
+            path: path,
+            role: UserRole.trainer,
+            management: ManagementAccess.none,
+          ),
+          '/trainer/home',
+        );
+        expect(redirect(path: path, role: UserRole.member), '/member/home');
+      });
+    }
     test('관리자 아닌 트레이너가 /admin/* 접근 → 트레이너 홈으로', () {
       expect(
         redirect(
           path: '/admin/dashboard',
           role: UserRole.trainer,
-          isAdmin: false,
+          management: ManagementAccess.none,
         ),
         '/trainer/home',
       );
@@ -211,12 +246,14 @@ void main() {
         '/trainer/home',
         '/trainer/booking',
         '/admin/dashboard',
+        '/admin/handover',
+        '/admin/settlements',
       ]) {
         expect(
           redirect(
             path: path,
             role: UserRole.trainer,
-            isAdmin: true,
+            management: ManagementAccess.center,
             trainerHoursReady: false,
           ),
           trainerHoursSetupPath,

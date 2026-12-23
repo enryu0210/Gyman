@@ -12,16 +12,21 @@ import '../../../core/supabase/supabase_client.dart';
 import '../../auth/auth_providers.dart';
 import 'admin_dashboard_repository.dart';
 
-final adminDashboardRepositoryProvider =
-    Provider<AdminDashboardRepository>((ref) {
-  // 다른 탭에서 계정을 바꿔도 이전 센터의 조회 결과를 계속 사용하지 않는다.
-  ref.watch(authStateProvider.select((user) => user.valueOrNull?.id));
+final adminDashboardRepositoryProvider = Provider<AdminDashboardRepository>((
+  ref,
+) {
   final client = ref.watch(supabaseClientProvider);
   return AdminDashboardRepository(client);
 });
 
 /// 대시보드 데이터. AsyncValue 로 로딩/에러/데이터 분기를 화면이 그대로 받는다.
-final adminDashboardProvider =
-    FutureProvider.autoDispose<AdminDashboardData>((ref) async {
+final adminDashboardProvider = FutureProvider.autoDispose<AdminDashboardData>((
+  ref,
+) async {
+  // 계정과 센터가 바뀌면 이전 화면의 자료를 재사용하지 않는다.
+  final scope = ref.watch(managementScopeProvider);
+  if (scope?.centerId == null || scope!.isServiceOperator) {
+    throw StateError('센터 관리자 권한이 필요합니다.');
+  }
   return ref.watch(adminDashboardRepositoryProvider).loadDashboard();
 });

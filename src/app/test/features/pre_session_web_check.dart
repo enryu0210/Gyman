@@ -15,7 +15,8 @@ Future<void> checkPreSessionNotices({
 }) async {
   final previousId = coach.auth.currentUser!.id;
   final nextId = successor.auth.currentUser!.id;
-  final admin = HandoverRepository(coach, previousId);
+  final centerId = (await coach.from('admin_profiles').select('center_id').eq('user_id',coach.auth.currentUser!.id).single())['center_id'] as String;
+  final admin = HandoverRepository(coach, previousId, centerId);
   final oldReview = AiReviewRepository(coach);
   final newReview = AiReviewRepository(successor);
   final inbox = MemberNoticesRepository(member);

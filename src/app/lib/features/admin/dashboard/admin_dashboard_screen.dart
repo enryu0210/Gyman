@@ -18,6 +18,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/widgets/async_state_views.dart';
+import '../../settlements/appeal_repository.dart';
 import '../support/support_inbox_providers.dart';
 import 'admin_dashboard_providers.dart';
 import 'admin_dashboard_repository.dart';
@@ -28,6 +29,7 @@ class AdminDashboardScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dashboard = ref.watch(adminDashboardProvider);
+    final pending = ref.watch(pendingAppealCountProvider).asData?.value;
 
     return Scaffold(
       appBar: AppBar(
@@ -56,17 +58,82 @@ class AdminDashboardScreen extends ConsumerWidget {
         ),
         data: (data) => RefreshIndicator(
           // 당겨서 새로고침 — 집계는 캐시되므로 명시적 invalidate 로 다시 로드.
-          onRefresh: () async => ref.invalidate(adminDashboardProvider),
+          onRefresh: () async {
+            ref.invalidate(pendingAppealCountProvider);
+            ref.invalidate(adminDashboardProvider);
+          },
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
             children: [
-              // 계약 전 회원도 인계 대상이므로 대시보드가 비어 있을 때도 진입할 수 있다.
-              OutlinedButton.icon(
-                onPressed: () => context.push('/admin/handovers'),
-                icon: const Icon(Icons.swap_horiz_rounded),
-                label: const Text('회원 인수인계'),
+              Card(
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.groups_outlined),
+                      title: const Text('트레이너 관리'),
+                      subtitle: const Text('초대 · 근무 시간 · 활동 상태'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => context.push('/admin/trainers'),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.swap_horiz_rounded),
+                      title: const Text('회원 인수인계'),
+                      subtitle: const Text('담당 변경 · 변경 이력'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => context.push('/admin/handover'),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.payments_outlined),
+                      title: const Text('회원 결제 관리'),
+                      subtitle: const Text('분할 결제 · 미수금 · 환불'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => context.push('/admin/payments'),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.contact_phone_outlined),
+                      title: const Text('미수금 회수 관리'),
+                      subtitle: const Text('연체 일수 · 연락 기록 · 납부 약속'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => context.push('/admin/receivables'),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.bar_chart_outlined),
+                      title: const Text('월별 경영 리포트'),
+                      subtitle: const Text('매출 · 운영비 · 손익 · 엑셀'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => context.push('/admin/reports'),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.receipt_long_outlined),
+                      title: const Text('매출·수업 정산'),
+                      subtitle: const Text('월별 실적 · 인센티브 · 수업료'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => context.push('/admin/settlements'),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.rate_review_outlined),
+                      title: const Text('정산 이의 제기함'),
+                      subtitle: Text(
+                        pending == null ? '접수 내역 · 답변' : '답변 대기 $pending건',
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () async {
+                        await context.push<void>('/admin/settlement-appeals');
+                        if (context.mounted) {
+                          ref.invalidate(pendingAppealCountProvider);
+                        }
+                      },
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               _SummarySection(summary: data.summary),
               const SizedBox(height: 24),
               _TrainerSection(stats: data.trainerStats),
@@ -90,7 +157,8 @@ class _SupportInboxButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final count = ref.watch(openInquiryCountProvider).value ?? 0;
+    if (ref.watch(supportScopeProvider) == null) return const SizedBox.shrink();
+    final count = ref.watch(openInquiryCountProvider).asData?.value ?? 0;
     return Stack(
       alignment: Alignment.center,
       children: [
@@ -171,16 +239,20 @@ class _SummarySection extends StatelessWidget {
       children: [
         const _SectionTitle('센터 요약'),
         const SizedBox(height: 8),
-        // 2열 그리드 — 카드 폭을 화면에 맞춰 균등 분할.
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          childAspectRatio: 1.7,
-          children: cards,
-        ),
+        // 폭에 비례해 높이를 줄이면 좁은 기기에서 금액이 잘려 내용에 맞춰 늘린다.
+        for (var i = 0; i < cards.length; i += 2) ...[
+          if (i > 0) const SizedBox(height: 12),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: cards[i]),
+                const SizedBox(width: 12),
+                Expanded(child: cards[i + 1]),
+              ],
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -212,7 +284,7 @@ class _MetricCard extends StatelessWidget {
               children: [
                 Icon(icon, size: 18, color: theme.colorScheme.primary),
                 const SizedBox(width: 6),
-                Text(label, style: theme.textTheme.bodyMedium),
+                Flexible(child: Text(label, style: theme.textTheme.bodyMedium)),
               ],
             ),
             const SizedBox(height: 8),
@@ -251,8 +323,12 @@ class _TrainerSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _SectionTitle('트레이너별 성과'),
-        const Text('계약과 매출은 현재 담당자 기준입니다.'),
+        const _SectionTitle('트레이너별 누적 실적'),
+        const SizedBox(height: 4),
+        Text(
+          '판매액과 완료 수업은 인수인계 후에도 각 실적 담당자에게 남습니다.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
         const SizedBox(height: 8),
         if (stats.isEmpty)
           const _MutedRow('등록된 트레이너 계약이 없습니다.')

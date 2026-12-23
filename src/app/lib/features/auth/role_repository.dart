@@ -1,7 +1,20 @@
 /// 사용자 역할 판정 repository.
 ///
-/// 트레이너 겸 관리자는 트레이너 홈을 유지한다. 센터가 없는 서비스 운영자는
-/// 센터 대시보드를 거치지 않고 문의함으로 보낸다. 실제 자료 접근은 DB 정책이 통제한다.
+/// **판정 로직:**
+///   활성 프로필 중 트레이너, 관리자, 회원 순으로 주 역할을 정한다.
+///   관리 센터와 서비스 운영 권한은 주 역할에 관계없이 관리자 프로필에서 확인한다.
+///   활성 프로필이 없으면 null (계정만 있고 프로필 미생성 상태)
+///
+/// **왜 클라이언트에서 판정하나:**
+///   - DB `current_user_role()` 함수와 동일 로직을 RPC로 호출할 수도 있지만,
+///     라운드트립 1회로 충분하고 RLS가 본인 row만 보여주므로 안전
+///
+/// **RLS 의존성:**
+///   trainer_profiles의 `trainer_self_rw` 정책이 본인 row만 노출하므로
+///   `SELECT user_id ... WHERE user_id = auth.uid()` 가 0행 또는 1행을 반환한다.
+///   따라서 maybeSingle 사용으로 충분.
+///
+/// 참고: 0029의 current_user_role()과 0046의 센터별 접근 정책.
 library;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -48,7 +61,27 @@ class RoleRepository {
       // 실기기 콜드스타트는 토큰 부착이 늦을 수 있어 3→5 로 여유(시도 사이 백오프).
       maxAttempts: 5,
     );
+    // 중지된 직원과 아직 초대를 받지 않은 계정은 프로필 조회 결과가 같다.
+    if (info.role == null &&
+        _client.auth.currentUser?.id == userId &&
+        await trainerPaused() == true) {
+      return UserRoleInfo(
+        role: null,
+        isAdmin: false,
+        isTrainerPaused: true,
+        resolvedForUserId: userId,
+      );
+    }
     return info.forUser(userId);
+  }
+
+  // 조회 실패를 재개로 해석하지 않는다. 실제 데이터 접근은 서버 정책이 검사한다.
+  Future<bool?> trainerPaused() async {
+    try {
+      return await _client.rpc('is_my_trainer_paused') as bool;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// 프로필 3종 존재 여부를 **한 번** 동시 조회해 역할로 환산(재시도 1회분).
@@ -81,8 +114,10 @@ class RoleRepository {
       return UserRoleInfo(
         role: role,
         isAdmin: isAdmin,
-        isServiceOperator: admin?['is_service_operator'] == true,
-        hasCenter: admin?['center_id'] != null,
+        adminCenterId: admin?['center_id'] as String?,
+        // DB와 동일하게 다른 업무 프로필이 활성화된 계정의 운영 권한은 중단한다.
+        isServiceOperator:
+            admin?['is_service_operator'] == true && !hasTrainer && !hasMember,
       );
     } catch (_) {
       // 토큰 부착 직전의 *일시적* 401/네트워크 오류를 "영구 미연결"로 오판하지
@@ -92,7 +127,7 @@ class RoleRepository {
     }
   }
 
-  /// 해당 프로필 테이블에 본인 row 가 있는지(RLS 로 본인 1행만 조회).
+  /// 해제된 관리자도 본인 프로필 행은 읽을 수 있으므로 활성 여부까지 확인한다.
   Future<Map<String, dynamic>?> _profile(
     String table,
     String userId, {
@@ -104,6 +139,37 @@ class RoleRepository {
         .eq('user_id', userId)
         .isFilter('deleted_at', null)
         .maybeSingle();
+  }
+
+  // 회원 코드와 직원 코드를 구분하되 권한 판단은 항상 DB가 담당한다.
+  static bool isAdminCode(String code) =>
+      code.trim().toUpperCase().startsWith('ADM-');
+
+  static bool isTrainerCode(String code) =>
+      code.trim().toUpperCase().startsWith('TRN-');
+
+  static bool isStaffCode(String code) =>
+      isAdminCode(code) || isTrainerCode(code);
+
+  Future<String?> previewStaffInvite(String code, String email) async {
+    final result = await _client.rpc(
+      isTrainerCode(code)
+          ? 'preview_center_trainer_invite'
+          : 'preview_center_admin_invite',
+      params: {'p_code': code.trim(), 'p_email': email.trim()},
+    );
+    return result as String?;
+  }
+
+  Future<String?> acceptStaffInvite(String code) async {
+    // 대상 이메일과 센터, 역할은 로그인 세션과 초대 기록에서만 읽는다.
+    final result = await _client.rpc(
+      isTrainerCode(code)
+          ? 'accept_center_trainer_invite'
+          : 'accept_center_admin_invite',
+      params: {'p_code': code.trim()},
+    );
+    return result as String?;
   }
 
   /// 가입 전 초대 코드 유효성 검증 (미사용 코드가 존재하는가).
@@ -174,12 +240,25 @@ class UserRoleInfo {
 
   /// admin_profiles 보유 여부(겸직 포함). role 이 trainer 여도 true 일 수 있다.
   final bool isAdmin;
+  // 겸직자의 수업 센터와 관리 센터가 다를 수 있어 관리자 프로필에서만 읽는다.
+  final String? adminCenterId;
   final bool isServiceOperator;
-  final bool hasCenter;
+  final bool isTrainerPaused;
 
-  // 운영 권한만 있는 계정에는 매출이나 센터 설정의 진입점을 제공하지 않는다.
-  bool get supportOnly =>
-      role == UserRole.admin && isServiceOperator && !hasCenter;
+  /// 운영자는 센터가 없는 전용 계정이어야 한다. 설정이 모호하면 양쪽 모두 닫는다.
+  ManagementAccess get managementAccess {
+    if (!isAdmin) return ManagementAccess.none;
+    if (isServiceOperator) {
+      return role == UserRole.admin && adminCenterId == null
+          ? ManagementAccess.service
+          : ManagementAccess.none;
+    }
+    if ((role == UserRole.admin || role == UserRole.trainer) &&
+        adminCenterId != null) {
+      return ManagementAccess.center;
+    }
+    return ManagementAccess.none;
+  }
 
   /// 이 판정이 **어떤 user 를 대상으로 확정됐는지**. null = 아직 특정 사용자에
   /// 대해 확정 안 된 기본값(미로그인 또는 로그인 직후 이전 값).
@@ -192,8 +271,9 @@ class UserRoleInfo {
   const UserRoleInfo({
     required this.role,
     required this.isAdmin,
+    this.adminCenterId,
     this.isServiceOperator = false,
-    this.hasCenter = false,
+    this.isTrainerPaused = false,
     this.resolvedForUserId,
   });
 
@@ -208,8 +288,9 @@ class UserRoleInfo {
   UserRoleInfo forUser(String userId) => UserRoleInfo(
     role: role,
     isAdmin: isAdmin,
+    adminCenterId: adminCenterId,
     isServiceOperator: isServiceOperator,
-    hasCenter: hasCenter,
+    isTrainerPaused: isTrainerPaused,
     resolvedForUserId: userId,
   );
 }

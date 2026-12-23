@@ -58,7 +58,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final switchMode = find.text('회원이신가요? 회원가입');
+    final switchMode = find.text('초대 코드로 회원가입');
     await tester.ensureVisible(switchMode);
     await tester.tap(switchMode);
     await tester.pumpAndSettle();

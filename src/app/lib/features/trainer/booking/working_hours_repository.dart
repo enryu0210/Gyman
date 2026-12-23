@@ -43,19 +43,7 @@ class WorkingHoursRepository {
         .from('trainer_working_hours')
         .select('weekday, start_minute, end_minute, break_start, break_end')
         .eq('trainer_id', _trainerId);
-    if (rows.isEmpty) return null;
-    final week = List<WorkingHours?>.filled(7, null);
-    for (final row in rows) {
-      if (row['start_minute'] == null) continue;
-      week[(row['weekday'] as int) - 1] = WorkingHours(
-        row['start_minute'] as int,
-        row['end_minute'] as int,
-        rest: row['break_start'] == null
-            ? null
-            : WorkBreak(row['break_start'] as int, row['break_end'] as int),
-      );
-    }
-    return week;
+    return parseWorkingWeek(rows);
   }
 
   /// 7일을 한 요청에 저장해 중간 실패로 일부 요일만 바뀌는 일을 막는다.

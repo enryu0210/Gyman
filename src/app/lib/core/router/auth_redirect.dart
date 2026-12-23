@@ -22,8 +22,7 @@ String? computeAuthRedirect({
   required bool passwordRecovery,
   required bool roleLoading,
   required UserRole? role,
-  required bool isAdmin,
-  bool supportOnly = false,
+  required ManagementAccess management,
   required String? resolvedForUserId,
   required bool trainerHoursReady,
 }) {
@@ -62,14 +61,15 @@ String? computeAuthRedirect({
     return allowedWhenUnlinked ? null : '/member/claim';
   }
 
-  // 별도 운영자는 로그인과 직접 주소 진입에 같은 제한을 적용한다.
-  if (role == UserRole.admin && supportOnly) {
-    if (path == '/admin/support' || path == '/settings' || isLegal) return null;
-    return '/admin/support';
-  }
-
   // 5) 로그인 + 역할 있음.
-  final homeForRole = role.homeRoute;
+  // 미배정 관리자는 업무 화면을 열지 않고 설정에서 문의하거나 로그아웃한다.
+  final homeForRole = role != UserRole.admin
+      ? role.homeRoute
+      : switch (management) {
+          ManagementAccess.service => '/operator/dashboard',
+          ManagementAccess.center => '/admin/dashboard',
+          ManagementAccess.none => '/settings',
+        };
 
   // 확인 중이거나 조회에 실패해도 홈을 먼저 열면 미등록 상태로 업무를 시작하게 된다.
   // 복구 세션과 약관 열람은 이 절차보다 우선한다.
@@ -92,8 +92,11 @@ String? computeAuthRedirect({
   if (path.startsWith('/member/') && role != UserRole.member) {
     return homeForRole;
   }
-  // 관리자 경로는 admin 역할이거나 관리자 겸직(트레이너 겸 관리자)이면 허용.
-  if (path.startsWith('/admin/') && role != UserRole.admin && !isAdmin) {
+  // 주소를 직접 열거나 이전 계정의 화면으로 돌아와도 담당 범위를 다시 검사한다.
+  if (path.startsWith('/operator/') && management != ManagementAccess.service) {
+    return homeForRole;
+  }
+  if (path.startsWith('/admin/') && management != ManagementAccess.center) {
     return homeForRole;
   }
 

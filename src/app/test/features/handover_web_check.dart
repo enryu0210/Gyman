@@ -47,8 +47,9 @@ Future<void> checkHandover({
     hasLength(1),
   );
 
-  final admin = HandoverRepository(coach, previousId);
-  final guest = HandoverRepository(successor, nextId);
+  final centerId = (await coach.from('admin_profiles').select('center_id').eq('user_id',coach.auth.currentUser!.id).single())['center_id'] as String;
+  final admin = HandoverRepository(coach, previousId, centerId);
+  final guest = HandoverRepository(successor, nextId, centerId);
   await expectLater(guest.load(), throwsA(isA<PostgrestException>()));
   final before = await admin.load();
   expect(

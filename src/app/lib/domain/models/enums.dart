@@ -11,12 +11,15 @@ library;
 // =====================================================================
 // UserRole — 사용자 역할 (트레이너/회원/관리자)
 // =====================================================================
+/// 센터 배정과 운영자 전용 여부에 따라 앱에서 계산하는 관리 범위.
+enum ManagementAccess { none, center, service }
+
 /// 사용자 역할. Supabase의 `user_role` ENUM과 1:1.
 ///
 /// **판정 방법:**
 ///   클라이언트는 본인의 trainer_profiles / member_profiles 행 존재 여부로 판정.
 ///   DB의 `current_user_role()` 함수와 동일한 로직 (data_model.md §3.1).
-///   admin은 Phase 3에서 추가 — 현재는 미사용.
+///   admin은 센터 배정과 서비스 운영 권한을 추가 확인한다.
 ///
 /// 참고: docs/data_model.md §2.1 user_role ENUM,
 ///       docs/develop_plan.md §3 라우트 맵 (역할별 진입 화면).
@@ -172,11 +175,7 @@ enum RenewalAlertLevel {
 ///   aiConfirmed → AI 초안을 트레이너가 확인 (수정 여부 무관)
 ///
 /// 참고: docs/data_model.md §2.1, AI-C 안전성.
-enum NoteSource {
-  manual,
-  aiDraft,
-  aiConfirmed,
-}
+enum NoteSource { manual, aiDraft, aiConfirmed }
 
 // =====================================================================
 // NotificationStatus — 발송 안내 메시지의 검수/발송 상태 (AI-B)

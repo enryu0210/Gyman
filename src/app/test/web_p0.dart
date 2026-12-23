@@ -15,8 +15,29 @@ import 'features/service_operator_test.dart' as support;
 import 'features/shared_condition_test.dart' as conditions;
 import 'features/trainer_hours_setup_test.dart' as hours;
 
+import 'features/center_admin_invite_test.dart' as center_admin_invite;
+import 'features/center_trainers_test.dart' as center_trainers;
+import 'features/member_payment_test.dart' as member_payment;
+import 'features/monthly_report_test.dart' as monthly_report;
+import 'features/operating_profit_test.dart' as operating_profit;
+import 'features/receivable_followups_test.dart' as receivable_followups;
+import 'features/settlement_appeal_test.dart' as settlement_appeal;
+import 'features/settlement_test.dart' as settlement;
+import 'features/support_inbox_test.dart' as support_inbox;
+import 'features/required_documents_test.dart' as required_documents;
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  group('관리자 초대', center_admin_invite.main);
+  group('소속 관리', center_trainers.main);
+  group('회원 수납', member_payment.main);
+  group('월간 리포트', monthly_report.main);
+  group('손익', operating_profit.main);
+  group('미수금', receivable_followups.main);
+  group('이의', settlement_appeal.main);
+  group('정산', settlement.main);
+  group('문의', support_inbox.main);
+  group('약관 변경', required_documents.main);
   group('역할 경로', redirect.main);
   group('운영 권한', support.main);
   group('회원 인수인계', handover.main);

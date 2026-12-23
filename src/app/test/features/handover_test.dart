@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gyman/features/admin/handover/handover_providers.dart';
+import 'package:gyman/features/auth/auth_providers.dart';
 import 'package:gyman/features/admin/handover/handover_repository.dart';
 import 'package:gyman/features/admin/handover/handover_screen.dart';
 
@@ -15,6 +16,20 @@ class _Repository extends Fake implements HandoverRepository {
   int attempts = 0;
   Completer<void>? delay;
   bool changed = false;
+  String? issue;
+  bool failPreview = false;
+  @override
+  Future<HandoverSchedule> schedule(
+    HandoverMember member,
+    String nextId,
+  ) async {
+    if (failPreview) throw StateError('연결 끊김');
+    return HandoverSchedule.fromJson({
+      'warnings': [
+        if (issue != null) {'time': '2026-12-21 10:00', 'status': issue},
+      ],
+    });
+  }
 
   @override
   Future<HandoverOverview> load() async {
@@ -70,7 +85,14 @@ class _Repository extends Fake implements HandoverRepository {
 Future<void> _open(WidgetTester tester, _Repository repository) async {
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [handoverRepositoryProvider.overrideWithValue(repository)],
+      overrides: [
+        managementScopeProvider.overrideWithValue((
+          userId: 'manager',
+          centerId: 'home',
+          isServiceOperator: false,
+        )),
+        handoverRepositoryProvider.overrideWithValue(repository),
+      ],
       child: const MaterialApp(home: HandoverScreen()),
     ),
   );
@@ -95,12 +117,39 @@ Future<void> _select(WidgetTester tester) async {
   expect(find.textContaining('새 담당자 이름으로'), findsOneWidget);
   expect(find.textContaining('사진·영상'), findsOneWidget);
   expect(find.textContaining('초대 코드'), findsOneWidget);
-  await _tap(tester, find.text('트레이너 선택'));
+  await _tap(tester, find.byType(DropdownButton<HandoverTrainer>));
   await _tap(tester, find.text('이담당 · 1234').last);
   expect(find.text('김담당 → 이담당 · 1234'), findsOneWidget);
 }
 
 void main() {
+  testWidgets('일정을 다시 확인해 수업이 겹치면 확정을 막는다', (tester) async {
+    final repo = _Repository()..failPreview = true;
+    await _open(tester, repo);
+    await _select(tester);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+    repo
+      ..failPreview = false
+      ..issue = 'conflict';
+    await _tap(tester, find.text('일정 다시 확인'));
+    expect(find.textContaining('10:00 · 다른 수업과 겹침'), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+    expect(repo.attempts, 0);
+  });
+  testWidgets('근무표 밖 수업은 시각을 안내하고 기존 예약을 유지할 수 있다', (tester) async {
+    final repo = _Repository()..issue = 'outside';
+    await _open(tester, repo);
+    await _select(tester);
+    expect(find.textContaining('10:00 · 근무 시간 밖'), findsOneWidget);
+    await _tap(tester, find.text('인수인계 확정'));
+    expect(repo.changed, isTrue);
+  });
   testWidgets('작은 화면에서 회원 검색 후 인계하고 중복 저장을 막으며 이력을 갱신한다', (tester) async {
     await tester.binding.setSurfaceSize(const Size(320, 620));
     addTearDown(() => tester.binding.setSurfaceSize(null));

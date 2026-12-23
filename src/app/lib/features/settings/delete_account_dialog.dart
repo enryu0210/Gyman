@@ -41,17 +41,21 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
   Future<void> _confirm() async {
     FocusScope.of(context).unfocus();
     setState(() => _error = null);
-    await ref.read(deleteAccountControllerProvider.notifier).deleteAccount(
-          reason: _reason,
-          detail: _detailCtrl.text,
-        );
+    await ref
+        .read(deleteAccountControllerProvider.notifier)
+        .deleteAccount(reason: _reason, detail: _detailCtrl.text);
     if (!mounted) return;
     final state = ref.read(deleteAccountControllerProvider);
     if (state.hasError) {
       final err = state.error;
-      setState(() => _error = err is Exception
-          ? err.toString().replaceFirst('SettingsFailure(', '').replaceFirst(')', '')
-          : '탈퇴 처리에 실패했습니다. 잠시 후 다시 시도해 주세요.');
+      setState(
+        () => _error = err is Exception
+            ? err
+                  .toString()
+                  .replaceFirst('SettingsFailure(', '')
+                  .replaceFirst(')', '')
+            : '탈퇴 처리에 실패했습니다. 잠시 후 다시 시도해 주세요.',
+      );
       return;
     }
     // 성공 — 컨트롤러가 로그아웃했고, 라우터가 /login 으로 보낸다.
@@ -93,9 +97,9 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
                 '· 트레이너가 기록한 수업 내용·계약·영상·인바디·메모\n'
                 '· 안내 본문과 검수·발송·읽음 기록\n'
                 '  (트레이너의 관리 자료라 보존되며, 회원 정보는 익명 처리됩니다)',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colors.onErrorContainer,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: colors.onErrorContainer),
               ),
             ),
             const SizedBox(height: 16),

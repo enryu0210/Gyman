@@ -1,8 +1,14 @@
-/// 접수 당시 센터가 기준이므로 현재 회원 명단으로 문의 범위를 다시 계산하지 않는다.
-/// 서버가 센터 관리자와 서비스 운영자의 열람 및 처리 권한을 구분한다(0046).
+/// 문의가 접수된 센터를 기준으로 목록·건수·처리를 함께 제한한다.
+/// 서버가 접수 시 소속을 기록하며, 최종 권한은 0046의 행 보안 정책이 검사한다.
 library;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+typedef SupportScope = ({
+  String userId,
+  String? centerId,
+  bool isServiceOperator,
+});
 
 /// 문의 1건.
 class SupportInquiry {
@@ -33,16 +39,16 @@ class SupportInquiry {
   bool get isOpen => status == 'open';
 
   static SupportInquiry _fromRow(Map<String, dynamic> r) => SupportInquiry(
-        id: r['id'] as String,
-        userId: r['user_id'] as String?,
-        centerId: r['center_id'] as String?,
-        role: r['role'] as String?,
-        message: (r['message'] as String?) ?? '',
-        appVersion: r['app_version'] as String?,
-        status: (r['status'] as String?) ?? 'open',
-        createdAt: _parseDate(r['created_at']),
-        handledAt: _parseDate(r['handled_at']),
-      );
+    id: r['id'] as String,
+    userId: r['user_id'] as String?,
+    centerId: r['center_id'] as String?,
+    role: r['role'] as String?,
+    message: (r['message'] as String?) ?? '',
+    appVersion: r['app_version'] as String?,
+    status: (r['status'] as String?) ?? 'open',
+    createdAt: _parseDate(r['created_at']),
+    handledAt: _parseDate(r['handled_at']),
+  );
 
   static DateTime? _parseDate(dynamic v) {
     if (v == null) return null;
@@ -52,17 +58,36 @@ class SupportInquiry {
 
 class SupportInboxRepository {
   final SupabaseClient _client;
+  final SupportScope _scope;
 
-  SupportInboxRepository(this._client);
+  SupportInboxRepository(this._client, this._scope);
+
+  PostgrestFilterBuilder<T> _scoped<T>(PostgrestFilterBuilder<T> query) {
+    // 인증 이벤트가 화면에 도착하기 전에 다른 계정으로 바뀌어도 이전 요청을 보내지 않는다.
+    if (_client.auth.currentUser?.id != _scope.userId) {
+      throw StateError('로그인 계정이 변경되었습니다.');
+    }
+    if (_scope.isServiceOperator) return query;
+    final centerId = _scope.centerId;
+    if (centerId == null) throw StateError('관리 센터가 지정되지 않았습니다.');
+    return query.eq('center_id', centerId);
+  }
 
   static const _columns =
-      'id, user_id, center_id, role, message, app_version, status, created_at, handled_at';
+      'id, center_id, role, message, app_version, status, created_at, handled_at';
 
-  /// 권한 내 미처리 문의가 먼저 오도록 open을 handled보다 앞에 둔다.
-  Future<List<SupportInquiry>> fetchAll() async {
-    final rows = await _client
-        .from('support_inquiries')
-        .select(_columns)
+  /// 미처리 건수를 서버에서 세어 목록 조회의 행 수 제한에 영향을 받지 않는다.
+  Future<int> countOpen() async => await _scoped(
+    _client.from('support_inquiries').count().eq('status', 'open'),
+  );
+
+  Future<List<SupportInquiry>> fetchAll({bool unassignedOnly = false}) async {
+    var query = _scoped(_client.from('support_inquiries').select(_columns));
+    if (unassignedOnly) {
+      if (!_scope.isServiceOperator) throw StateError('운영자만 미배정 문의를 볼 수 있습니다.');
+      query = query.isFilter('center_id', null);
+    }
+    final rows = await query
         // 미처리(open)가 위로, 그 안에서 최신순.
         .order('status', ascending: false)
         .order('created_at', ascending: false);
@@ -73,13 +98,9 @@ class SupportInboxRepository {
 
   /// 문의를 처리완료로 표시.
   Future<void> markHandled(String id) async {
-    // 처리 권한이 사라졌거나 다른 기기에서 먼저 처리한 경우 성공으로 표시하지 않는다.
-    await _client
-        .from('support_inquiries')
-        .update({'status': 'handled'})
-        .eq('id', id)
-        .eq('status', 'open')
-        .select('id')
-        .single();
+    // 권한 변경·중복 처리로 0건이 수정되면 성공으로 표시하지 않는다. 처리 시각은 서버가 기록한다.
+    await _scoped(
+      _client.from('support_inquiries').update({'status': 'handled'}),
+    ).eq('id', id).eq('status', 'open').select('id').single();
   }
 }

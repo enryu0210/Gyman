@@ -11,7 +11,6 @@ import 'package:gyman/features/admin/center/center_settings_providers.dart';
 import 'package:gyman/features/admin/center/center_settings_repository.dart';
 import 'package:gyman/features/admin/dashboard/admin_dashboard_providers.dart';
 import 'package:gyman/features/admin/dashboard/admin_dashboard_repository.dart';
-import 'package:gyman/features/admin/support/deletion_reasons_screen.dart';
 import 'package:gyman/features/admin/support/support_inbox_providers.dart';
 import 'package:gyman/features/admin/support/support_inbox_repository.dart';
 import 'package:gyman/features/auth/auth_providers.dart';
@@ -26,11 +25,13 @@ import 'package:gyman/features/member/notices/member_notices_repository.dart';
 import 'package:gyman/features/member/videos/member_videos_providers.dart';
 import 'package:gyman/features/self_log/self_log_providers.dart';
 import 'package:gyman/features/settings/sensitive_consent.dart';
+import 'package:gyman/features/legal/required_documents.dart';
 import 'package:gyman/features/settings/settings_providers.dart';
 import 'package:gyman/features/settings/settings_repository.dart';
 
 import '../redesign_samples.dart';
 import 'trainer_data.dart';
+import 'package:gyman/features/settlements/appeal_repository.dart';
 
 // 초대 코드를 촬영하는 동안에는 동의가 실제로 저장되지 않게 한다.
 class _NoConsentWrite extends Fake implements SettingsRepository {
@@ -44,10 +45,22 @@ class _Recovery extends PasswordRecoveryNotifier {
   bool build() => true;
 }
 
-List<Override> accessData({bool signedIn = false, bool recovery = false}) => [
+List<Override> accessDefaults({
+  bool recovery = false,
+  bool currentDocs = true,
+}) => [
+  requiredDocumentsProvider.overrideWith((_) async => currentDocs),
   settingsRepositoryProvider.overrideWithValue(_NoConsentWrite()),
   isSupabaseReadyProvider.overrideWithValue(true),
   passwordRecoveryProvider.overrideWith(recovery ? _Recovery.new : _Normal.new),
+];
+
+List<Override> accessData({
+  bool signedIn = false,
+  bool recovery = false,
+  bool currentDocs = true,
+}) => [
+  ...accessDefaults(recovery: recovery, currentDocs: currentDocs),
   authStateProvider.overrideWith(
     (_) => Stream.value(
       signedIn
@@ -139,33 +152,12 @@ List<Override> memberData({bool withdrawn = false}) => [
   ),
 ];
 
-List<Override> adminData({bool operator = false}) => [
-  ...samples(
-    role: UserRole.admin,
-    isAdmin: true,
-    isServiceOperator: operator,
-    clock: galleryNow,
-  ),
-  if (operator)
-    recentDeletionReasonsProvider.overrideWith(
-      (_) async => [
-        (
-          reason: 'switched',
-          detail: '이사로 가까운 센터에 등록했어요.',
-          createdAt: galleryNow,
-        ),
-        (
-          reason: 'not_using',
-          detail: null,
-          createdAt: galleryNow.subtract(const Duration(days: 1)),
-        ),
-        (
-          reason: 'privacy',
-          detail: '운동을 쉬는 동안 계정을 정리하려고 합니다.',
-          createdAt: galleryNow.subtract(const Duration(days: 3)),
-        ),
-      ],
-    ),
+List<Override> adminData({AppealRepository? appeals}) => [
+  ...samples(role: UserRole.admin, isAdmin: true, clock: galleryNow),
+  if (appeals == null)
+    pendingAppealCountProvider.overrideWith((_) async => 0)
+  else
+    appealRepositoryProvider.overrideWithValue(appeals),
   openInquiryCountProvider.overrideWith((_) async => 2),
   // 표시할 숫자를 화면에 직접 넣지 않고 실제 대시보드 집계 로직을 거친다.
   adminDashboardProvider.overrideWith(
@@ -213,7 +205,7 @@ List<Override> adminData({bool operator = false}) => [
         SupportInquiry(
           id: 'inquiry-$i',
           userId: 'member-$i',
-          centerId: operator && i == 0 ? null : 'studio',
+          centerId: 'studio',
           role: 'member',
           message: message,
           appVersion: '1.0.0',

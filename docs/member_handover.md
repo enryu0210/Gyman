@@ -1,5 +1,7 @@
 # 같은 센터의 회원 인수인계
 
+> [웹 베타 통합 기준](web_beta_integration.md) 인수인계는 관리자 화면 `/admin/handover`에서 진행하며 0056의 일정 충돌 검사와 0050의 안내 교체를 함께 적용한다. 아래 내용은 각 작업 당시의 기록이다.
+
 2026-12-17에 `feature/booking-exceptions`에서 `feature/member-handover`를 분기했다. 개발 DB `gyman-dev`에 [0049](../src/supabase/migrations/0049_member_handover.sql)를 적용했다. 공개 웹 배포, 실기기와 TestFlight 작업, 서비스 운영자 지정은 진행하지 않았다.
 
 ## 사용하는 방법
