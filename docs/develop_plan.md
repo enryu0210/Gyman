@@ -15,7 +15,7 @@
 > 여기엔 **아직 안 끝난 것만** 둔다 — 완료 서사가 계속 쌓이면 "지금 뭘 해야 하나"가 묻힌다.
 
 ### 기반 (전부 완료)
-- 개발 DB에 `0064`까지 반영했다. `0052~0063`은 별도 브랜치 `design/app-redesign`에서 적용했다. AI 초안 함수 4종을 [Gemini Helium](gemini_helium.md)으로 갱신했다.
+- 개발 DB에 `0064`까지 반영했다. `0052~0063`은 별도 브랜치 `design/app-redesign`에서 적용했다. AI 초안 함수 4종은 [Gemini Helium](gemini_helium.md)에 [고정 문장만 요청](private_ai_inputs.md)한다.
 - 구현된 기능 전체 목록 → `shipped.md` §1, 지켜야 할 제약 → `shipped.md` §3.
 
 ### P0 웹 검증 결과
@@ -29,6 +29,7 @@
 - [x] [전날 자동 안내](pre_session_notices.md)는 수업당 한 건만 준비한다. 인계로 취소한 미발송 초안을 새 담당자의 검수함에 다시 만들고 기존 발송·직접 취소 건은 제외한다.
 - [x] [회원용 체형 설명과 AI 메모 한글화](member_condition_notes.md)를 적용했다. 전용 메모의 직접 조회를 차단하고 회원 홈과 개인 운동 기록에서 공개 문구를 표시한다.
 - [x] [AI 재등록 멘트·코칭 가이드](ai_guidance_web_check.md)의 입력 근거, 동의, 검수 전 비공개와 발송 후 회원 노출을 웹에서 검증했다. 실제 외부 모델의 문장 품질은 별도 확인이 필요하다.
+- [x] [외부 AI 입력 제한](private_ai_inputs.md)을 적용했다. 회원 정보와 건강 기록은 Gyman 서버에서만 개인별 문구에 반영한다.
 
 ### ⬜ 앞으로
 - 정식 배포 전 [민감정보 동의 철회·재동의와 법무 검토](legal_docs_gap_check.md)를 진행한다.
@@ -240,9 +241,9 @@ class RenewalCalculator {
 | 1.6 | ✅ 예약 + 노쇼/취소 기록 (M3) | High | 차감 규정 자동 표시 (chip 필터, 캘린더 위젯은 보류) |
 | 1.7 | ✅ 재등록 알림 자동화 ("5회 남음" 등) (M1) | High | **in-app 구현. FCM 푸시는 보류**(채널 준비 후) |
 | 1.8 | 수업 전날 회원 안내 메시지 자동 적재 (M1) | High | ✅ [전날 안내 검증](pre_session_notices.md) 완료. 오전 9시 내일 확정 수업별 기본 초안 생성, 중복 방지, 인계 시 담당자 교체 및 재검수. 트레이너가 발송하면 회원 앱에 표시한다. |
-| **1.9** | **AI-B. 회원 안내 메시지 초안 LLM 생성** | High | ✅ **검수 게이트 + LLM 생성 연동 완료** — AI 검수 허브(`/trainer/ai-review`) + 승인/수정/취소/일괄승인 + 홈 배지. 회원 상세 "AI 초안 생성"(트리거/톤 선택) → `generate-message-draft` Edge Function(Gemini) 호출 → draft 적재 → 검수 큐. 실패 시 code별 폴백 UX(consent/rate_limit/llm_failed). 실발송(sent 전이)은 FCM/회원앱 준비 후. 안전장치: 도메인 `NotificationStatus.isVisibleToMember`(sent만) 단위테스트 + 서버 동의/마스킹/한도. |
-| **1.10** | **AI-C. 트레이너 메모 자동 초안 (수업 기록 기반)** | High | ✅ 구현 — `generate-memo-draft` Edge Function(최근 done 수업 기록 기반, 동의/마스킹/한도/폴백 가드) → `member_notes` source='ai_draft' 적재. 회원 상세 "트레이너 전용 메모" 카드에서 확정(ai_confirmed)/수정/삭제 + 직접 추가. RLS `notes_member_deny` + visibility=trainer_only 로 회원 차단. (현재는 트레이너 수동 트리거 — 저장 시 자동 트리거는 비용/동의 고려해 보류) |
-| **1.11** | **LLM API 연동 + 비용/장애 가드** | High | ⏳ **서버 코어 구현** — 배포 파이프라인(`supabase init`/health) + `generate-message-draft` Edge Function(Gemini 호출 + 동의 확인 + **PII 마스킹**[실명→{{NAME}}] + 일일 호출 한도[`ai_call_logs` 0017] + 장애 시 구조화 에러로 수동 폴백 유도). 키는 `supabase secrets`(서버)에만. **남은 작업:** 사용자 `deploy` + `LLM_API_KEY` 설정 후 동작 검증, 그다음 Flutter "초안 생성" 버튼 연동. |
+| **1.9** | **AI-B 회원 안내** | High | ✅ 안내의 말투에 맞는 공통 문장을 받아 서버에서 이름·일정·잔여 횟수를 추가한다. 검수 후 발송한 문구만 회원이 읽을 수 있다. |
+| **1.10** | **AI-C. 트레이너 메모 자동 초안 (수업 기록 기반)** | High | ✅ 구현 — `generate-memo-draft` Edge Function(최근 done 수업 기록 기반, 동의 확인과 외부 요청 제한, 일일 한도 및 장애 처리) → `member_notes` source='ai_draft' 적재. 회원 상세 "트레이너 전용 메모" 카드에서 확정(ai_confirmed)/수정/삭제 + 직접 추가. RLS `notes_member_deny` + visibility=trainer_only 로 회원 차단. (현재는 트레이너 수동 트리거 — 저장 시 자동 트리거는 비용/동의 고려해 보류) |
+| **1.11** | **외부 AI 요청 및 비용·장애 처리** | High | ✅ 서버에서 정한 7가지 요청만 허용한다. 초안 생성 동의와 일일 한도를 확인하며 오류가 나면 직접 작성을 안내한다. |
 | 1.12 | **TestFlight 베타 배포 (iOS 우선)** | High | 친구 디바이스에서 설치 성공. **전제 변경(2026-07-30):** 테스터 전원 아이폰 → iOS 가 크리티컬 패스. Windows 에서 `.ipa` 빌드 불가(클라우드 macOS CI 필요) + Apple Developer Program 등록 대기가 최장 리드타임. 상세 → `docs/ios_beta_plan.md` |
 
 > **Phase 1 완료 정의(DoD):**
@@ -424,7 +425,7 @@ Analytics.track('app_open_initiator', 'self' | 'notification');
 | 신체 사진 암호화 저장 (Supabase Storage + bucket 정책) | C3 착수 전 | 민감정보 |
 | 개인정보 수집·이용 동의 화면 | Phase 1 종료 전 | 베타도 동의 필요 |
 | **AI(외부 LLM) 데이터 전송 동의 별도 항목** | **Phase 1 베타 배포 전 (필수)** | 회원 이름·컨디션·메모 일부가 외부 API로 전송됨. 동의 못 받으면 해당 회원은 AI 기능 비활성화 |
-| **LLM 호출 시 개인 식별 정보(PII) 마스킹** | **Phase 1 1.11 작업과 함께** | 회원 실명 → "회원A" 등 토큰화 후 전송. 응답 받아서 다시 치환 |
+| **외부 AI 입력 제한** | **적용 완료** | 회원 자료를 외부 AI 요청에 넣지 않는다. 공통 문장을 받은 뒤 Gyman 서버에서 초안을 완성한다. |
 | 개인정보처리방침 페이지 | Phase 2 종료 전 | 스토어 심사 필수 |
 | iOS Health/Camera 권한 사용 목적 명시 | Phase 1 빌드 시 | 미기재 시 심사 반려 — **그 전에 런타임 즉시 크래시**(iOS 는 문구 없으면 접근 자체가 중단됨) |
 | **App Store Connect: 지원 URL + 개인정보 처리방침 URL** | **iOS 베타 등록 시(필수 입력)** | 웹에 접근 가능한 URL 이어야 함 — 앱 내 문의하기로 대체 불가. **현재 미준비** (`ios_beta_plan.md` §4-5) |

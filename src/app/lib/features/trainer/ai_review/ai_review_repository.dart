@@ -301,7 +301,7 @@ class AiReviewRepository {
   /// `generate-message-draft` Edge Function 을 호출해 AI 메시지 초안을 생성한다.
   ///
   /// **LLM 키는 서버(시크릿)에만** 있으므로 클라이언트는 함수 호출만 한다.
-  /// 서버가 동의 확인 / PII 마스킹 / 호출 한도 / Gemini 호출 / draft 적재를 모두 처리.
+  /// 서버가 동의 확인 / 외부 입력 제한 / 호출 한도 / Gemini 호출 / draft 적재를 모두 처리.
   /// 성공 시 생성된 draft id 반환(초안은 검수 큐에 status='draft' 로 쌓임).
   ///
   /// 실패는 [AiGenerationException] 으로 던진다(code 로 폴백 UX 분기):

@@ -232,8 +232,7 @@ class _OfflineConsentField extends StatelessWidget {
 /// 쓰되(SwitchListTile + 강조 표면), 등록 화면의 "최소 입력" 성격에 맞춰
 /// 긴 설명 문단은 생략한 간결형.
 ///
-/// **개인정보의 제3자(LLM) 제공 동의라 텍스트 필드 사이에 스위치 하나만
-/// 끼우지 않고 별도 카드로 구분한다** — 그래야 트레이너가 그냥 지나치지 않는다.
+/// 동의는 초안 생성에만 적용되며 회원별 자료는 외부 모델이 받지 않는다.
 /// 상세 설명·되돌리기는 회원 상세의 [수정] 동의 카드에서. 기본은 꺼짐.
 class _AiConsentField extends StatelessWidget {
   const _AiConsentField({
@@ -262,8 +261,7 @@ class _AiConsentField extends StatelessWidget {
         secondary: const Icon(Icons.auto_awesome_outlined),
         title: const Text('AI 사용 동의'),
         subtitle: const Text(
-          '회원에게 동의를 받았다면 켜 주세요. 켜면 이 회원 정보로 '
-          'AI 초안·재등록 멘트를 생성할 수 있습니다.',
+          '회원이 AI 초안 작성에 동의했다면 켜 주세요. 외부 AI에는 공통 문구만 요청하며 회원 정보는 보내지 않습니다.',
         ),
       ),
     );

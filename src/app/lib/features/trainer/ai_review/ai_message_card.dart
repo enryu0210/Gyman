@@ -4,7 +4,7 @@
 /// 버튼 → [showGenerateDraftDialog] → 성공 시 검수 큐(draft)에 적재되고,
 /// SnackBar 로 "AI 검수에서 확인" 을 안내(이동 액션 제공).
 ///
-/// 실제 생성/동의확인/마스킹/한도/폴백은 다이얼로그+Edge Function 이 담당.
+/// 실제 생성/동의확인/입력 제한/한도/폴백은 다이얼로그+Edge Function 이 담당.
 library;
 
 import 'package:flutter/material.dart';
@@ -54,8 +54,8 @@ class _AiMessageCardState extends ConsumerState<AiMessageCard> {
             ),
             const SizedBox(height: 8),
             Text(
-              '회원 특성을 반영한 안내 메시지 초안을 AI 가 작성합니다. '
-              '승인 전엔 회원에게 전송되지 않습니다.',
+              'AI가 쓴 공통 문구에 Gyman 서버가 회원별 기록을 더합니다. '
+              '검수 후 발송하면 회원에게 표시됩니다.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
                   ),

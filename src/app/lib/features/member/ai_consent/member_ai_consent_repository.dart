@@ -1,9 +1,6 @@
 /// 회원 본인의 AI 사용 동의 상태 조회 + 거부 토글.
 ///
-/// **왜 회원 쪽에 따로 두나:** AI 동의를 켜는 UI 는 트레이너 화면에만 있었고
-/// 회원은 본인 상태를 보지도 끄지도 못했다. 그런데 개인정보 처리방침은
-/// "회원이 동의한 경우에만" LLM 에 보낸다고 단언한다 — 문안이 사실과 달랐다.
-/// (docs/legal_docs_gap_check.md A-2)
+/// 공통 문구만 요청해도 회원이 거부하면 AI 초안 생성을 중단한다.
 ///
 /// **트레이너 저장소를 재사용하지 않는 이유:** `trainer/member/member_repository`
 /// 는 "담당 회원 목록"이 전제라 RLS 경로가 다르고, 회원은 자기 행 하나만 보면 된다.
@@ -27,7 +24,7 @@ class MemberAiConsentState {
   /// 회원 본인이 거부했는지.
   final bool memberOptedOut;
 
-  /// 실제로 AI 에 전송되는 상태인지. 서버 판정(`ai_consent_effective`)과 같은 식.
+  /// AI 초안을 만들 수 있는 상태인지. 서버 판정(`ai_consent_effective`)과 같은 식.
   bool get isActive => trainerRecorded && !memberOptedOut;
 }
 

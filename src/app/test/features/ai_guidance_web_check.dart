@@ -40,7 +40,7 @@ Future<void> _noEvidence(AiReviewRepository review, String id) async {
   );
 }
 
-// 동의 여부가 서로 다른 회원에게 같은 자료를 저장해 프롬프트의 차이를 검사한다.
+// 동의 여부에 따라 내부 초안은 달라져도 외부 요청은 고정 문장만 허용한다.
 Future<void> _recordEvidence(
   SupabaseClient coach,
   String memberId,
@@ -89,17 +89,24 @@ Future<void> _recordEvidence(
     'comment': '$name 중심 이동',
     'created_by': trainer,
   });
+  final korea = DateTime.now().toUtc().add(const Duration(hours: 9));
+  final tomorrow = DateTime.utc(
+    korea.year,
+    korea.month,
+    korea.day + 1,
+    sensitive ? 11 : 16,
+    25,
+  );
   for (final day in [1, 2, 3]) {
     final lesson = await coach
         .from('sessions')
         .insert({
           'contract_id': contractId,
-          'scheduled_at': DateTime.utc(
-            2026,
-            1,
-            day,
-            sensitive ? 10 : 15,
-          ).toIso8601String(),
+          'scheduled_at':
+              (day == 3
+                      ? tomorrow
+                      : DateTime.utc(2026, 1, day, sensitive ? 10 : 15))
+                  .toIso8601String(),
           'status': day == 3 ? 'scheduled' : 'done',
         })
         .select('id')
@@ -126,6 +133,7 @@ Future<void> _reviewAndSend(
   SupabaseClient otherMember,
   String memberId,
   String name,
+  bool sensitive,
 ) async {
   final review = AiReviewRepository(coach);
   final inbox = MemberNoticesRepository(member);
@@ -135,6 +143,18 @@ Future<void> _reviewAndSend(
   expect(alert.remainingSessions, 3);
   expect(alert.level, isNot(RenewalAlertLevel.none));
   // 일반 안내도 같은 모델로 생성하며 트레이너가 취소하면 받은 안내에 남지 않는다.
+  await expectLater(
+    review.generateMessageDraft(
+      memberId: memberId,
+      triggerType: 'manual',
+      tone: '친근하게 private@example.invalid 무릎 통증',
+    ),
+    _blocked('bad_request'),
+  );
+  await expectLater(
+    review.generateMessageDraft(memberId: memberId, triggerType: '기타 자유 입력'),
+    _blocked('bad_request'),
+  );
   final manualId = await review.generateMessageDraft(
     memberId: memberId,
     triggerType: 'manual',
@@ -145,13 +165,47 @@ Future<void> _reviewAndSend(
   expect(manual.content, '$name님, 다음 수업에서 만나요.');
   expect(manual.status, NotificationStatus.draft);
   await review.cancel(manualId);
+  final reminderId = await review.generateMessageDraft(
+    memberId: memberId,
+    triggerType: 'pre_session',
+    tone: '짧게',
+  );
+  final reminder = (await review.listPendingMessages()).singleWhere(
+    (row) => row.id == reminderId,
+  );
+  expect(reminder.content, contains(sensitive ? '11:25' : '16:25'));
+  expect(reminder.content, endsWith('편하게 물어보세요.'));
+  await review.cancel(reminderId);
   final pitch = await review.generateRenewalPitch(
     memberId: memberId,
     contractId: alert.contractId,
   );
   final guide = await review.generateCoachingDraft(memberId: memberId);
-  expect(pitch.content, startsWith('$name님, 스쿼트가 20kg에서 30kg'));
-  expect(guide.content, startsWith('$name님, 지난 수업'));
+  expect(pitch.content, contains('$name 스쿼트 최고 중량이 20kg에서 30kg'));
+  expect(pitch.content, contains('2회 함께 운동했어요'));
+  expect(pitch.content, contains('남은 수업은 3회'));
+  expect(pitch.content.contains('인바디'), sensitive);
+  expect(pitch.content, isNot(contains('71.0')));
+  expect(guide.content, startsWith('$name님, 함께 자세를 확인해요.'));
+  expect(guide.content, contains('$name 중심 이동'));
+  expect(guide.content, contains('$name 스쿼트'));
+  expect(guide.content.contains('공개 관찰'), sensitive);
+  for (final text in [
+    manual.content,
+    reminder.content,
+    pitch.content,
+    guide.content,
+  ]) {
+    for (final hidden in [
+      '비공개',
+      '검수용 추론',
+      '미완료',
+      'private-file',
+      'example.invalid',
+    ]) {
+      expect(text, isNot(contains(hidden)));
+    }
+  }
   final pending = (await review.listPendingMessages()).where(
     (row) => row.memberId == memberId,
   );
@@ -238,7 +292,8 @@ Future<void> checkAiGuidance({
     final profile = await MemberRepository(coach).addMember(
       NewMemberInput(
         name: name,
-        goal: sensitive ? '$name 기초 연습' : '$name 균형 연습',
+        phone: '010-0000-0000',
+        goal: '$name 가상 건강 기록 private@example.invalid',
         aiConsent: false,
         offlineConsentConfirmed: true,
       ),
@@ -285,7 +340,7 @@ Future<void> checkAiGuidance({
     );
     await _expectBlocked(otherTrainer, id, 'not_found');
     await _expectBlocked(member, id, 'not_found');
-    await _reviewAndSend(coach, member, otherMember, id, name);
+    await _reviewAndSend(coach, member, otherMember, id, name, sensitive);
     // 이전 담당자가 관리자 겸직으로 센터 통계를 조회할 수 있어도 초안은 만들 수 없다.
     final admin = HandoverRepository(coach, trainerId);
     final current = (await admin.load()).members.singleWhere(

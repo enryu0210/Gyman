@@ -49,7 +49,7 @@ class _Tile extends ConsumerWidget {
           secondary: const Icon(Icons.auto_awesome_outlined),
           title: const Text('AI 기능 사용'),
           subtitle: Text(_subtitle()),
-          // 스위치가 켜짐 = 전송 허용. 회원이 끄면 곧바로 거부로 기록된다.
+          // 회원이 끄면 공통 문구를 사용한 초안 생성도 거부한다.
           value: state.isActive,
           // 트레이너 동의 기록이 없으면 켤 대상이 없다 → 조작 불가.
           // (회원이 혼자 켜봐야 서버가 ai_consent 로 막는다)
@@ -60,9 +60,9 @@ class _Tile extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(72, 0, 20, 12),
           child: Text(
-            '켜면 수업 기록·인바디 등이 이름을 가린 채 외부 AI 서비스로 전달되어 '
-            '트레이너의 메모·안내 초안 작성에 쓰입니다. 언제든 끌 수 있고, '
-            '끄면 트레이너가 다시 켤 수 없습니다.',
+            '외부 AI에는 미리 정한 공통 문구만 요청합니다. '
+            '이름, 수업 기록, 건강정보는 보내지 않습니다. '
+            '회원별 내용은 Gyman 서버에서 더합니다. 끄면 트레이너도 다시 켤 수 없습니다.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: colors.onSurfaceVariant,
             ),
@@ -73,9 +73,9 @@ class _Tile extends ConsumerWidget {
   }
 
   String _subtitle() {
-    if (state.memberOptedOut) return '거부함 — 전달되지 않습니다';
+    if (state.memberOptedOut) return '거부함 · 새 AI 초안을 만들 수 없습니다';
     if (!state.trainerRecorded) return '트레이너가 아직 동의를 등록하지 않았습니다';
-    return '사용 중 — 이름을 가린 기록이 전달됩니다';
+    return '사용 중 · 트레이너가 AI 초안을 만들 수 있습니다';
   }
 
   Future<void> _apply(BuildContext context, WidgetRef ref, bool allow) async {

@@ -8,15 +8,9 @@
 //      ※ 트레이너 기록(ai_consent) AND NOT 회원 거부(ai_consent_member_optout).
 //        회원이 거부하면 트레이너가 켜도 전송되지 않는다 (0040).
 //   4) 일일 호출 한도(비용 가드) 확인 — 초과 시 차단
-//   5) 컨텍스트 수집(목적/잔여 횟수/수업 시각) + PII 마스킹(실명 → {{NAME}})
-//   6) Gemini 호출 — 실패 시 앱이 수동 입력으로 폴백하도록 구조화된 에러 반환
-//   7) 응답에서 실명 복원 → outgoing_notifications 에 status='draft', ai_generated=true 적재
-//   8) ai_call_logs 에 결과 기록(success/failed/blocked)
-//
-// 보안 핵심:
-//   - LLM API 키는 서버 시크릿(LLM_API_KEY)에만. 클라이언트 노출 0.
-//   - 회원 실명은 LLM 으로 전송하지 않음 — {{NAME}} 토큰으로 보내고 응답에서 복원.
-//   - 미검수 발송 차단: 여기서는 draft 까지만. 승인/발송은 트레이너 검수(1.9 게이트).
+//   5) 실제 예약과 계약은 Gyman 서버에서만 확인한다.
+//   6) Gemini는 지정된 말투의 공통 마무리 문장만 작성한다.
+//   7) 회원과 일정 정보를 내부에서 결합한 뒤 검수함에 저장한다.
 //
 // 환경변수(supabase secrets):
 //   LLM_API_KEY   : Gemini API 키 (필수)
@@ -27,7 +21,7 @@
 // =====================================================================
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { geminiModel, generateDraftText } from "../_shared/gemini.ts";
+import { geminiModel, generateDraftText, noticeKind } from "../_shared/gemini.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -38,23 +32,10 @@ const corsHeaders = {
 const MODEL = geminiModel(Deno.env.get("LLM_MODEL"));
 const DAILY_LIMIT = Number(Deno.env.get("AI_DAILY_LIMIT") ?? "50");
 
-// 트리거 → 프롬프트용 한국어 의도 설명.
-function triggerIntent(triggerType: string): string {
-  switch (triggerType) {
-    case "pre_session":
-      return "내일 예정된 수업을 부드럽게 리마인드하고 컨디션을 묻는 안내";
-    case "renewal_five_left":
-      return "잔여 횟수가 얼마 남지 않았음을 알리고 다음 일정/재등록을 자연스럽게 제안";
-    case "renewal_half":
-      return "PT 횟수를 절반 사용했음을 격려와 함께 알리는 안내";
-    case "renewal_expiring":
-      return "PT 가 곧 만료됨을 알리고 재등록을 부담스럽지 않게 제안";
-    case "late_cancel_notice":
-      return "당일 취소로 1회 차감되었음을 정중하게 안내";
-    default:
-      return "회원에게 보내는 일반적인 안내";
-  }
-}
+// 수업 시각이나 잔여 횟수가 외부로 새지 않도록 안내 목적별 본문은 서버에서 조립한다.
+const noticeTypes = new Set([
+  "manual", "pre_session", "renewal_five_left", "renewal_half", "renewal_expiring", "late_cancel_notice",
+]);
 
 // JSON 응답 헬퍼.
 function json(body: unknown, status = 200): Response {
@@ -107,11 +88,11 @@ Deno.serve(async (req: Request) => {
   } catch {
     return json({ ok: false, code: "bad_request", message: "JSON 본문 필요" }, 400);
   }
-  const memberId = payload.memberId;
-  const triggerType = payload.triggerType ?? "manual";
-  const tone = payload.tone ?? "친근하게";
-  if (!memberId) {
-    return json({ ok: false, code: "bad_request", message: "memberId 필요" }, 400);
+  const memberId = payload?.memberId;
+  const triggerType = payload?.triggerType ?? "manual";
+  const kind = noticeKind(payload?.tone ?? "친근하게");
+  if (typeof memberId !== "string" || !memberId.trim() || !noticeTypes.has(triggerType) || !kind) {
+    return json({ ok: false, code: "bad_request", message: "회원, 안내 유형과 말투를 확인해 주세요." }, 400);
   }
 
   // ai_call_logs 기록 헬퍼 (실패해도 본 흐름을 막지 않음).
@@ -133,8 +114,8 @@ Deno.serve(async (req: Request) => {
 
   // ----- 3) 회원 + 동의 확인 (RLS 가 본인 담당 회원만 노출) -----
   const { data: member, error: memberErr } = await supabase
-    .from("member_profiles")
-    .select("id, name, goal, ai_consent_effective")
+    .from("v_trainer_members")
+    .select("id, name, ai_consent_effective")
     .eq("id", memberId)
     .maybeSingle();
 
@@ -185,8 +166,7 @@ Deno.serve(async (req: Request) => {
 
   // ----- pre_session: 내일 '예정(scheduled)' 수업이 실제로 있는지 검증 -----
   // 트리거 이름만 믿고 "내일 수업 있다"는 안내를 만들면, 취소/미존재 시 거짓 안내가 됨.
-  // 내일(KST) scheduled 수업을 직접 조회 — 있으면 시각을 컨텍스트에 넣고 출처로 연결,
-  // 없으면(취소/없음) 생성을 막는다.
+  // 내일 수업 시각은 Gemini 응답을 받은 뒤 안내에 넣는다.
   let resolvedSessionId: string | null = payload.sessionId ?? null;
   let tomorrowSessionTime: string | null = null;
   if (triggerType === "pre_session") {
@@ -223,51 +203,23 @@ Deno.serve(async (req: Request) => {
     tomorrowSessionTime = `${hh}:${mm}`;
   }
 
-  // ----- 5) 컨텍스트 수집 + PII 마스킹 -----
-  // 잔여/총 횟수 (활성 계약 중 하나). 없으면 생략.
-  const { data: statusRows } = await supabase
-    .from("v_contract_status")
-    .select("total_sessions, used_sessions, remaining_sessions, end_date")
-    .eq("member_id", memberId)
-    .order("remaining_sessions", { ascending: true })
-    .limit(1);
-  const status = statusRows?.[0];
-
-  const realName: string = member.name;
-  const NAME_TOKEN = "{{NAME}}";
-  // 실명을 토큰으로 치환(목적 텍스트 등에 이름이 들어가도 마스킹).
-  const mask = (t: string | null | undefined): string =>
-    (t ?? "").split(realName).join(NAME_TOKEN);
-
-  const ctxLines: string[] = [
-    `- 안내 목적: ${triggerIntent(triggerType)}`,
-    `- 톤: ${tone}`,
-  ];
-  if (member.goal) ctxLines.push(`- 회원 운동 목적: ${mask(member.goal)}`);
-  if (status) {
-    ctxLines.push(
-      `- PT 진행: 총 ${status.total_sessions}회 중 ${status.used_sessions}회 사용, 잔여 ${status.remaining_sessions}회`,
-    );
-    if (status.end_date) ctxLines.push(`- 계약 만료 예정일: ${status.end_date}`);
-  }
-  // 검증된 내일 수업 시각 — 이 시각의 수업을 안내하라고 명시(거짓 안내 방지).
+  let detail = "";
   if (tomorrowSessionTime) {
-    ctxLines.push(`- 내일 수업 시각: ${tomorrowSessionTime} (이 수업을 안내)`);
+    detail = `내일 ${tomorrowSessionTime}에 수업이 예정되어 있어요.`;
+  } else if (triggerType.startsWith("renewal_")) {
+    const { data: status, error } = await supabase.from("v_contract_status")
+      .select("remaining_sessions, end_date").eq("member_id", memberId)
+      .eq("trainer_id", trainer.id).order("remaining_sessions").limit(1).maybeSingle();
+    if (error || !status) {
+      await log("blocked", "contract_unavailable");
+      return json({ ok: false, code: "contract_unavailable", message: "담당 계약을 확인해 주세요." }, 409);
+    }
+    const expiry = triggerType === "renewal_expiring" && status.end_date
+      ? ` 계약 만료 예정일은 ${status.end_date}입니다.` : "";
+    detail = `현재 남은 수업은 ${Math.max(0, Number(status.remaining_sessions))}회입니다.${expiry} 다음 수업 계획을 함께 정해 봐요.`;
+  } else if (triggerType === "late_cancel_notice") {
+    detail = "당일 취소 시 수업 차감 기준을 확인해 주세요.";
   }
-
-  const systemInstruction = [
-    "너는 한국의 PT 트레이너다. 회원에게 보낼 짧고 따뜻한 한국어 안내 메시지를 작성한다.",
-    "",
-    "[출력 규칙 — 반드시 지킬 것]",
-    "- 회원에게 보낼 메시지 본문만 출력한다.",
-    "- 너의 생각/분석/설명/머리말/코드블록/따옴표는 절대 포함하지 않는다.",
-    `- 회원을 부를 때는 정확히 ${NAME_TOKEN} 라고만 쓴다. 실제 이름을 지어내지 않는다.`,
-    "- 2~4문장, 친근하고 자연스러운 한국어로.",
-    "- 의학적 단정(진단)이나 과장 표현은 피한다.",
-  ].join("\n");
-  const userPrompt =
-    `다음 정보를 바탕으로 ${NAME_TOKEN} 에게 보낼 안내 메시지를 작성해줘.\n` +
-    ctxLines.join("\n");
 
   // ----- 6) Gemini 호출 (실패 시 폴백용 구조화 에러) -----
   const apiKey = Deno.env.get("LLM_API_KEY");
@@ -279,11 +231,9 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  let aiText: string;
+  let draft;
   try {
-    aiText = await generateDraftText({
-      apiKey, model: MODEL, systemInstruction, userPrompt,
-    });
+    draft = await generateDraftText({ apiKey, model: MODEL, kind });
   } catch (e) {
     await log("failed", e instanceof Error ? e.message : String(e));
     return json(
@@ -296,9 +246,7 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  // ----- 7) 실명 복원 + draft 적재 -----
-  // {{NAME}} (공백 변형 {{ NAME }} 포함) → 실명. 모델이 토큰을 약간 변형해도 복원되게 정규식.
-  const finalContent = aiText.replace(/\{\{\s*NAME\s*\}\}/g, realName);
+  const finalContent = [`${member.name}님,`, detail, draft.text].filter(Boolean).join(" ");
   // 발송 예정: pre_session 은 오늘 20:00(KST), 그 외는 1시간 뒤(검수 여유).
   const scheduledFor = triggerType === "pre_session"
     ? new Date(`${todayKst}T20:00:00+09:00`).toISOString()
@@ -314,8 +262,7 @@ Deno.serve(async (req: Request) => {
       content: finalContent,
       status: "draft",
       ai_generated: true,
-      // audit: 마스킹된 프롬프트만 저장(실명 미포함). PII 안전.
-      ai_prompt_snapshot: `${systemInstruction}\n---\n${userPrompt}`,
+      ai_prompt_snapshot: draft.promptSnapshot,
       ai_original_content: finalContent,
       scheduled_for: scheduledFor,
     })

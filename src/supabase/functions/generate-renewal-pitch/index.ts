@@ -15,17 +15,8 @@
 //   4) 일일 호출 한도(비용 가드) 확인 — 초과 시 차단
 //   5) 진척 근거 수집: 계약 현황(v_contract_status) + 종목별 중량 향상 + 인바디 변화
 //   6) 근거가 하나도 없으면 차단(no_progress_data) — "성장"을 지어내지 않기 위함
-//   7) PII 마스킹(실명 → {{NAME}}) 후 Gemini 호출 — 제공 수치만 인용하도록 강하게 그라운딩
-//   8) 실명 복원 → outgoing_notifications 에 draft 적재 → ai_call_logs 기록
-//
-// 보안 핵심(generate-message-draft 와 동일):
-//   - LLM API 키는 서버 시크릿(LLM_API_KEY)에만. 클라이언트 노출 0.
-//   - 회원 실명은 LLM 으로 전송하지 않음 — {{NAME}} 토큰으로 보내고 응답에서 복원.
-//   - 미검수 발송 차단: 여기서는 draft 까지만. 승인/발송은 트레이너 검수(1.9 게이트).
-//
-// 환각 억제(CLAUDE.md LLM 지침):
-//   - "제공된 수치 외의 성과를 지어내지 마라" 그라운딩.
-//   - 진척 근거(중량 향상/인바디 변화/함께한 수업)가 하나도 없으면 생성 자체 차단.
+//   7) Gemini에는 공통 재등록 권유 문장만 요청한다.
+//   8) 이름과 성과는 서버에서 결합해 트레이너 검수함에만 저장한다.
 //
 // 환경변수(supabase secrets): LLM_API_KEY(필수) / LLM_MODEL / AI_DAILY_LIMIT.
 // 모델 선택과 응답 처리는 다른 초안 함수와 공유한다.
@@ -49,12 +40,6 @@ function json(body: unknown, status = 200): Response {
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
-}
-
-// numeric(소수 첫째자리) 표기 통일. PostgREST 가 numeric 을 문자열/숫자 어느 쪽으로
-// 줘도 Number() 로 흡수한다.
-function fmt1(n: unknown): string {
-  return (Number(n)).toFixed(1);
 }
 
 // exercises JSON 한 종목의 최고 세트 중량(kg). 세트가 없으면 0.
@@ -124,7 +109,7 @@ Deno.serve(async (req: Request) => {
   const { data: member, error: memberErr } = await supabase
     // 센터 관리자 겸직자도 인계한 회원의 자료를 모델에 보낼 수 없어야 한다.
     .from("v_trainer_members")
-    .select("id, name, goal, ai_consent_effective")
+    .select("id, name, ai_consent_effective")
     .eq("id", memberId)
     .maybeSingle();
 
@@ -175,7 +160,7 @@ Deno.serve(async (req: Request) => {
   // contractId 가 오면 그 계약을, 없으면 잔여가 가장 적은(가장 시급한) 활성 계약을 본다.
   let statusQuery = supabase
     .from("v_contract_status")
-    .select("contract_id, total_sessions, remaining_sessions, end_date")
+    .select("contract_id, remaining_sessions")
     .eq("member_id", memberId)
     .eq("trainer_id", trainer.id);
   statusQuery = contractId
@@ -208,7 +193,6 @@ Deno.serve(async (req: Request) => {
   const { data: sessRows, error: sessionError } = await supabase
     .from("sessions")
     .select(`
-      scheduled_at,
       session_records(exercises),
       pt_contracts!inner(member_id, trainer_id, deleted_at)
     `)
@@ -220,23 +204,13 @@ Deno.serve(async (req: Request) => {
     .limit(300);
   if (sessionError) return await dataFailure();
 
-  // 종목명 → { 첫 최고중량, 최신 최고중량, 첫/최신 날짜 }
-  const byExercise = new Map<
-    string,
-    { first: number; last: number; firstDate: string; lastDate: string }
-  >();
-  let firstSessionDate: string | null = null;
-  let lastSessionDate: string | null = null;
+  const byExercise = new Map<string, { first: number; last: number }>();
   for (const s of (sessRows ?? []).reverse()) {
     const rec = Array.isArray(s.session_records)
       ? s.session_records[0]
       : s.session_records;
     const exs = rec?.exercises;
     if (!Array.isArray(exs)) continue;
-    const date = String(s.scheduled_at).slice(0, 10);
-    firstSessionDate ??= date;
-    lastSessionDate = date;
-
     // 한 수업 안에서 같은 종목이 여러 번 나오면 최고중량으로 먼저 합친다.
     const topThisSession = new Map<string, number>();
     for (const ex of exs) {
@@ -250,20 +224,18 @@ Deno.serve(async (req: Request) => {
     for (const [name, top] of topThisSession) {
       const p = byExercise.get(name);
       if (!p) {
-        byExercise.set(name, { first: top, last: top, firstDate: date, lastDate: date });
+        byExercise.set(name, { first: top, last: top });
       } else {
         // 오름차순이라 나중 수업이 last 를 덮어쓴다.
         p.last = top;
-        p.lastDate = date;
       }
     }
   }
-  // 향상폭이 큰 순으로 상위 4개 종목만(멘트가 장황해지지 않게).
-  const improvements = [...byExercise.entries()]
+  // 가장 큰 변화 한 건만 골라 실제 기록과 권유 문장을 구분한다.
+  const improvement = [...byExercise.entries()]
     .map(([name, p]) => ({ name, gain: p.last - p.first, first: p.first, last: p.last }))
     .filter((x) => x.gain > 0)
-    .sort((a, b) => b.gain - a.gain)
-    .slice(0, 4);
+    .sort((a, b) => b.gain - a.gain)[0];
 
   // ----- 5c) 인바디 변화 (첫 측정 → 최신 측정) -----
   // AI 사용 동의만으로는 인바디를 조회하지 않는다. 확인 실패 시에도 수업 근거만 사용한다.
@@ -272,48 +244,20 @@ Deno.serve(async (req: Request) => {
     const consent = await supabase.rpc("member_sensitive_consent", { p_member_id: memberId });
     sensitiveConsent = !consent.error && consent.data === true;
   } catch (_) { /* 동의가 확인되지 않으면 인바디 조회를 생략한다. */ }
-  const measurements = sensitiveConsent
-    ? await supabase.from("body_measurements")
-      .select("weight_kg, body_fat_pct, skeletal_muscle_kg, measured_at")
-      .eq("member_id", memberId)
-      .order("measured_at", { ascending: true })
-    : null;
-  if (measurements?.error) return await dataFailure();
-  const measRows = measurements?.data;
-
-  const measDeltaLines: string[] = [];
-  if (Array.isArray(measRows) && measRows.length >= 2) {
-    const first = measRows[0];
-    const last = measRows[measRows.length - 1];
-    const period = `${String(first.measured_at).slice(0, 10)} ~ ${String(last.measured_at).slice(0, 10)}`;
-    // 지표별로 첫/최신 둘 다 있을 때만 변화 표기(부분 측정 대비).
-    const push = (label: string, f: unknown, l: unknown, unit: string, betterDown: boolean) => {
-      if (f == null || l == null) return;
-      const fv = Number(f), lv = Number(l);
-      const delta = lv - fv;
-      const sign = delta > 0 ? "+" : "";
-      // 방향 해석은 LLM 에 맡기되, 사실만 제공.
-      measDeltaLines.push(
-        `- ${label}: ${fmt1(fv)}${unit} → ${fmt1(lv)}${unit} (${sign}${fmt1(delta)}${unit})`,
-      );
-      void betterDown; // 방향 힌트는 프롬프트 규칙으로 대체(여기선 사실만).
-    };
-    // 측정 기간을 한 줄로 먼저.
-    if (
-      first.weight_kg != null || first.skeletal_muscle_kg != null ||
-      first.body_fat_pct != null
-    ) {
-      measDeltaLines.push(`- 측정 기간: ${period}`);
-    }
-    push("체중", first.weight_kg, last.weight_kg, "kg", true);
-    push("골격근량", first.skeletal_muscle_kg, last.skeletal_muscle_kg, "kg", false);
-    push("체지방률", first.body_fat_pct, last.body_fat_pct, "%", true);
+  // 비교 가능 여부만 필요하다. 실제 수치와 측정일은 DB에서 가져오지 않는다.
+  let comparable = false;
+  if (sensitiveConsent) {
+    const counts = await Promise.all(
+      ["weight_kg", "skeletal_muscle_kg", "body_fat_pct"].map((metric) =>
+        supabase.from("body_measurements")
+          .select("id", { count: "exact", head: true })
+          .eq("member_id", memberId).not(metric, "is", null)
+      ),
+    );
+    if (counts.some((result) => result.error)) return await dataFailure();
+    comparable = counts.some((result) => (result.count ?? 0) >= 2);
   }
-
-  // ----- 6) 근거 유무 검증 — 없으면 생성 차단(성장 지어내기 방지) -----
-  const hasMeasurementDelta = measDeltaLines.some((l) => !l.startsWith("- 측정 기간"));
-  const hasEvidence = improvements.length > 0 || hasMeasurementDelta ||
-    attended >= 1;
+  const hasEvidence = improvement || comparable || attended >= 1;
   if (!hasEvidence) {
     await log("blocked", "no_progress_data");
     return json(
@@ -327,50 +271,6 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  // ----- 7) 컨텍스트 조립 + PII 마스킹 -----
-  const realName: string = member.name;
-  const NAME_TOKEN = "{{NAME}}";
-  const mask = (t: string | null | undefined): string =>
-    realName ? (t ?? "").split(realName).join(NAME_TOKEN) : (t ?? "");
-
-  const ctxLines: string[] = [];
-  if (member.goal) ctxLines.push(`- 회원 운동 목적: ${member.goal}`);
-  ctxLines.push(
-    `- 현재 계약: 총 ${Number(status.total_sessions)}회, 실제 참여 ${attended}회, 잔여 ${Number(status.remaining_sessions)}회`,
-  );
-  if (status.end_date) ctxLines.push(`- 계약 만료 예정일: ${status.end_date}`);
-  if (firstSessionDate && lastSessionDate && firstSessionDate !== lastSessionDate) {
-    ctxLines.push(`- 함께한 기간: ${firstSessionDate} ~ ${lastSessionDate}`);
-  }
-  if (improvements.length > 0) {
-    ctxLines.push("- 주요 종목 중량 성장:");
-    for (const im of improvements) {
-      ctxLines.push(`  · ${im.name}: ${im.first}kg → ${im.last}kg (+${im.gain}kg)`);
-    }
-  }
-  if (measDeltaLines.length > 0) {
-    ctxLines.push("- 인바디 변화:");
-    for (const l of measDeltaLines) ctxLines.push(`  ${l}`);
-  }
-
-  const systemInstruction = [
-    "너는 한국의 PT 트레이너다. 아래 '회원 진척 정보'에 실제로 적힌 수치만 근거로,",
-    "회원에게 보낼 재등록 유도 안내 메시지를 작성한다.",
-    "",
-    "[출력 규칙 — 반드시 지킬 것]",
-    "- 회원에게 보낼 메시지 본문만 출력한다(너의 생각/분석/머리말/따옴표/코드블록 금지).",
-    `- 회원을 부를 때는 정확히 ${NAME_TOKEN} 라고만 쓴다. 실제 이름을 지어내지 않는다.`,
-    "- 아래 제공된 수치(중량 변화·인바디 변화·수업 횟수·기간)만 인용한다. 없는 성과를 지어내지 마라.",
-    "- 그동안의 구체적 변화를 짚어 준 뒤, 계속 이어가자는 흐름으로 재등록을 자연스럽게 제안한다.",
-    "- 강매/압박 표현(예: '지금 결제하세요', '할인 마감 임박')은 쓰지 않는다. 따뜻하게 다음 단계를 권한다.",
-    "- 3~5문장, 친근하고 자연스러운 한국어. 의학적 단정(진단)이나 과장 표현은 피한다.",
-  ].join("\n");
-  const userPrompt =
-    `다음 회원의 진척 정보를 바탕으로 ${NAME_TOKEN} 에게 보낼 재등록 유도 메시지를 작성해줘.\n` +
-    "아래에 적힌 수치 외의 성과는 절대 추가하지 마.\n" +
-    // 회원이 직접 입력한 종목명에도 실명이 있을 수 있어 전체 근거를 한 번에 가린다.
-    mask(ctxLines.join("\n"));
-
   // ----- Gemini 초안 생성 -----
   const apiKey = Deno.env.get("LLM_API_KEY");
   if (!apiKey) {
@@ -381,11 +281,9 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  let aiText: string;
+  let draft;
   try {
-    aiText = await generateDraftText({
-      apiKey, model: MODEL, systemInstruction, userPrompt,
-    });
+    draft = await generateDraftText({ apiKey, model: MODEL, kind: "renewal" });
   } catch (e) {
     await log("failed", e instanceof Error ? e.message : String(e));
     return json(
@@ -398,8 +296,15 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  // ----- 8) 실명 복원 + draft 적재 -----
-  const finalContent = aiText.replace(/\{\{\s*NAME\s*\}\}/g, realName);
+  const facts: string[] = [];
+  if (improvement) {
+    facts.push(`${improvement.name} 최고 중량이 ${improvement.first}kg에서 ${improvement.last}kg으로 늘었어요.`);
+  }
+  if (attended > 0) facts.push(`이번 계약에서 ${attended}회 함께 운동했어요.`);
+  const remaining = Math.max(0, Number(status.remaining_sessions));
+  facts.push(`남은 수업은 ${remaining}회입니다.`);
+  if (comparable) facts.push("인바디 기록도 함께 비교해 봐요.");
+  const finalContent = `${member.name}님, ${facts.join(" ")} ${draft.text}`;
   // 재등록 멘트는 트레이너 승인 즉시(markSent) 발송되는 흐름이라 scheduled_for 는
   // 검수 여유용 placeholder(1시간 뒤)로 둔다.
   const scheduledFor = new Date(Date.now() + 60 * 60 * 1000).toISOString();
@@ -415,8 +320,7 @@ Deno.serve(async (req: Request) => {
       content: finalContent,
       status: "draft",
       ai_generated: true,
-      // audit: 마스킹된 프롬프트만 저장(실명 미포함).
-      ai_prompt_snapshot: `${systemInstruction}\n---\n${userPrompt}`,
+      ai_prompt_snapshot: draft.promptSnapshot,
       ai_original_content: finalContent,
       scheduled_for: scheduledFor,
     })

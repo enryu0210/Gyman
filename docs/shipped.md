@@ -4,7 +4,7 @@
 > **왜 그렇게 됐는지(과정·대안 비교)는 여기 없다** — git 이력과 각 원본 설계 문서에 있다(§5).
 > 앞으로 할 일은 여기 없다 → `docs/develop_plan.md`.
 >
-> 2026-12-23에 [AI 재등록·코칭 검증](ai_guidance_web_check.md)과 [Gemini Helium 적용](gemini_helium.md)을 반영했다.
+> 2026-12-23에 [Gemini Helium 적용](gemini_helium.md)과 [외부 AI 입력 제한](private_ai_inputs.md)을 반영했다.
 
 ---
 
@@ -21,7 +21,7 @@
 | 재등록 알림과 [AI 재등록 멘트](ai_guidance_web_check.md) — 검수한 최종 문구와 승인·발송을 한 번에 저장 | `features/trainer/renewal/`, `features/trainer/ai_review/` |
 | AI 검수 허브 (초안→승인→발송 게이트) | `features/trainer/ai_review/` |
 | [전날 안내](pre_session_notices.md) — 중복 생성·발송 방지, 인계 시 새 담당자 초안 재생성, 오래된 일괄 발송 차단 | `features/trainer/ai_review/`, `0050` |
-| **AI 코칭 가이드 초안** — 회원 상세 버튼 → 자세 포인트+추천 운동 초안 → 검수 큐 | `features/trainer/ai_review/ai_message_card.dart` |
+| **AI 코칭 가이드 초안** — 회원 상세 버튼 → 공개한 기록과 공통 격려 문구로 만든 초안 → 검수 큐 | `features/trainer/ai_review/ai_message_card.dart` |
 | 회원 카드 — 전용 메모·인바디·영상·셀프기록·**체형 특이사항**과 [AI 메모 컨디션 한글 표기](member_condition_notes.md) | `features/trainer/member_card/` |
 | 회원 1:1 채팅 + 대화 목록 + 방해금지 시간 | `features/chat/`, `features/trainer/chat/` |
 | **고정 하단 탭 셸** (홈·회원·기록하기·일정·채팅) | `features/trainer/shell/`, `core/widgets/app_shell_scaffold.dart` |
@@ -94,7 +94,7 @@
 
 ### 3.4 AI 원칙
 - 이미지·영상은 **온디바이스**, 텍스트는 **서버(Edge Function)**. 신체 사진·영상은 분석 목적으로 외부 전송 0.
-- LLM 호출 전 **PII 마스킹**(실명→`{{NAME}}`) + 회원 `ai_consent` 확인 + 일일 한도(`ai_call_logs`).
+- [외부 AI 입력 제한](private_ai_inputs.md)으로 모든 AI 초안에서 공통 문구만 요청한다. 회원의 생성 동의와 일일 한도를 확인한다.
 - LLM 이 죽어도 앱은 돌아야 한다 — 전부 수동 입력 폴백.
 - **수치·판정은 규칙기반, LLM 은 문장만.** 코칭 큐도 체형 수치도 LLM 이 계산하지 않는다.
 
@@ -109,7 +109,7 @@
 - 회원에게 가는 판단에는 **근거를 함께** 표시한다(큐 옆 제약명 칩).
 
 ### 3.7 동의 근거 (0040·0041)
-- **AI 전송 허용 판정은 `ai_consent_effective` 하나만 본다** — `ai_consent`(트레이너 기록) AND NOT `ai_consent_member_optout`(회원 거부). 두 값을 읽는 쪽마다 `AND` 를 직접 쓰면 언젠가 한 군데가 빠지고, **그 한 군데가 "동의 없이 전송"이 된다.**
+- **AI 초안 생성 동의 판정은 `ai_consent_effective` 하나만 본다** — `ai_consent`(트레이너 기록) AND NOT `ai_consent_member_optout`(회원 거부). 두 값을 읽는 쪽마다 `AND` 를 직접 쓰면 언젠가 한 군데가 빠지고, **그 한 군데가 "동의 없이 생성"이 된다.**
 - **회원 거부는 트레이너가 못 뒤집는다** — RLS 는 행 단위라 컬럼을 못 막고, 회원·트레이너가 같은 `authenticated` role 이라 컬럼 GRANT 도 못 쓴다 → `BEFORE UPDATE` 트리거로 강제.
 - **신규 회원 등록에는 동의 확인이 필수다** — 앱 미가입 회원은 약관을 볼 수도, `user_consents` 에 행이 생길 수도 없어(PK 가 `auth.users.id`) 트레이너의 확인이 유일한 동의 근거다. `BEFORE INSERT` 트리거가 UI 우회까지 막는다. `0041` 이전 회원은 확인 전까지 NULL 허용 — 수정 화면에서 뒤늦게 채울 수 있다.
 - **민감정보 동의는 선택이다.** AI 재등록 멘트의 인바디와 코칭 가이드의 체형 특이사항은 `member_sensitive_consent()`로 동의가 확인된 경우에만 조회한다. 미동의 또는 확인 실패 시 허용된 일반 근거만 사용한다.
@@ -207,7 +207,7 @@
 - 트레이너가 등록한 체형 제약이 **동작 패턴 8종**과 매칭돼, 회원이 그 운동을 만나는 지점에서 큐로 뜬다.
 - 트레이너가 영상 특정 시점에 남긴 지적이 **회원 재생 시 같은 지점에** 뜬다.
 - 앱은 판단하지 않는다 — 트레이너의 판단을 구조화해 나를 뿐.
-- **AI 코칭 가이드(AI-1)** — 위 근거 + 최근 종목명을 LLM 이 회원용 문장(자세 포인트 2~3 + 추천 운동 1~3)으로 엮는다. 초안이라 트레이너 승인 전엔 회원에게 안 보인다. **프롬프트엔 회원이 볼 수 있는 컬럼만** 넣는다 — `trainer_note`·`detail`·`next_memo` 를 SELECT 하지 않는 것이 유출 방어선이고, 입력 타입(`coaching_prompt.ts`)에도 그 필드가 없다. 설계: `design_movement_coaching.md` §11.
+- **AI 코칭 가이드**는 서버에서 최근 종목과 공개한 영상 코멘트, 동의한 경우의 체형 공개 설명과 규칙을 바탕으로 작성한다. AI는 공통 격려 문장을 제공한다. [코칭 가이드 조립](../src/supabase/functions/generate-coaching-draft/coaching_guide.ts)
 
 ### 체형분석 A단계 (4.2)
 - 스키마·버킷·동의·계산 도메인까지 완료. **ML Kit·카메라는 아직 없다**(B단계).

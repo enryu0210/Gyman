@@ -1,5 +1,7 @@
 # AI 재등록 멘트와 코칭 가이드 웹 검증
 
+> 이 문서는 외부 AI 입력을 제한하기 전의 검증 기록이다. 후속 [입력 제한 변경](private_ai_inputs.md)으로 운동 기록, 인바디와 코칭 근거는 Gyman 서버에서만 처리한다.
+
 2026-12-23에 `feature/member-condition-notes`에서 `feature/ai-guidance-web-check`를 분기했다. 재등록 알림과 코칭 가이드에서 쓰는 근거, 생성 권한, 검수와 발송을 검증했다.
 
 ## 사용자에게 달라지는 점
@@ -27,7 +29,7 @@
 
 1. 가상 계정 전용 로컬 Supabase 프로젝트 `gyman-webcheck`에서 API 포트를 `58321`로 설정한다. 시작 전에 [웹 테스트 도구](../src/app/tool/web_supabase_check.ps1)를 `-LocalProject <격리 경로> -PrepareFunctionsOnly`로 실행한다. 기존 가입·탈퇴와 전날 안내 테스트용 함수도 준비한다.
 2. 격리 서버를 시작하고 이 브랜치의 마이그레이션 중 수동 설정용 `0012`를 제외한 SQL을 순서대로 적용한다. 개발 서버와 같은 구성에서는 `0051` 다음에 별도 브랜치 `design/app-redesign`의 `0052~0063`을 적용한 뒤 `0064`를 실행한다. 두 브랜치는 합치지 않았다.
-3. Flutter 앱 폴더에서 테스트 도구를 준비 옵션 없이 실행한다. [웹 통합 검사](../src/app/test/features/ai_guidance_web_check.dart)는 실제 로컬 인증·DB·Edge Function을 사용한다. [모델 대역](../src/supabase/tests/web_guidance_model.ts)은 요청 직전에 근거와 제외할 항목을 검사한 후 고정 문구를 돌려준다. 대역과 테스트용 키는 격리 프로젝트에만 넣는다.
+3. Flutter 앱 폴더에서 테스트 도구를 준비 옵션 없이 실행한다. [웹 통합 검사](../src/app/test/features/ai_guidance_web_check.dart)는 실제 로컬 인증·DB·Edge Function을 사용한다. [모델 대역](../src/supabase/tests/web_gemini_model.ts)은 요청 직전에 근거와 제외할 항목을 검사한 후 고정 문구를 돌려준다. 대역과 테스트용 키는 격리 프로젝트에만 넣는다.
 4. [화면 테스트](../src/app/test/features/ai_guidance_test.dart)는 `flutter test --platform chrome test/web_p0.dart`에 포함된다. 기존 [SQL 검사](../src/supabase/tests/pre_session_notices.sql)에서도 회원의 감사 열 접근 차단과 인계된 초안의 원본 미복사를 함께 확인한다.
 
 ## 검증 결과

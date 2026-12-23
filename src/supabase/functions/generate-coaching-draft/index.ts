@@ -2,10 +2,10 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { geminiModel, generateDraftText } from "../_shared/gemini.ts";
 import {
-  buildCoachingPrompt,
+  buildCoachingGuide,
   type CoachingInput,
   hasCoachingEvidence,
-} from "./coaching_prompt.ts";
+} from "./coaching_guide.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -81,7 +81,7 @@ Deno.serve(async (req: Request) => {
   const { data: member, error: memberErr } = await supabase
     // 센터 관리자 겸직자도 인계한 회원의 자료를 모델에 보낼 수 없어야 한다.
     .from("v_trainer_members")
-    .select("id, name, goal, ai_consent_effective")
+    .select("id, name, ai_consent_effective")
     .eq("id", memberId)
     .maybeSingle();
 
@@ -143,7 +143,7 @@ Deno.serve(async (req: Request) => {
   // 조회 전에 차단해야 미동의 건강정보가 서버 메모리에도 들어오지 않는다.
   if (sensitiveConsent) {
     const result = await supabase.from("member_conditions")
-      .select("code, label, source, member_note")
+      .select("code, source, member_note")
       .eq("member_id", memberId).eq("active", true);
     if (result.error) {
       await log("failed", "evidence_query_failed");
@@ -157,7 +157,7 @@ Deno.serve(async (req: Request) => {
     const codes = [...new Set(constraints.map((item) => item.code))];
     if (codes.length > 0) {
       const result = await supabase.from("condition_coaching_rules")
-        .select("condition_code, movement_pattern, action, cue")
+        .select("condition_code, cue")
         .in("condition_code", codes).limit(6);
       if (result.error) {
         await log("failed", "evidence_query_failed");
@@ -171,7 +171,7 @@ Deno.serve(async (req: Request) => {
     }
   }
   const marksResult = await supabase.from("class_video_marks")
-    .select("body_part, comment, class_videos!inner(member_id, title)")
+    .select("comment, class_videos!inner(member_id)")
     .eq("class_videos.member_id", memberId)
     .order("created_at", { ascending: false }).limit(10);
   const sessionsResult = await supabase.from("sessions")
@@ -190,16 +190,7 @@ Deno.serve(async (req: Request) => {
       message: "코칭 근거를 불러오지 못했습니다.",
     }, 500);
   }
-  const marks = (marksResult.data ?? []).map((mark) => {
-    const video = Array.isArray(mark.class_videos)
-      ? mark.class_videos[0]
-      : mark.class_videos;
-    return {
-      body_part: mark.body_part,
-      comment: mark.comment,
-      title: video?.title ?? "",
-    };
-  });
+  const marks = (marksResult.data ?? []).map((mark) => mark.comment);
   const exerciseNames = new Set<string>();
   for (const session of sessionsResult.data ?? []) {
     const records = Array.isArray(session.session_records)
@@ -217,7 +208,6 @@ Deno.serve(async (req: Request) => {
   }
   const input: CoachingInput = {
     realName: member.name,
-    goal: member.goal,
     constraints,
     rules,
     marks,
@@ -232,13 +222,6 @@ Deno.serve(async (req: Request) => {
         "코칭 근거(체형 제약·영상 지적·운동 기록)가 없습니다. 먼저 기록을 남겨 주세요.",
     }, 409);
   }
-  const realName: string = member.name;
-  const NAME_TOKEN = "{{NAME}}";
-  const { system: systemInstruction, user: userPrompt } = buildCoachingPrompt(
-    input,
-    NAME_TOKEN,
-  );
-
   const apiKey = Deno.env.get("LLM_API_KEY");
   if (!apiKey) {
     await log("failed", "missing_api_key");
@@ -252,11 +235,9 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  let aiText: string;
+  let draft;
   try {
-    aiText = await generateDraftText({
-      apiKey, model: MODEL, systemInstruction, userPrompt,
-    });
+    draft = await generateDraftText({ apiKey, model: MODEL, kind: "coaching" });
   } catch (e) {
     await log("failed", e instanceof Error ? e.message : String(e));
     return json(
@@ -270,8 +251,8 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  // ----- 8) 실명 복원 + draft 적재 -----
-  const finalContent = aiText.replace(/\{\{\s*NAME\s*\}\}/g, realName);
+  // 회원에게 공개할 근거는 외부 응답을 받은 뒤에만 더한다.
+  const finalContent = buildCoachingGuide(input, draft.text);
   // 트레이너 검수를 거쳐 발송하므로 scheduled_for 는
   // 검수 여유용 placeholder(1시간 뒤)로 둔다.
   const scheduledFor = new Date(Date.now() + 60 * 60 * 1000).toISOString();
@@ -287,8 +268,7 @@ Deno.serve(async (req: Request) => {
       content: finalContent,
       status: "draft",
       ai_generated: true,
-      // audit: 마스킹된 프롬프트만 저장(실명 미포함).
-      ai_prompt_snapshot: `${systemInstruction}\n---\n${userPrompt}`,
+      ai_prompt_snapshot: draft.promptSnapshot,
       ai_original_content: finalContent,
       scheduled_for: scheduledFor,
     })

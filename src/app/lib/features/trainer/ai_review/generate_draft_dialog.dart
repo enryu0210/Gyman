@@ -45,7 +45,7 @@ const _triggerOptions = <(String, String)>[
   ('renewal_expiring', '만료 임박 안내'),
 ];
 
-/// 톤 선택지 — 그대로 서버로 전달(프롬프트에 반영).
+/// 서버는 이 네 가지 말투 중 하나에 대응하는 고정 요청만 선택한다.
 const _toneOptions = <String>['친근하게', '격식 있게', '짧게', '자세하게'];
 
 class _GenerateDraftDialog extends ConsumerStatefulWidget {
@@ -112,7 +112,7 @@ class _GenerateDraftDialogState extends ConsumerState<_GenerateDraftDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              '${widget.memberName} 회원에게 보낼 안내 메시지 초안을 AI 가 작성합니다. '
+              '${widget.memberName} 회원의 정보는 외부 AI에 보내지 않습니다. AI는 공통 문구만 작성합니다. '
               '생성된 초안은 검수 큐에 쌓이고, 승인 전엔 회원에게 전송되지 않습니다.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,

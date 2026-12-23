@@ -16,7 +16,7 @@ $backend = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../../supabase')
 $shared = Join-Path $project 'supabase/functions/_shared'
 New-Item -ItemType Directory -Path $shared -Force | Out-Null
 Copy-Item -LiteralPath "$backend/functions/_shared/gemini.ts" -Destination $shared -Force
-function Install-LocalModel([string]$FunctionName, [string]$Route, [string]$Model, [string]$Helper) {
+function Install-LocalModel([string]$FunctionName, [string]$Route, [string]$Helper) {
   $mock = Join-Path $project "supabase/functions/$Route"
   New-Item -ItemType Directory -Path $mock -Force | Out-Null
   # 격리 런타임은 환경 변수 쓰기를 허용하지 않는다. 테스트 사본에서만 키 조회를 고정값으로 바꾼다.
@@ -26,14 +26,14 @@ function Install-LocalModel([string]$FunctionName, [string]$Route, [string]$Mode
   if (!$handler.Contains($lookup)) { throw '테스트용 모델 설정을 확인해 주세요.' }
   [IO.File]::WriteAllText("$mock/handler.ts",$handler.Replace($lookup, '"local-test-only"'))
   if ($Helper) { Copy-Item -LiteralPath "$source/$Helper" -Destination $mock -Force }
-  Copy-Item -LiteralPath "$backend/tests/$Model","$backend/tests/web_gemini_model.ts" -Destination $mock -Force
-  [IO.File]::WriteAllText("$mock/index.ts",('import "./' + $Model + '"; import "./handler.ts";'))
+  Copy-Item -LiteralPath "$backend/tests/web_gemini_model.ts" -Destination $mock -Force
+  [IO.File]::WriteAllText("$mock/index.ts",'import "./web_gemini_model.ts"; import "./handler.ts";')
 }
-Install-LocalModel 'generate-memo-draft' 'web-memo-check' 'web_memo_model.ts' 'condition_text.ts'
+Install-LocalModel 'generate-memo-draft' 'web-memo-check' 'condition_text.ts'
 # 실제 앱 저장소가 호출하는 경로를 그대로 두어 함수 오류와 반환값 처리까지 확인한다.
-Install-LocalModel 'generate-message-draft' 'generate-message-draft' 'web_guidance_model.ts'
-Install-LocalModel 'generate-renewal-pitch' 'generate-renewal-pitch' 'web_guidance_model.ts'
-Install-LocalModel 'generate-coaching-draft' 'generate-coaching-draft' 'web_guidance_model.ts' 'coaching_prompt.ts'
+Install-LocalModel 'generate-message-draft' 'generate-message-draft'
+Install-LocalModel 'generate-renewal-pitch' 'generate-renewal-pitch'
+Install-LocalModel 'generate-coaching-draft' 'generate-coaching-draft' 'coaching_guide.ts'
 
 # 로컬 서버는 시작 시점의 함수 목록을 등록한다. 처음 실행할 때는 시작 전에 준비한다.
 if ($PrepareFunctionsOnly) { return }
@@ -104,6 +104,16 @@ BEGIN
         AND l.model='gemini-helium' AND l.function_name IN (
           'generate-message-draft','generate-memo-draft','generate-renewal-pitch','generate-coaching-draft'
         )) <> 4 THEN RAISE EXCEPTION 'AI 모델 또는 호출 기록 불일치'; END IF;
+  -- 회원 두 명의 자료와 동의가 달라도 유형별 외부 요청 기록은 한 종류여야 한다.
+  IF EXISTS (
+    SELECT 1 FROM public.outgoing_notifications n
+    JOIN auth.users t ON t.id=n.trainer_id
+    WHERE t.email='gyman-$runId-coach@example.com' AND n.ai_generated
+    GROUP BY n.trigger_type
+    HAVING count(DISTINCT n.ai_prompt_snapshot) <> 1
+      OR bool_or(n.ai_prompt_snapshot IS NULL OR n.ai_prompt_snapshot ~
+        '한별검증|하늘검증|비공개|example[.]invalid|스쿼트|인바디|[0-9]')
+  ) THEN RAISE EXCEPTION '회원별 자료가 AI 요청 기록에 포함됨'; END IF;
   SELECT deleted_user_id INTO STRICT old_id FROM public.account_deletion_logs
     WHERE reason='web-$runId' AND role='member';
   IF EXISTS (SELECT 1 FROM auth.users WHERE id=old_id OR email='gyman-$runId-one@example.com')

@@ -329,10 +329,7 @@ class _MissingConsentField extends StatelessWidget {
 
 /// AI 사용 동의 토글.
 ///
-/// **왜 다른 필드처럼 나열하지 않고 별도 카드로 뺐나:**
-///   이건 취향 설정이 아니라 *개인정보의 제3자(LLM) 제공 동의*다. 켜는 순간
-///   회원의 수업 기록·인바디가 외부 API 로 나가므로, 무엇이 전송되는지 트레이너가
-///   읽고 켜야 한다. 텍스트 필드 사이에 스위치 하나만 끼워 넣으면 그냥 지나친다.
+/// 회원 기록의 외부 전송과 혼동하지 않도록 실제 초안 작성 방법을 안내한다.
 ///
 /// 동의의 주체는 회원이고 입력 주체는 트레이너 — "회원에게 동의를 받았다"를
 /// 트레이너가 대신 기록하는 형태다(영상 업로드 동의 게이트와 같은 MVP 방식,
@@ -347,7 +344,7 @@ class _AiConsentField extends StatelessWidget {
 
   final bool value;
 
-  /// 회원이 앱에서 직접 거부했는지(0040). true 면 이 스위치를 켜도 전송되지 않는다.
+  /// 회원이 앱에서 직접 거부했는지(0040). true 면 이 스위치를 켜도 생성되지 않는다.
   final bool memberOptedOut;
 
   final bool enabled;
@@ -405,9 +402,8 @@ class _AiConsentField extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
             child: Text(
               value
-                  ? '이 회원의 수업 기록·인바디 정보가 이름을 가린 채 AI 에 전달되어 '
-                        '메시지·메모 초안과 재등록 멘트 생성에 쓰입니다. '
-                        '생성된 내용은 항상 트레이너 검수를 거친 뒤 발송됩니다.'
+                  ? '외부 AI는 공통 문구만 작성합니다. 이름, 수업 기록, 건강정보는 '
+                        'Gyman 서버에서만 초안에 반영합니다. 회원 안내는 검수 후 발송합니다.'
                   : '꺼진 상태에서는 AI 초안 생성 기능만 막히고, '
                         '수업 기록·예약 등 나머지 기능은 그대로 쓸 수 있습니다.',
               style: theme.textTheme.bodySmall?.copyWith(

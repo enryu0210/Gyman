@@ -190,7 +190,7 @@ class _RenewalPitchDialogState extends ConsumerState<_RenewalPitchDialog> {
     return [
       Text(
         '${widget.memberName} 회원의 수업 참여와 운동 기록을 바탕으로 재등록 멘트 초안을 만듭니다. '
-        '인바디 변화는 민감정보에 동의한 경우에만 참고합니다. 검수 후 발송하면 회원에게 표시됩니다.',
+        'AI에는 공통 문구만 요청합니다. 인바디는 동의한 경우에만 Gyman 서버에서 비교 가능한 기록이 있는지 확인합니다.',
         style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: colors.onSurfaceVariant,
             ),

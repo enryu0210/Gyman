@@ -5,11 +5,38 @@ export function geminiModel(configured?: string): string {
   return configured?.trim() || DEFAULT_MODEL;
 }
 
+// 요금제 변경이나 동의 상태와 무관하게 동일한 경계를 둔다. 호출자는 문장이나 회원 자료를
+// 전달할 수 없고, 아래에 미리 작성된 요청 가운데 하나만 선택할 수 있다.
+const instructions =
+  "PT 트레이너가 사용할 한국어 문장만 작성하세요. 인사말, 이름, 숫자, 일정, 성과, 건강 상태, 운동 처방을 넣지 마세요. 사실을 추측하지 마세요.";
+
+const prompts = Object.freeze({
+  friendly: "궁금한 점을 편하게 물어보도록 권하는 따뜻한 안내 문장을 작성하세요.",
+  formal: "문의가 있으면 알려 달라는 정중한 안내 문장을 작성하세요.",
+  brief: "질문을 환영하는 짧은 한 문장을 작성하세요.",
+  detailed: "궁금한 점이나 요청 사항을 편하게 나눌 수 있도록 두 문장으로 안내하세요.",
+  memo: "트레이너가 지난 수업에서 기억에 남는 점을 물을 수 있는 짧은 질문 하나를 작성하세요.",
+  renewal: "다음 운동 계획과 수업 연장을 부담 없이 상의하도록 제안하는 두 문장을 작성하세요. 결제를 재촉하지 마세요.",
+  coaching: "동작을 연습할 때 트레이너와 함께 자세를 확인하자는 격려 문장을 작성하세요. 진단이나 교정 효과를 단정하지 마세요.",
+});
+
+type DraftKind = keyof typeof prompts;
+
 interface DraftRequest {
   apiKey: string;
   model: string;
-  systemInstruction: string;
-  userPrompt: string;
+  kind: DraftKind;
+}
+
+// 화면의 선택지와 일치하는 경우에만 고정 문장을 고른다. 자유 입력은 전달하지 않는다.
+export function noticeKind(tone: unknown): DraftKind | null {
+  switch (tone) {
+    case "친근하게": return "friendly";
+    case "격식 있게": return "formal";
+    case "짧게": return "brief";
+    case "자세하게": return "detailed";
+    default: return null;
+  }
 }
 
 interface TextPart {
@@ -18,8 +45,13 @@ interface TextPart {
 }
 
 export async function generateDraftText(
-  { apiKey, model, systemInstruction, userPrompt }: DraftRequest,
-): Promise<string> {
+  { apiKey, model, kind }: DraftRequest,
+): Promise<{ text: string; promptSnapshot: string }> {
+  // 외부 호출 직전에 런타임에서도 검사해 잘못된 선택은 네트워크 요청 전에 중단한다.
+  if (typeof kind !== "string" || !Object.hasOwn(prompts, kind)) {
+    throw new Error("unknown_draft_kind");
+  }
+  const userPrompt = prompts[kind];
   const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" +
     encodeURIComponent(model) + ":generateContent";
   // Helium의 기본 추론량은 높다. 짧은 한국어 초안에서는 최소 단계로 지연을 줄인다.
@@ -31,7 +63,7 @@ export async function generateDraftText(
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
     body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemInstruction }] },
+      systemInstruction: { parts: [{ text: instructions }] },
       contents: [{ role: "user", parts: [{ text: userPrompt }] }],
       generationConfig: { maxOutputTokens: 1024, thinkingConfig },
     }),
@@ -60,5 +92,6 @@ export async function generateDraftText(
     ).map((part: TextPart) => part.text).join("").trim()
     : "";
   if (!text) throw new Error("gemini_empty_response");
-  return text;
+  // 감사용 입력에도 완성된 개인별 문구 대신 실제 전송한 고정 문장만 남긴다.
+  return { text, promptSnapshot: `${instructions}\n---\n${userPrompt}` };
 }

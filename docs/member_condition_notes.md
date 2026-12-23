@@ -1,5 +1,7 @@
 # 회원에게 공개한 체형 설명과 AI 메모 한글화
 
+> 2026-12-23 [외부 AI 입력 제한](private_ai_inputs.md) 적용 이후 컨디션은 Gyman 서버에서만 한글로 변환한다. 아래 모델 입력 검증은 12월 17일 기준의 과거 기록이다.
+
 2026-12-17에 `feature/pre-session-notices`에서 `feature/member-condition-notes`를 분기했다. 트레이너의 공개 설명과 개인 메모가 서로 다른 대상에게 전달되도록 화면과 서버 조회 경로를 구분했다.
 
 ## 회원과 트레이너가 보는 화면
@@ -35,7 +37,7 @@
 - [화면 테스트](../src/app/test/features/shared_condition_test.dart)는 폭 320의 화면, 출처 표시, 빈 설명, 재시도, 운동별 중복 제거, 비공개 문구 차단, 기존 AI 메모와 수동 메모 구분을 검증한다.
 - [웹 통합 테스트](../src/app/test/features/condition_web_check.dart)는 격리된 로컬 Supabase에서 트레이너와 회원 계정으로 직접 조회·등록·해제·재활성화를 진행한다. 전용 열에 대한 회원의 직접 요청은 `42501`로 거부됐다.
 - 격리 프로젝트 `gyman-webcheck`의 첫 실행 전 [웹 테스트 도구](../src/app/tool/web_supabase_check.ps1)에 `-LocalProject`와 `-PrepareFunctionsOnly`를 전달해 `web-memo-check`를 준비한다. 서버 시작 후 `0051`까지 적용하고 같은 도구를 준비 옵션 없이 실행한다. 이 테스트 함수는 격리 프로젝트에만 둔다.
-- 실제 인증과 DB, 메모 생성 함수에서 [외부 모델 응답만 모의 처리](../src/supabase/tests/web_memo_model.ts)한다. 프롬프트가 한글로 들어오는지 검사하고 세 영문 코드를 일부러 반환한다. 한글로 저장된 초안 3건과 회원의 조회 차단을 확인했다. 유료 AI 모델의 자유 문장 생성 품질은 검증 범위에서 제외했다.
+- 실제 인증과 DB, 메모 생성 함수에서 [외부 모델 응답만 모의 처리](../src/supabase/tests/web_gemini_model.ts)한다. 프롬프트가 한글로 들어오는지 검사하고 세 영문 코드를 일부러 반환한다. 한글로 저장된 초안 3건과 회원의 조회 차단을 확인했다. 유료 AI 모델의 자유 문장 생성 품질은 검증 범위에서 제외했다.
 - [SQL 권한 검사](../src/supabase/tests/member_condition_visibility.sql)는 담당자·같은 센터 관리자·회원 본인·다른 회원과 인수인계 이후를 확인한다. 변환 규칙은 `node --experimental-strip-types --test src/supabase/functions/generate-memo-draft/condition_text_test.ts`로 재현할 수 있다.
 
 ### 2026-12-17 결과

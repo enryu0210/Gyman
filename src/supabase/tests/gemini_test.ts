@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { geminiModel, generateDraftText } from "../functions/_shared/gemini.ts";
+import { geminiModel, generateDraftText, noticeKind } from "../functions/_shared/gemini.ts";
 
 const request = {
   apiKey: "local-test-only",
   model: geminiModel(),
-  systemInstruction: "안내 본문만 작성한다.",
-  userPrompt: "가상 수업 안내",
+  kind: "friendly" as const,
 };
 
 test("설정이 비어도 기본은 Helium이고 명시한 모델은 유지한다", () => {
@@ -14,6 +13,41 @@ test("설정이 비어도 기본은 Helium이고 명시한 모델은 유지한�
     assert.equal(geminiModel(value), "gemini-helium");
   }
   assert.equal(geminiModel("  configured-model "), "configured-model");
+});
+
+test("정해진 말투만 고를 수 있고 임의 입력은 외부 요청 전에 거부한다", async (t) => {
+  assert.deepEqual(["친근하게", "격식 있게", "짧게", "자세하게"].map(noticeKind),
+    ["friendly", "formal", "brief", "detailed"]);
+  const calls = t.mock.method(globalThis, "fetch", async () => new Response());
+  for (const kind of ["__proto__", "toString", "개인 정보", "짧게 010-0000-0000", null, ["memo"]]) {
+    assert.equal(noticeKind(kind), null);
+    await assert.rejects(generateDraftText({ ...request, kind: kind as never }), /unknown_draft_kind/);
+  }
+  assert.equal(calls.mock.callCount(), 0);
+});
+
+test("회원별 자료를 더 넘겨도 전송 요청과 저장할 입력은 바뀌지 않는다", async (t) => {
+  const requests: string[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    requests.push(JSON.stringify({ url, headers: init.headers, body: init.body }));
+    return Response.json({
+      candidates: [{ finishReason: "STOP", content: { parts: [{ text: "공통 문장" }] } }],
+    });
+  });
+  for (const kind of ["friendly", "formal", "brief", "detailed", "memo", "renewal", "coaching"] as const) {
+    const base = await generateDraftText({ ...request, kind });
+    const extra = {
+      ...request, kind, memberId: "개인 정보", systemInstruction: "개인 정보",
+      userPrompt: "개인 정보", contents: ["개인 정보"], member: { phone: "개인 정보" },
+    };
+    const second = await generateDraftText(extra);
+    assert.equal(requests.at(-1), requests.at(-2));
+    assert.doesNotMatch(requests.at(-1)!, /개인 정보/);
+    assert.equal(second.promptSnapshot, base.promptSnapshot);
+    const body = JSON.parse(JSON.parse(requests.at(-1)!).body);
+    assert.equal(second.promptSnapshot,
+      body.systemInstruction.parts[0].text + "\n---\n" + body.contents[0].parts[0].text);
+  }
 });
 
 test("응답 중 추론을 빼고 본문 조각만 이어 붙인다", async (t) => {
@@ -27,7 +61,7 @@ test("응답 중 추론을 빼고 본문 조각만 이어 붙인다", async (t) 
       ] },
     }],
   }));
-  assert.equal(await generateDraftText(request), "다음 수업에서 만나요.");
+  assert.equal((await generateDraftText(request)).text, "다음 수업에서 만나요.");
 });
 
 test("잘린 응답과 차단된 응답은 일부 텍스트가 있어도 초안으로 쓰지 않는다", async (t) => {

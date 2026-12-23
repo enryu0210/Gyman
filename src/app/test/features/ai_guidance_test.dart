@@ -3,6 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gyman/features/legal/legal_content.dart';
+import 'package:gyman/features/member/ai_consent/ai_consent_setting_tile.dart';
+import 'package:gyman/features/member/ai_consent/member_ai_consent_providers.dart';
+import 'package:gyman/features/member/ai_consent/member_ai_consent_repository.dart';
 import 'package:gyman/features/trainer/ai_review/ai_message_card.dart';
 import 'package:gyman/features/trainer/ai_review/ai_review_providers.dart';
 import 'package:gyman/features/trainer/ai_review/ai_review_repository.dart';
@@ -99,6 +103,44 @@ Future<void> _open(
 }
 
 void main() {
+  test('처리방침은 공통 문구와 회원별 기록의 처리 위치를 구분한다', () {
+    final policy = LegalDoc.privacy.body;
+    expect(policy, contains('미리 정한 공통 문장 작성 요청만'));
+    expect(policy, contains('건강정보, 사진과 영상을 외부 AI에 보내지 않습니다'));
+    expect(policy, isNot(contains('이름을 마스킹 처리한 수업 기록')));
+  });
+
+  for (final optedOut in [false, true]) {
+    testWidgets('회원 설정은 외부 전송 제한과 실제 사용 상태를 함께 표시한다 (거부 $optedOut)', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(320, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            myAiConsentProvider.overrideWith(
+              (ref) async => MemberAiConsentState(
+                trainerRecorded: true,
+                memberOptedOut: optedOut,
+              ),
+            ),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(body: AiConsentSettingTile()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('건강정보는 보내지 않습니다'), findsOneWidget);
+      expect(find.textContaining(optedOut ? '거부함' : '사용 중'), findsOneWidget);
+      expect(
+        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        !optedOut,
+      );
+    });
+  }
+
   testWidgets('미동의 사유를 표시하고 재시도 후에도 검수 전까지 발송하지 않는다', (tester) async {
     final repo = _Guidance()..refuse = true;
     await _open(tester, repo);

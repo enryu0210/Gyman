@@ -62,18 +62,27 @@ Future<void> checkConditionNotes({
   for (final entry in cases.entries) {
     await coach
         .from('session_records')
-        .update({'condition': entry.key})
+        .update({
+          'condition': entry.key,
+          'pain': '가상 무릎 통증 010-0000-0000',
+          'next_memo': 'private@example.invalid',
+        })
         .eq('session_id', lesson.session.id);
     final response = await coach.functions.invoke(
       'web-memo-check',
       body: {'memberId': memberId, 'sessionId': lesson.session.id},
     );
     final expected = '• 컨디션은 ${entry.value} 상태로 확인됨.';
-    expect(response.data['content'], expected);
+    final content = response.data['content'] as String;
+    expect(content, contains(expected));
+    expect(content, contains('가상 무릎 통증 010-0000-0000'));
+    expect(content, contains('private@example.invalid'));
+    expect(content, contains('다음 확인 질문'));
+    expect(content, isNot(contains('검수용 추론')));
     final note = (await notes.listForMember(
       memberId,
     )).singleWhere((n) => n.id == response.data['noteId']);
-    expect(note.content, expected);
+    expect(note.content, content);
     expect(note.isDraft, isTrue);
     expect(await member.from('member_notes').select(), isEmpty);
   }

@@ -1,5 +1,7 @@
 # Gemini Helium 적용과 웹 검증
 
+> 후속 [외부 AI 입력 제한](private_ai_inputs.md)에서 모델은 유지하고 전송 항목과 검증 방법을 변경했다. 아래 함수 버전은 모델 교체 당시의 기록이다.
+
 2026-12-23에 `feature/ai-guidance-web-check`에서 `feature/gemini-helium`을 분기했다. 기존 코드와 개발 서버의 `LLM_MODEL`은 `gemini-3.5-flash`였다.
 
 ## 선택 기준

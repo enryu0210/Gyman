@@ -16,8 +16,8 @@
 - CLI는 글로벌 설치 없이 `npx supabase`(검증 2.101.0). 명령은 **`src/`에서** 실행 — config는 `src/supabase/config.toml`(project_id=gyman).
 - 함수는 **개별 배포** — `functions deploy <name>`은 그 함수만 올림. 미배포 함수 호출 시 클라엔 `ClientException: Failed to fetch`(404 아님).
 - `functions deploy` 는 **로그인 선행** — `npx supabase login`(대화형) 또는 `SUPABASE_ACCESS_TOKEN` env. 미로그인 시 `Access token not provided`.
-- LLM 키 등 시크릿은 `supabase secrets set`로 **서버에만**, 클라 노출 금지. 회원 PII는 LLM 전송 전 `{{NAME}}` 토큰으로 마스킹 후 응답에서 정규식 복원.
-- AI 생성 함수(message-draft/memo-draft/renewal-pitch) 공통 골격: 인증→동의(`ai_consent`)→일일 한도→PII 마스킹→Gemini→`outgoing_notifications` draft. **일일 한도 카운트(`ai_call_logs`)엔 `trainer_id` 명시 필터 필수**(RLS만 믿지 말 것 — 향후 admin read 대비 defense in depth). 새 안내류 기능은 이 검수 게이트(승인→`markSent`) 재사용 — `trigger_type` 이 자유 text(CHECK 없음)라 새 값 추가에 **마이그레이션 불필요**.
+- LLM 키 등 시크릿은 `supabase secrets set`로 **서버에만**, 클라 노출 금지. 회원과 관련된 데이터는 외부 AI로 보내지 않는다. 공통 문구 요청은 `_shared/gemini.ts`에 정의된 종류만 허용한다.
+- AI 생성 함수(message-draft/memo-draft/renewal-pitch/coaching-draft) 공통 골격: 인증→동의(`ai_consent_effective`)→일일 한도→공통 문구 요청→서버에서 개인별 초안 완성→안내 또는 메모 검수함. **일일 한도 카운트(`ai_call_logs`)엔 `trainer_id` 명시 필터 필수**(RLS만 믿지 말 것 — 향후 admin read 대비 defense in depth). 새 안내류 기능은 이 검수 게이트(승인→`markSent`) 재사용 — `trigger_type` 이 자유 text(CHECK 없음)라 새 값 추가에 **마이그레이션 불필요**.
 - 함수 내 DB 접근은 **호출자 JWT 컨텍스트**(`createClient(url, anon, {global:{headers:{Authorization}}})`)로 → RLS 그대로 적용, service_role 불필요. 회원 데이터 함수는 `verify_jwt` 기본(true) 유지, 공개 헬스체크만 false.
 - 네 가지 초안은 `_shared/gemini.ts`에서 Gemini Helium(`gemini-helium`)을 기본으로 사용한다. 서버 `LLM_MODEL`이 우선한다. 짧은 초안은 최소 추론으로 요청하고 정상 종료한 최종 본문만 사용한다. 공통 모듈을 고치면 네 함수에 모두 반영한다. 무료 등급 검증에는 가상 자료만 사용한다.
 - 환각 억제: "기록에 없는 내용 지어내지 마라" 그라운딩 + 불릿 최소 개수 강제 금지 + 입력 비면 생성 차단. LLM 결과는 항상 트레이너 검수(draft) 게이트 통과.

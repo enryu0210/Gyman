@@ -5,12 +5,7 @@
 // 메모 초안을 만들어 member_notes 에 source='ai_draft', visibility='trainer_only' 로
 // 적재한다. RLS(notes_member_deny)로 회원에게는 어떤 경우에도 안 보임.
 //
-// 흐름(트레이너 JWT 컨텍스트 = RLS):
-//   인증 → 입력(memberId, sessionId?) → 기반 수업 선택(미지정 시 최근 done) →
-//   동의 확인 → 일일 한도 → PII 마스킹 → Gemini → 폴백 → member_notes 적재 → 로그
-//
-// 안전:
-//   - 메모는 트레이너 전용 — 그래도 LLM 전송 전 실명은 {{NAME}} 토큰으로 마스킹.
+// Gemini에는 공통 질문만 요청한다. 수업 요약은 Gyman 내부에서 조립한다.
 //   - ai_draft 로만 저장. ai_confirmed(확정)는 트레이너가 검수 후 앱에서 전환.
 //
 // 모델 선택과 응답 처리는 다른 초안 함수와 공유한다.
@@ -83,7 +78,7 @@ Deno.serve(async (req: Request) => {
   let q = supabase.from("sessions").select(`
       id, scheduled_at, status,
       session_records(condition, pain, next_memo, exercises),
-      pt_contracts!inner(member_id, member_profiles!inner(id, name, goal, ai_consent_effective))
+      pt_contracts!inner(member_id, member_profiles!inner(ai_consent_effective))
     `).eq("pt_contracts.member_id", memberId)
       // 센터 관리자도 직접 담당하는 수업만 개인 메모로 요약할 수 있다.
       .eq("pt_contracts.trainer_id", trainer.id);
@@ -144,36 +139,15 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  // ----- 컨텍스트 + PII 마스킹 -----
+  // 자유 입력에는 이름 이외의 연락처와 통증 기록도 있을 수 있어 내부 요약에만 사용한다.
   const rec = Array.isArray(session.session_records)
-    ? session.session_records[0]
-    : session.session_records;
-  const realName: string = member.name;
-  const NAME_TOKEN = "{{NAME}}";
-  const mask = (t: string | null | undefined): string =>
-    (t ?? "").split(realName).join(NAME_TOKEN);
-
-  // 운동 종목 이름만 요약(세트 상세는 메모 초안에 과함).
-  let exerciseNames = "";
-  try {
-    const ex = rec?.exercises;
-    if (Array.isArray(ex)) {
-      exerciseNames = ex
-        // deno-lint-ignore no-explicit-any
-        .map((e: any) => (typeof e?.name === "string" ? e.name : ""))
-        .filter((s: string) => s.length > 0)
-        .join(", ");
-    }
-  } catch (_) { /* 형식 어긋나도 메모는 생성 */ }
-
-  const sessionDate = String(session.scheduled_at).slice(0, 10);
-  const ctxLines: string[] = [`- 수업일: ${sessionDate}`];
-  if (member.goal) ctxLines.push(`- 회원 목적: ${mask(member.goal)}`);
-  if (exerciseNames) ctxLines.push(`- 진행 종목: ${exerciseNames}`);
+    ? session.session_records[0] : session.session_records;
   const condition = conditionInKorean(rec?.condition);
-  if (condition) ctxLines.push(`- 컨디션: ${mask(condition)}`);
-  if (rec?.pain) ctxLines.push(`- 통증/특이사항: ${mask(rec.pain)}`);
-  if (rec?.next_memo) ctxLines.push(`- 다음 수업 메모: ${mask(rec.next_memo)}`);
+  const exerciseNames = Array.isArray(rec?.exercises)
+    ? rec.exercises.map((item: { name?: unknown }) =>
+      typeof item?.name === "string" ? item.name.trim() : ""
+    ).filter(Boolean).join(", ")
+    : "";
 
   // 기록 내용이 비어 있으면 모델이 메모를 지어낸다(환각: 없는 비대칭/통증 등).
   // 컨디션/통증/메모/종목 중 하나도 없으면 생성을 막는다(목적은 프로필이라 제외).
@@ -196,22 +170,6 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  const systemInstruction = [
-    "너는 한국의 PT 트레이너다. 아래 '수업 기록'에 실제로 적힌 내용만 바탕으로 트레이너 본인용 메모를 정리한다.",
-    "",
-    "[절대 규칙 — 반드시 지킬 것]",
-    "- 기록에 없는 사실을 절대 지어내지 마라. 특히 부상·비대칭·통증·자세 문제는 기록에 명시된 경우에만 적는다.",
-    "- 추측·진단·일반론적 조언을 새로 만들지 마라. 주어진 정보를 정리·요약만 한다.",
-    "- 적을 내용이 부족하면 무리하게 채우지 말고, 기록된 사실만 1~2줄로 짧게 적는다.",
-    `- 회원을 지칭할 때는 정확히 ${NAME_TOKEN} 라고만 쓴다. 실제 이름을 지어내지 않는다.`,
-    "- 트레이너 전용 내부 메모 본문만 출력한다(생각/설명/머리말/따옴표 금지).",
-    "- 컨디션은 기록에 적힌 한국어 표현을 유지하고 영문 코드로 바꾸지 마라.",
-    "- 한국어 불릿('• '로 시작)으로, 기록에 있는 만큼만 최대 5개.",
-  ].join("\n");
-  const userPrompt =
-    "아래 수업 기록에 적힌 내용만으로 트레이너 메모를 정리해줘. 기록에 없는 내용은 추가하지 마.\n" +
-    ctxLines.join("\n");
-
   // ----- Gemini 초안 생성 -----
   const apiKey = Deno.env.get("LLM_API_KEY");
   if (!apiKey) {
@@ -219,11 +177,9 @@ Deno.serve(async (req: Request) => {
     return json({ ok: false, code: "llm_failed", message: "AI 키가 설정되지 않았습니다." }, 502);
   }
 
-  let aiText: string;
+  let draft;
   try {
-    aiText = await generateDraftText({
-      apiKey, model: MODEL, systemInstruction, userPrompt,
-    });
+    draft = await generateDraftText({ apiKey, model: MODEL, kind: "memo" });
   } catch (e) {
     await log("failed", e instanceof Error ? e.message : String(e));
     return json(
@@ -236,9 +192,15 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  // ----- 실명 복원 + member_notes 적재 (ai_draft) -----
-  const finalContent = localizeMemoConditions(aiText)
-    .replace(/\{\{\s*NAME\s*\}\}/g, () => realName);
+  // 모델은 회원 기록을 모르므로 확인 질문과 실제 기록을 구분해 표시한다.
+  const summary = [
+    exerciseNames && `진행 종목 · ${exerciseNames}`,
+    condition && `컨디션은 ${condition} 상태로 확인됨.`,
+    rec?.pain?.trim() && `통증 및 특이사항 · ${rec.pain.trim()}`,
+    rec?.next_memo?.trim() && `다음 수업 메모 · ${rec.next_memo.trim()}`,
+    `다음 확인 질문 · ${localizeMemoConditions(draft.text)}`,
+  ];
+  const finalContent = summary.filter(Boolean).map((line) => `• ${line}`).join("\n");
 
   const { data: inserted, error: insertErr } = await supabase
     .from("member_notes")
