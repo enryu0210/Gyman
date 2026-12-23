@@ -35,6 +35,7 @@ import '../member_card/member_notes_card.dart';
 import '../member_card/self_log_card.dart';
 import '../session_log/recent_sessions_section.dart';
 import 'edit_member_dialog.dart';
+import 'health_permission.dart';
 import 'member_providers.dart';
 
 class MemberDetailScreen extends ConsumerWidget {
@@ -87,12 +88,15 @@ class MemberDetailScreen extends ConsumerWidget {
             );
           }
           return RefreshIndicator(
-            onRefresh: () async =>
-                ref.invalidate(memberByIdProvider(memberId)),
+            onRefresh: () async {
+              ref.invalidate(healthPermissionProvider(memberId));
+              ref.invalidate(memberByIdProvider(memberId));
+            },
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
               children: [
                 _HeaderCard(member: member),
+                HealthPermissionNotice(member.id),
                 const SizedBox(height: 16),
                 ContractSection(memberId: member.id),
                 const SizedBox(height: 16),

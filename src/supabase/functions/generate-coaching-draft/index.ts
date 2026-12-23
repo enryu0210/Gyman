@@ -170,10 +170,11 @@ Deno.serve(async (req: Request) => {
       rules = result.data ?? [];
     }
   }
-  const marksResult = await supabase.from("class_video_marks")
+  // 영상의 지적 내용에도 신체 상태가 들어가므로 영상과 같은 기준을 적용한다.
+  const marksResult = sensitiveConsent ? await supabase.from("class_video_marks")
     .select("comment, class_videos!inner(member_id)")
     .eq("class_videos.member_id", memberId)
-    .order("created_at", { ascending: false }).limit(10);
+    .order("created_at", { ascending: false }).limit(10) : { data: [], error: null };
   const sessionsResult = await supabase.from("sessions")
     .select("session_records(exercises), pt_contracts!inner(member_id, trainer_id, deleted_at)")
     .eq("pt_contracts.member_id", memberId)
@@ -268,6 +269,7 @@ Deno.serve(async (req: Request) => {
       content: finalContent,
       status: "draft",
       ai_generated: true,
+      uses_sensitive_data: constraints.length > 0 || marks.length > 0,
       ai_prompt_snapshot: draft.promptSnapshot,
       ai_original_content: finalContent,
       scheduled_for: scheduledFor,
@@ -275,6 +277,10 @@ Deno.serve(async (req: Request) => {
     .select("id")
     .single();
 
+  if (insertErr?.code === "PT409") {
+    await log("blocked", "consent_changed");
+    return json({ ok: false, code: "consent_changed", message: "동의 상태가 바뀌었습니다. 초안을 다시 생성해 주세요." }, 409);
+  }
   if (insertErr || !inserted) {
     await log("failed", `insert_failed: ${insertErr?.message ?? "unknown"}`);
     return json(

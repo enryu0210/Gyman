@@ -15,7 +15,7 @@
 > 여기엔 **아직 안 끝난 것만** 둔다 — 완료 서사가 계속 쌓이면 "지금 뭘 해야 하나"가 묻힌다.
 
 ### 기반 (전부 완료)
-- 개발 DB에 `0064`까지 반영했다. `0052~0063`은 별도 브랜치 `design/app-redesign`에서 적용했다. AI 초안 함수 4종은 [Gemini Helium](gemini_helium.md)에 [고정 문장만 요청](private_ai_inputs.md)한다.
+- 개발 DB에 `0066`까지 반영했다. `0052~0063`은 별도 브랜치 `design/app-redesign`에서 적용했다. AI 초안 함수 4종은 [Gemini Helium](gemini_helium.md)에 [고정 문장만 요청](private_ai_inputs.md)한다.
 - 구현된 기능 전체 목록 → `shipped.md` §1, 지켜야 할 제약 → `shipped.md` §3.
 
 ### P0 웹 검증 결과
@@ -30,9 +30,11 @@
 - [x] [회원용 체형 설명과 AI 메모 한글화](member_condition_notes.md)를 적용했다. 전용 메모의 직접 조회를 차단하고 회원 홈과 개인 운동 기록에서 공개 문구를 표시한다.
 - [x] [AI 재등록 멘트·코칭 가이드](ai_guidance_web_check.md)의 입력 근거, 동의, 검수 전 비공개와 발송 후 회원 노출을 웹에서 검증했다. 실제 외부 모델의 문장 품질은 별도 확인이 필요하다.
 - [x] [외부 AI 입력 제한](private_ai_inputs.md)을 적용했다. 회원 정보와 건강 기록은 Gyman 서버에서만 개인별 문구에 반영한다.
+- [x] [건강정보 동의 철회·재동의와 AI 기록 보관 점검](sensitive_consent.md)을 마쳤다. 설정 변경, 새 건강 기록 차단과 재동의 후 사용을 웹에서 확인했다.
 
 ### ⬜ 앞으로
-- 정식 배포 전 [민감정보 동의 철회·재동의와 법무 검토](legal_docs_gap_check.md)를 진행한다.
+- [기존 AI 입력과 초안 원본, 호출 이력](sensitive_consent.md)의 보관 목적·기한을 정하고 만료 처리와 탈퇴 처리를 검증한다.
+- 정식 배포 전에 필수 약관 개정 시 재동의 절차와 [처리방침 법무 검토](legal_docs_gap_check.md)를 진행한다.
 - **1.12** 베타 배포 — **⚠ 2026-07-30 전제 변경: iOS/TestFlight 우선.** 베타 테스터 트레이너가
   **전원 아이폰 유저**로 확인돼 "안드로이드 우선(Firebase App Distribution)" 계획은 폐기.
   현재 `src/app/ios/` 폴더 자체가 없고 Apple Developer Program($99/년) 등록이 크리티컬 패스다.

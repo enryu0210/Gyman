@@ -8,6 +8,7 @@ import 'package:gyman/domain/movement_pattern.dart';
 import 'package:gyman/features/coaching/coaching_providers.dart';
 import 'package:gyman/features/member/home/member_condition_summary.dart';
 import 'package:gyman/features/member/self_log/self_log_editor_dialog.dart';
+import 'package:gyman/features/settings/sensitive_consent.dart';
 import 'package:gyman/features/trainer/member_card/member_note_providers.dart';
 import 'package:gyman/features/trainer/member_card/member_note_repository.dart';
 import 'package:gyman/features/trainer/member_card/member_notes_card.dart';
@@ -90,54 +91,67 @@ void main() {
     expect(find.byType(Card), findsNothing);
   });
 
-  testWidgets('개인 운동에서 해당하는 동작에만 같은 설명을 한 번 표시한다', (tester) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          myConditionsProvider.overrideWith(
-            (ref) async => [_condition('공유된 준비 동작')],
-          ),
-          coachingRulesProvider.overrideWith(
-            (ref) async => [
-              for (final pattern in [
-                MovementPattern.hinge,
-                MovementPattern.squat,
-              ])
-                CoachingRule(
-                  id: pattern.code,
-                  conditionCode: 'custom',
-                  pattern: pattern,
-                  action: CueAction.focus,
-                  cue: pattern.label,
-                  detail: '비공개 상세',
+  for (final agreed in [true, false]) {
+    testWidgets('개인 운동에서 동의한 경우에만 해당 동작의 설명을 한 번 표시한다 (동의 $agreed)', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            mySensitiveConsentProvider.overrideWith(
+              (ref) async => SensitiveConsent(
+                userId: 'member',
+                revision: 1,
+                version: agreed ? '2026-08-10' : null,
+                agreedAt: agreed ? DateTime(2026, 12, 1) : null,
+                withdrawnAt: agreed ? null : DateTime(2026, 12, 22),
+              ),
+            ),
+            myConditionsProvider.overrideWith(
+              (ref) async => [_condition('공유된 준비 동작')],
+            ),
+            coachingRulesProvider.overrideWith(
+              (ref) async => [
+                for (final pattern in [
+                  MovementPattern.hinge,
+                  MovementPattern.squat,
+                ])
+                  CoachingRule(
+                    id: pattern.code,
+                    conditionCode: 'custom',
+                    pattern: pattern,
+                    action: CueAction.focus,
+                    cue: pattern.label,
+                    detail: '비공개 상세',
+                  ),
+              ],
+            ),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => showSelfLogEditorDialog(context),
+                  child: const Text('기록 열기'),
                 ),
-            ],
-          ),
-        ],
-        child: MaterialApp(
-          home: Scaffold(
-            body: Builder(
-              builder: (context) => TextButton(
-                onPressed: () => showSelfLogEditorDialog(context),
-                child: const Text('기록 열기'),
               ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.tap(find.text('기록 열기'));
-    await tester.pumpAndSettle();
-    final workout = find.byType(TextField).first;
-    await tester.enterText(workout, '스쿼트 데드리프트');
-    await tester.pumpAndSettle();
-    expect(find.text('공유된 준비 동작'), findsOneWidget);
-    expect(find.text('비공개 상세'), findsNothing);
-    expect(find.text('트레이너 전용 문구'), findsNothing);
-    await tester.enterText(workout, '산책');
-    await tester.pumpAndSettle();
-    expect(find.text('공유된 준비 동작'), findsNothing);
-  });
+      );
+      await tester.tap(find.text('기록 열기'));
+      await tester.pumpAndSettle();
+      final workout = find.byType(TextField).first;
+      await tester.enterText(workout, '스쿼트 데드리프트');
+      await tester.pumpAndSettle();
+      expect(find.text('공유된 준비 동작'), agreed ? findsOneWidget : findsNothing);
+      expect(find.text('비공개 상세'), findsNothing);
+      expect(find.text('트레이너 전용 문구'), findsNothing);
+      await tester.enterText(workout, '산책');
+      await tester.pumpAndSettle();
+      expect(find.text('공유된 준비 동작'), findsNothing);
+    });
+  }
 
   test('컨디션 코드만 번역하고 운동 이름과 자유 입력을 보존한다', () {
     expect(localizeMemoConditions('컨디션 GOOD, 컨디션: bad'), '컨디션 좋음, 컨디션: 나쁨');

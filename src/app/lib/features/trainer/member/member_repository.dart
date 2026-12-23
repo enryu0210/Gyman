@@ -89,7 +89,11 @@ class UpdateMemberInput {
   /// 되돌리는 경로를 두면 기록의 의미가 없어진다.
   final bool confirmOfflineConsent;
 
+  // 입력을 잠근 화면에서는 이전 값을 다시 전송하거나 빈 값으로 지우지 않는다.
+  final bool updateHealth;
+
   const UpdateMemberInput({
+    this.updateHealth = true,
     required this.name,
     required this.aiConsent,
     this.confirmOfflineConsent = false,
@@ -240,8 +244,10 @@ class MemberRepository {
           'phone': input.phone,
           'goal': input.goal,
           'experience': input.experience,
-          'injury_history': input.injuryHistory,
-          'body_features': input.bodyFeatures,
+          if (input.updateHealth) ...{
+            'injury_history': input.injuryHistory,
+            'body_features': input.bodyFeatures,
+          },
           'lifestyle': input.lifestyle,
           'birth_date': input.birthDate?.toIso8601String(),
           'ai_consent': input.aiConsent,

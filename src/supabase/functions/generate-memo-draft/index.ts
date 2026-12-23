@@ -77,7 +77,7 @@ Deno.serve(async (req: Request) => {
   // ----- 기반 수업 선택 (sessionId 미지정 시 최근 done 수업) -----
   let q = supabase.from("sessions").select(`
       id, scheduled_at, status,
-      session_records(condition, pain, next_memo, exercises),
+      session_records(exercises),
       pt_contracts!inner(member_id, member_profiles!inner(ai_consent_effective))
     `).eq("pt_contracts.member_id", memberId)
       // 센터 관리자도 직접 담당하는 수업만 개인 메모로 요약할 수 있다.
@@ -139,12 +139,27 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  // 자유 입력에는 이름 이외의 연락처와 통증 기록도 있을 수 있어 내부 요약에만 사용한다.
-  const rec = Array.isArray(session.session_records)
+  // 운동 종목과 건강정보를 분리해 동의가 없거나 확인에 실패하면 자유 메모도 읽지 않는다.
+  let sensitiveConsent = false;
+  try {
+    const consent = await supabase.rpc("member_sensitive_consent", { p_member_id: memberId });
+    sensitiveConsent = !consent.error && consent.data === true;
+  } catch (_) { /* 조회가 불가능하면 운동 종목만 쓴다. */ }
+  const record = Array.isArray(session.session_records)
     ? session.session_records[0] : session.session_records;
+  let rec: { condition: string | null; pain: string | null; next_memo: string | null } | null = null;
+  if (sensitiveConsent) {
+    const result = await supabase.from("session_records").select("condition, pain, next_memo")
+      .eq("session_id", session.id).maybeSingle();
+    if (result.error) {
+      await log("failed", "record_query_failed");
+      return json({ ok: false, code: "data_failed", message: "수업 기록을 확인할 수 없습니다." }, 500);
+    }
+    rec = result.data;
+  }
   const condition = conditionInKorean(rec?.condition);
-  const exerciseNames = Array.isArray(rec?.exercises)
-    ? rec.exercises.map((item: { name?: unknown }) =>
+  const exerciseNames = Array.isArray(record?.exercises)
+    ? record.exercises.map((item: { name?: unknown }) =>
       typeof item?.name === "string" ? item.name.trim() : ""
     ).filter(Boolean).join(", ")
     : "";
@@ -164,7 +179,7 @@ Deno.serve(async (req: Request) => {
         ok: false,
         code: "no_record_content",
         message:
-          "수업 기록 내용(컨디션/통증/메모/종목)이 비어 있어 메모를 생성할 수 없습니다. 수업 기록을 입력한 뒤 다시 시도해 주세요.",
+          "동의 범위 안에서 요약할 수업 기록이 없습니다. 운동 종목을 먼저 입력해 주세요.",
       },
       409,
     );
@@ -210,11 +225,16 @@ Deno.serve(async (req: Request) => {
       content: finalContent,
       visibility: "trainer_only",
       source: "ai_draft",
+      uses_sensitive_data: Boolean(condition || rec?.pain?.trim() || rec?.next_memo?.trim()),
       source_session_id: session.id,
     })
     .select("id")
     .single();
 
+  if (insertErr?.code === "PT409") {
+    await log("blocked", "consent_changed");
+    return json({ ok: false, code: "consent_changed", message: "동의 상태가 바뀌었습니다. 초안을 다시 생성해 주세요." }, 409);
+  }
   if (insertErr || !inserted) {
     await log("failed", `insert_failed: ${insertErr?.message ?? "unknown"}`);
     return json({ ok: false, code: "save_failed", message: "메모 초안 저장에 실패했습니다." }, 500);

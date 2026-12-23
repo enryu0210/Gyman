@@ -35,6 +35,7 @@ import '../../../domain/movement_pattern.dart';
 import '../../coaching/coaching_cue_view.dart';
 import '../../coaching/coaching_providers.dart';
 import '../contract/contract_providers.dart';
+import '../member/health_permission.dart';
 import '../member_card/member_condition_providers.dart';
 import 'favorite_exercise_providers.dart';
 import 'manage_favorites_dialog.dart';
@@ -484,6 +485,7 @@ class _SessionLogScreenState extends ConsumerState<SessionLogScreen> {
     required List<PtContract>? contracts,
   }) {
     final saving = ref.watch(saveSessionControllerProvider).isLoading;
+    final allowed = canRecordHealth(ref, widget.memberId);
     // 한국어 요일 표기는 intl 의 locale data 초기화가 필요해서 일단 ASCII 포맷만.
     // (한국어 요일 필요해지면 main.dart 에서 initializeDateFormatting('ko') 호출)
     final dtFmt = DateFormat('yyyy-MM-dd HH:mm');
@@ -561,15 +563,16 @@ class _SessionLogScreenState extends ConsumerState<SessionLogScreen> {
           // 종목명 TextField 는 부모 setState 를 부르지 않는다(매 글자마다 폼 전체를
           // 다시 그리면 무겁고 한글 IME 조합에도 불리). 그래서 이름 컨트롤러들만
           // 묶어 이 배너 블록만 갱신한다.
-          ListenableBuilder(
-            listenable: Listenable.merge([
-              for (final e in _exercises) e.nameCtrl,
-            ]),
-            builder: (context, _) => _SessionCueBanner(
-              memberId: widget.memberId,
-              exerciseNames: [for (final e in _exercises) e.nameCtrl.text],
+          if (allowed)
+            ListenableBuilder(
+              listenable: Listenable.merge([
+                for (final e in _exercises) e.nameCtrl,
+              ]),
+              builder: (context, _) => _SessionCueBanner(
+                memberId: widget.memberId,
+                exerciseNames: [for (final e in _exercises) e.nameCtrl.text],
+              ),
             ),
-          ),
           // 즐겨찾기 칩 row — 1탭으로 종목 추가. 빈 즐겨찾기면 안내 + 관리 진입 칩.
           const SizedBox(height: 4),
           _FavoritesRow(enabled: !saving, onPick: _addExerciseFromFavorite),
@@ -589,12 +592,13 @@ class _SessionLogScreenState extends ConsumerState<SessionLogScreen> {
             ),
           const SizedBox(height: 8),
 
+          HealthPermissionNotice(widget.memberId),
           // ----- 컨디션 -----
           _SectionHeader(icon: Icons.mood, title: '컨디션'),
           const SizedBox(height: 8),
           _ConditionPicker(
             value: _condition,
-            enabled: !saving,
+            enabled: !saving && allowed,
             onChanged: (v) => setState(() => _condition = v),
           ),
           const SizedBox(height: 20),
@@ -604,7 +608,7 @@ class _SessionLogScreenState extends ConsumerState<SessionLogScreen> {
           const SizedBox(height: 8),
           TextField(
             controller: _painCtrl,
-            enabled: !saving,
+            enabled: !saving && allowed,
             maxLines: 2,
             decoration: const InputDecoration(
               border: OutlineInputBorder(),

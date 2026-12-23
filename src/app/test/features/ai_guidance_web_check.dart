@@ -3,6 +3,7 @@ import 'package:gyman/domain/models/enums.dart';
 import 'package:gyman/features/admin/handover/handover_repository.dart';
 import 'package:gyman/features/member/ai_consent/member_ai_consent_repository.dart';
 import 'package:gyman/features/member/notices/member_notices_repository.dart';
+import 'package:gyman/features/settings/sensitive_consent.dart';
 import 'package:gyman/features/trainer/ai_review/ai_review_repository.dart';
 import 'package:gyman/features/trainer/contract/contract_repository.dart';
 import 'package:gyman/features/trainer/member/member_repository.dart';
@@ -43,6 +44,7 @@ Future<void> _noEvidence(AiReviewRepository review, String id) async {
 // 동의 여부에 따라 내부 초안은 달라져도 외부 요청은 고정 문장만 허용한다.
 Future<void> _recordEvidence(
   SupabaseClient coach,
+  SupabaseClient member,
   String memberId,
   String contractId,
   String name,
@@ -67,10 +69,6 @@ Future<void> _recordEvidence(
         'weight_kg': 72 - day,
       },
   ]);
-  if (!sensitive) {
-    // 미동의 상태에서는 건강 자료가 있어도 모델 호출에 쓸 근거가 없다.
-    await _noEvidence(AiReviewRepository(coach), memberId);
-  }
   // 영상 파일을 전송하지 않고, 회원에게 공개한 시점별 코멘트만 근거로 사용한다.
   final video = await coach
       .from('class_videos')
@@ -89,6 +87,12 @@ Future<void> _recordEvidence(
     'comment': '$name 중심 이동',
     'created_by': trainer,
   });
+  if (!sensitive) {
+    // 동의 중에 작성된 영상 지적과 신체 기록도 철회 이후에는 근거로 쓸 수 없다.
+    final mine = SensitiveConsentRepository(member);
+    await mine.change(await mine.fetch(), agree: false);
+    await _noEvidence(AiReviewRepository(coach), memberId);
+  }
   final korea = DateTime.now().toUtc().add(const Duration(hours: 9));
   final tomorrow = DateTime.utc(
     korea.year,
@@ -187,7 +191,7 @@ Future<void> _reviewAndSend(
   expect(pitch.content.contains('인바디'), sensitive);
   expect(pitch.content, isNot(contains('71.0')));
   expect(guide.content, startsWith('$name님, 함께 자세를 확인해요.'));
-  expect(guide.content, contains('$name 중심 이동'));
+  expect(guide.content.contains('$name 중심 이동'), sensitive);
   expect(guide.content, contains('$name 스쿼트'));
   expect(guide.content.contains('공개 관찰'), sensitive);
   for (final text in [
@@ -310,7 +314,7 @@ Future<void> checkAiGuidance({
     final member = await join(
       sensitive ? 'guide' : 'basic',
       profile.inviteCode!,
-      sensitive: sensitive,
+      sensitive: true,
     );
     await _expectBlocked(coach, id, 'consent_required');
     await coach
@@ -333,13 +337,20 @@ Future<void> checkAiGuidance({
       'status': 'no_show',
     });
     await _noEvidence(review, id);
-    await _recordEvidence(coach, id, contract.id, name, sensitive);
+    await _recordEvidence(coach, member, id, contract.id, name, sensitive);
     await expectLater(
       review.generateRenewalPitch(memberId: id, contractId: profile.id),
       _blocked('not_found'),
     );
     await _expectBlocked(otherTrainer, id, 'not_found');
     await _expectBlocked(member, id, 'not_found');
+    final memo = await coach.functions.invoke(
+      'web-memo-check',
+      body: {'memberId': id},
+    );
+    final content = memo.data['content'] as String;
+    expect(content, contains('스쿼트'));
+    expect(content.contains('비공개 다음 수업 메모'), sensitive);
     await _reviewAndSend(coach, member, otherMember, id, name, sensitive);
     // 이전 담당자가 관리자 겸직으로 센터 통계를 조회할 수 있어도 초안은 만들 수 없다.
     final admin = HandoverRepository(coach, trainerId);

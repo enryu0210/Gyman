@@ -18,6 +18,7 @@ import '../../../domain/movement_pattern.dart';
 import '../../coaching/coaching_cue_view.dart';
 import '../../coaching/coaching_providers.dart';
 import '../../self_log/self_log_providers.dart';
+import '../../settings/sensitive_consent.dart';
 
 /// 다이얼로그 호출 — 저장 성공 시 true. [existing] 이 있으면 수정 모드.
 Future<bool?> showSelfLogEditorDialog(
@@ -229,7 +230,11 @@ class _WorkoutCues extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // 로딩·에러는 조용히 통과 — 큐는 부가 정보라 기록 작성을 막으면 안 된다.
+    // 과거 설명 열람은 유지하되 동의가 없으면 새 운동에 맞춘 제안을 만들지 않는다.
+    final consent = ref.watch(mySensitiveConsentProvider);
+    if (consent.isLoading || consent.asData?.value.agreed != true) {
+      return const SizedBox.shrink();
+    }
     final conditions = ref.watch(myConditionsProvider).asData?.value ?? const [];
     final rules = ref.watch(coachingRulesProvider).value ?? const [];
     if (conditions.isEmpty || rules.isEmpty) return const SizedBox.shrink();

@@ -20,6 +20,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'features/ai_guidance_web_check.dart';
 import 'features/center_web_check.dart';
 import 'features/condition_web_check.dart';
+import 'features/sensitive_consent_web_check.dart';
 import 'features/handover_web_check.dart';
 import 'features/pre_session_web_check.dart';
 
@@ -299,6 +300,11 @@ Future<void> _checkDeletion(
   final consent = await fresh.from('user_consents').select().single();
   expect(consent['sensitive_version'], isNull);
   expect(consent['sensitive_agreed_at'], isNull);
+  // 연결 화면에서 명시적으로 체크한 경우 최초 미선택 상태만 보완한다.
+  await SettingsRepository(fresh).recordConsent(sensitiveAgreed: true);
+  final optedIn = await fresh.from('user_consents').select().single();
+  expect(optedIn['sensitive_version'], kSensitiveConsentVersion);
+  expect(optedIn['agreed_at'], consent['agreed_at']);
   await SettingsRepository(fresh).submitInquiry(message: 'guest-$_run');
   await SettingsRepository(fresh).deleteAccount(reason: '미연결 테스트');
 }
@@ -385,6 +391,12 @@ void main() {
         member: first,
         otherMember: second,
         otherTrainer: other,
+        memberId: profiles.first.id,
+      );
+      await checkSensitiveConsent(
+        member: first,
+        coach: coach,
+        other: second,
         memberId: profiles.first.id,
       );
       await checkHandover(

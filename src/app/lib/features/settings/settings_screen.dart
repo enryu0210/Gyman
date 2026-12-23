@@ -25,6 +25,7 @@ import '../trainer/booking/days_off_screen.dart';
 import '../trainer/booking/working_hours_screen.dart';
 import 'delete_account_dialog.dart';
 import 'inquiry_dialog.dart';
+import 'sensitive_consent_tile.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -93,6 +94,11 @@ class SettingsScreen extends ConsumerWidget {
           const Divider(height: 1),
 
           const _SectionLabel('약관·정책'),
+          // 가입 직후 연결 전에도 선택 동의를 철회할 수 있다.
+          if (canDelete) ...[
+            const SensitiveConsentTile(),
+            const Divider(height: 1),
+          ],
           ListTile(
             leading: const Icon(Icons.description_outlined),
             title: const Text('이용약관'),

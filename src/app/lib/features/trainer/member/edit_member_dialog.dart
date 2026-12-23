@@ -17,6 +17,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../domain/models/member.dart';
+import 'health_permission.dart';
 import 'member_providers.dart';
 import 'member_repository.dart';
 
@@ -110,6 +111,8 @@ class _EditMemberDialogState extends ConsumerState<_EditMemberDialog> {
       phone: _trimToNull(_phoneCtrl.text),
       goal: _trimToNull(_goalCtrl.text),
       experience: _trimToNull(_experienceCtrl.text),
+      updateHealth: ref.read(healthPermissionProvider(widget.member.id))
+              .asData?.value == true,
       injuryHistory: _trimToNull(_injuryCtrl.text),
       bodyFeatures: _trimToNull(_bodyCtrl.text),
       lifestyle: _trimToNull(_lifestyleCtrl.text),
@@ -138,6 +141,7 @@ class _EditMemberDialogState extends ConsumerState<_EditMemberDialog> {
   @override
   Widget build(BuildContext context) {
     final saving = ref.watch(editMemberControllerProvider).isLoading;
+    final allowed = canRecordHealth(ref, widget.member.id);
 
     return AlertDialog(
       title: const Text('회원 정보 수정'),
@@ -200,9 +204,10 @@ class _EditMemberDialogState extends ConsumerState<_EditMemberDialog> {
                   ),
                 ),
                 const SizedBox(height: 12),
+                HealthPermissionNotice(widget.member.id),
                 TextFormField(
                   controller: _injuryCtrl,
-                  enabled: !saving,
+                  enabled: !saving && allowed,
                   maxLines: 2,
                   decoration: const InputDecoration(
                     labelText: '부상 이력',
@@ -213,7 +218,7 @@ class _EditMemberDialogState extends ConsumerState<_EditMemberDialog> {
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _bodyCtrl,
-                  enabled: !saving,
+                  enabled: !saving && allowed,
                   maxLines: 2,
                   decoration: const InputDecoration(
                     labelText: '체형 특징',

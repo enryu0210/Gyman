@@ -11,6 +11,9 @@ DECLARE
   item uuid;
 BEGIN
   INSERT INTO auth.users(id) VALUES (coach),(colleague),(customer),(other_customer);
+  -- 건강 기록을 입력하는 회원은 가입 시 별도 동의를 한 상태로 준비한다.
+  INSERT INTO public.user_consents(user_id,terms_version,privacy_version,sensitive_version)
+    VALUES(customer,'약관','정책','2026-08-10');
   INSERT INTO public.centers(id,name) VALUES (home,'체형 설명 검증');
   INSERT INTO public.trainer_profiles(user_id,center_id,name) VALUES
     (coach,home,'담당자'),(colleague,home,'같은 센터 관리자');

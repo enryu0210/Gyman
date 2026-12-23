@@ -20,6 +20,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../domain/models/member_condition.dart';
+import '../member/health_permission.dart';
 import 'add_member_condition_dialog.dart';
 import 'member_condition_providers.dart';
 
@@ -34,6 +35,7 @@ class MemberConditionsCard extends ConsumerWidget {
     final colors = theme.colorScheme;
     final async = ref.watch(conditionsForMemberProvider(memberId));
     final busy = ref.watch(memberConditionControllerProvider).isLoading;
+    final allowed = canRecordHealth(ref, memberId);
 
     return Card(
       child: Padding(
@@ -60,7 +62,7 @@ class MemberConditionsCard extends ConsumerWidget {
             Align(
               alignment: Alignment.centerLeft,
               child: FilledButton.tonalIcon(
-                onPressed: busy ? null : () => _add(context),
+                onPressed: busy || !allowed ? null : () => _add(context),
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('기록 추가'),
               ),
@@ -208,11 +210,13 @@ class _ActionMenu extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final active = condition.active;
+    final allowed = canRecordHealth(ref, memberId);
     return PopupMenuButton<String>(
       tooltip: '관리',
       icon: const Icon(Icons.more_vert, size: 20),
       itemBuilder: (_) => [
         PopupMenuItem(
+          enabled: active || allowed,
           value: 'toggle',
           child: Row(
             children: [

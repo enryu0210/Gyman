@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/util/date_format_ko.dart';
 import '../../../domain/models/body_measurement.dart';
 import 'add_body_measurement_dialog.dart';
+import '../member/health_permission.dart';
 import 'body_measurement_providers.dart';
 
 class BodyMeasurementsCard extends ConsumerWidget {
@@ -38,6 +39,7 @@ class BodyMeasurementsCard extends ConsumerWidget {
     final colors = theme.colorScheme;
     final async = ref.watch(measurementsForMemberProvider(memberId));
     final busy = ref.watch(bodyMeasurementControllerProvider).isLoading;
+    final allowed = canRecordHealth(ref, memberId);
 
     return Card(
       child: Padding(
@@ -64,7 +66,7 @@ class BodyMeasurementsCard extends ConsumerWidget {
             Align(
               alignment: Alignment.centerLeft,
               child: FilledButton.tonalIcon(
-                onPressed: busy ? null : () => _add(context),
+                onPressed: busy || !allowed ? null : () => _add(context),
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('측정 입력'),
               ),

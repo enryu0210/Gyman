@@ -364,34 +364,26 @@ class SessionRepository {
     required String trainerId,
     required SessionStatus previousStatus,
   }) async {
-    // 일시 변경 + (필요 시) done 전이 — 규칙은 buildRecordedSessionUpdate 에 일원화.
-    final sessionRow = await _client
-        .from(_sessionsTable)
-        .update(buildRecordedSessionUpdate(
-          previousStatus: previousStatus,
-          scheduledAt: input.scheduledAt,
-          trainerId: trainerId,
-          now: DateTime.now(),
-        ))
-        .eq('id', sessionId)
-        .select()
-        .single();
-    final session = _sessionFromRow(sessionRow);
-
-    // 기록 본문 갱신. upsert 로 처리 — done 인데 record 가 없는 비정상 케이스(보상 실패 등)
-    // 에서도 새로 만들어줘서 자기 치유.
-    final recordRow = await _client.from(_recordsTable).upsert({
-      'session_id': sessionId,
-      'exercises': input.exercises
-          .map((e) => e.toJson())
-          .toList(growable: false),
-      'condition': input.condition,
-      'pain': input.pain,
-      'next_memo': input.nextMemo,
-    }).select().single();
-    final record = SessionRecord.fromRow(recordRow);
-
-    return SessionWithRecord(session: session, record: record);
+    // 기록이 동의 변경으로 거절돼도 수업만 완료되지 않도록 같은 트랜잭션에서 저장한다.
+    final rows = await _client.rpc('save_session_record', params: {
+      'p_session_id': sessionId,
+      'p_session': buildRecordedSessionUpdate(
+        previousStatus: previousStatus,
+        scheduledAt: input.scheduledAt,
+        trainerId: trainerId,
+        now: DateTime.now(),
+      ),
+      'p_record': {
+        'exercises': input.exercises.map((e) => e.toJson()).toList(growable: false),
+        'condition': input.condition,
+        'pain': input.pain,
+        'next_memo': input.nextMemo,
+      },
+    });
+    return SessionWithRecord(
+      session: _sessionFromRow(rows['session'] as Map<String, dynamic>),
+      record: SessionRecord.fromRow(rows['record'] as Map<String, dynamic>),
+    );
   }
 
   /// 수업 1건 삭제.

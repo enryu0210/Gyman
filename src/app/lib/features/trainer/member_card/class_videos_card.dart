@@ -25,6 +25,7 @@ import '../../../core/util/date_format_ko.dart';
 import '../../../domain/models/class_video.dart';
 import '../../videos/class_video_player_page.dart';
 import '../../videos/class_video_session_link.dart';
+import '../member/health_permission.dart';
 import 'class_video_providers.dart';
 import 'upload_class_video_dialog.dart';
 
@@ -71,6 +72,7 @@ class _ClassVideosCardState extends ConsumerState<ClassVideosCard> {
     final colors = theme.colorScheme;
     final async = ref.watch(videosForMemberProvider(widget.memberId));
     final busy = ref.watch(classVideoControllerProvider).isLoading;
+    final allowed = canRecordHealth(ref, widget.memberId);
 
     // 현재 보관 개수(로드 완료 시에만). 한도 도달이면 업로드를 막는다(자동삭제 X).
     final count = async.valueOrNull?.length;
@@ -107,7 +109,7 @@ class _ClassVideosCardState extends ConsumerState<ClassVideosCard> {
               alignment: Alignment.centerLeft,
               child: FilledButton.tonalIcon(
                 // 한도 도달 시 비활성 — 차단 방식(자동삭제 X). 아래 안내문으로 사유 표시.
-                onPressed: (busy || atCap) ? null : _startUpload,
+                onPressed: (busy || atCap || !allowed) ? null : _startUpload,
                 icon: busy
                     ? const SizedBox(
                         width: 18,
@@ -343,7 +345,8 @@ class _VideoTile extends ConsumerWidget {
         videoId: video.id,
         url: url,
         title: video.displayTitle,
-        canAnnotate: true,
+        canAnnotate:
+            ref.read(healthPermissionProvider(memberId)).asData?.value == true,
       ),
     ));
   }

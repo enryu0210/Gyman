@@ -320,6 +320,7 @@ Deno.serve(async (req: Request) => {
       content: finalContent,
       status: "draft",
       ai_generated: true,
+      uses_sensitive_data: comparable,
       ai_prompt_snapshot: draft.promptSnapshot,
       ai_original_content: finalContent,
       scheduled_for: scheduledFor,
@@ -327,6 +328,10 @@ Deno.serve(async (req: Request) => {
     .select("id")
     .single();
 
+  if (insertErr?.code === "PT409") {
+    await log("blocked", "consent_changed");
+    return json({ ok: false, code: "consent_changed", message: "동의 상태가 바뀌었습니다. 초안을 다시 생성해 주세요." }, 409);
+  }
   if (insertErr || !inserted) {
     await log("failed", `insert_failed: ${insertErr?.message ?? "unknown"}`);
     return json(

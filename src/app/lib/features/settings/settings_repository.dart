@@ -47,17 +47,7 @@ class SettingsRepository {
     }
   }
 
-  /// 이용약관/개인정보 동의 기록(upsert). 가입 직후 호출.
-  ///
-  /// 기록 실패 후 연결을 진행하면 누가 어떤 동의를 했는지 복구할 수 없다.
-  ///
-  /// [sensitiveAgreed] — 민감정보(건강정보) 처리에 대한 **별도 선택 동의**(0041).
-  ///   - `true`  : 동의함으로 기록
-  ///   - `false` : 동의하지 않음으로 기록(명시적으로 NULL 로 되돌림)
-  ///   - `null`  : **건드리지 않는다.** 소셜 로그인처럼 민감정보 체크박스를 거치지
-  ///     않은 경로(claim 화면)가 기존 동의를 덮어쓰지 않게 하기 위한 값이다.
-  ///     PostgREST 의 upsert 는 payload 에 있는 컬럼만 SET 하므로, 키를 아예
-  ///     빼면 충돌 시 기존 값이 보존된다. (신규 INSERT 면 NULL = 미동의)
+  /// 가입 시 최초 선택만 저장한다. 이후 철회와 재동의는 본인 설정에서만 처리한다.
   Future<void> recordConsent({bool? sensitiveAgreed}) async {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) throw const SettingsFailure('로그인이 필요합니다.');
@@ -67,8 +57,27 @@ class SettingsRepository {
           .from('user_consents')
           .upsert(
             consentPayload(userId: uid, sensitiveAgreed: sensitiveAgreed),
-            ignoreDuplicates: sensitiveAgreed == null,
+            ignoreDuplicates: true,
           );
+      // 메일 인증 후 연결 화면에서 처음 체크한 경우에만 빠진 선택을 보완한다.
+      // 철회·재동의를 한 계정은 변경 번호가 0이 아니므로 재시도가 결정을 되돌리지 못한다.
+      if (sensitiveAgreed == true) {
+        final initial = await _client
+            .from('user_consents')
+            .select('sensitive_revision')
+            .eq('user_id', uid)
+            .eq('sensitive_revision', 0)
+            .isFilter('sensitive_version', null)
+            .maybeSingle();
+        if (initial != null) {
+          await _client.rpc('set_my_sensitive_consent', params: {
+            'p_expected_user': uid,
+            'p_expected_revision': 0,
+            'p_agree': true,
+            'p_version': kSensitiveConsentVersion,
+          });
+        }
+      }
     } catch (e) {
       throw SettingsFailure('동의를 저장하지 못했습니다. 다시 시도해 주세요.', cause: e);
     }
