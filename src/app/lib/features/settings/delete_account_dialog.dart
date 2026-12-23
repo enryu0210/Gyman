@@ -87,9 +87,11 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
                 '계정이 삭제되며 다시 로그인할 수 없습니다.\n\n'
                 '함께 삭제되는 것\n'
                 '· 트레이너와 주고받은 대화 전체 — 트레이너 화면에서도 사라집니다\n'
-                '· 채팅에 올린 사진, 직접 작성한 운동 일지\n\n'
+                '· 채팅에 올린 사진, 직접 작성한 운동 일지\n'
+                '· AI 안내 초안의 별도 원본과 호출 이력\n\n'
                 '남는 것\n'
-                '· 트레이너가 기록한 수업 내용·계약·영상·인바디\n'
+                '· 트레이너가 기록한 수업 내용·계약·영상·인바디·메모\n'
+                '· 안내 본문과 검수·발송·읽음 기록\n'
                 '  (트레이너의 관리 자료라 보존되며, 회원 정보는 익명 처리됩니다)',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: colors.onErrorContainer,

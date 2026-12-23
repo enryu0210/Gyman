@@ -21,7 +21,7 @@
 // =====================================================================
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { geminiModel, generateDraftText, noticeKind } from "../_shared/gemini.ts";
+import { geminiFailureCode, geminiModel, generateDraftText, noticeKind } from "../_shared/gemini.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -105,7 +105,7 @@ Deno.serve(async (req: Request) => {
         trigger_type: triggerType,
         status,
         model: MODEL,
-        error: error?.slice(0, 500),
+        error,
       });
     } catch (_) {
       // 로깅 실패는 무시 — 핵심 동작 우선.
@@ -235,7 +235,7 @@ Deno.serve(async (req: Request) => {
   try {
     draft = await generateDraftText({ apiKey, model: MODEL, kind });
   } catch (e) {
-    await log("failed", e instanceof Error ? e.message : String(e));
+    await log("failed", geminiFailureCode(e));
     return json(
       {
         ok: false,
@@ -262,7 +262,6 @@ Deno.serve(async (req: Request) => {
       content: finalContent,
       status: "draft",
       ai_generated: true,
-      ai_prompt_snapshot: draft.promptSnapshot,
       ai_original_content: finalContent,
       scheduled_for: scheduledFor,
     })
@@ -279,7 +278,7 @@ Deno.serve(async (req: Request) => {
       await log("blocked", "schedule_changed");
       return json({ ok: false, code: "schedule_changed", message: "수업 또는 담당자가 바뀌었습니다. 일정을 다시 확인해 주세요." }, 409);
     }
-    await log("failed", `insert_failed: ${insertErr?.message ?? "unknown"}`);
+    await log("failed", "insert_failed");
     return json(
       { ok: false, code: "save_failed", message: "초안 저장에 실패했습니다." },
       500,

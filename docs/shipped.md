@@ -58,7 +58,7 @@
 
 ## 2. 백엔드 자산
 
-- 개발 DB에 `0066`까지 적용했다. `0052~0063`은 `design/app-redesign` 브랜치에 있다. [마이그레이션 목록](../src/supabase/migrations/README.md)
+- 개발 DB에 `0067`까지 적용했다. `0052~0063`은 `design/app-redesign` 브랜치에 있다. [마이그레이션 목록](../src/supabase/migrations/README.md)
 - **Edge Function 6종** — `generate-message-draft` / `generate-memo-draft` / `generate-renewal-pitch` / `generate-coaching-draft` / `delete-account` / `health`. 2026-12-23에 [네 가지 AI 초안 함수](gemini_helium.md#개발-서버-적용)를 갱신했다.
 - **Storage 버킷 3종** (전부 비공개 + 단기 서명 URL):
   | 버킷 | 용도 | object key 첫 세그먼트(=권한 키) |
@@ -113,7 +113,7 @@
 - **회원 거부는 트레이너가 못 뒤집는다** — RLS 는 행 단위라 컬럼을 못 막고, 회원·트레이너가 같은 `authenticated` role 이라 컬럼 GRANT 도 못 쓴다 → `BEFORE UPDATE` 트리거로 강제.
 - **신규 회원 등록에는 동의 확인이 필수다** — 앱 미가입 회원은 약관을 볼 수도, `user_consents` 에 행이 생길 수도 없어(PK 가 `auth.users.id`) 트레이너의 확인이 유일한 동의 근거다. `BEFORE INSERT` 트리거가 UI 우회까지 막는다. `0041` 이전 회원은 확인 전까지 NULL 허용 — 수정 화면에서 뒤늦게 채울 수 있다.
 - **민감정보 동의는 선택이다.** AI 메모의 컨디션·통증·다음 메모, 재등록 멘트의 인바디, 코칭 가이드의 영상 코멘트·체형 특이사항은 `member_sensitive_consent()`로 동의가 확인된 경우에만 조회한다. 미동의 또는 확인 실패 시 허용된 일반 근거만 사용한다.
-- **회원에게 발송한 안내**는 최종 문구만 공개한다. 로그인 역할은 AI 원본과 프롬프트를 직접 읽을 수 없다. [검증 결과](ai_guidance_web_check.md)
+- **회원에게 발송한 안내**는 최종 문구만 공개한다. AI 요청 원문은 저장하지 않는다. 로그인 역할은 별도 초안 원본을 직접 읽을 수 없다. [AI 기록 파기 기준](ai_record_retention.md)을 적용한다. [검증 결과](ai_guidance_web_check.md)
 - 동의 시각은 **UTC 로 기록한다** — 수업 시각의 "벽시계 그대로" 컨벤션을 여기 적용하면 KST 기준 9시간 미래로 적재돼 트리거의 미래시각 검사에 걸린다.
 - **문안이 주장하는 것과 코드가 하는 것을 어긋나게 두지 말 것.** 대조 결과는 `legal_docs_gap_check.md` — 문안을 고치면 그 문서도 같이 갱신한다.
 

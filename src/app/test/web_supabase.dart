@@ -265,7 +265,22 @@ Future<void> _checkDeletion(
     SettingsRepository(coach).deleteAccount(reason: '테스트'),
     throwsA(isA<SettingsFailure>()),
   );
+  // 실제 로그와 검수 내역이 있는 회원을 탈퇴시켜 선택한 자료만 지워지는지 확인한다.
+  final logs = coach.from('ai_call_logs');
+  final notices = coach.from('outgoing_notifications');
+  final before = await notices
+      .select('id, content, status, approved_at, sent_at, read_at, updated_at')
+      .eq('target_member_id', profile)
+      .order('id');
+  expect(before, isNotEmpty);
+  expect(await logs.select('id').eq('member_id', profile), isNotEmpty);
   await SettingsRepository(first).deleteAccount(reason: 'web-$_run');
+  expect(await logs.select('id').eq('member_id', profile), isEmpty);
+  final after = await notices
+      .select('id, content, status, approved_at, sent_at, read_at, updated_at')
+      .eq('target_member_id', profile)
+      .order('id');
+  expect(after, before);
   await expectLater(_login('one'), throwsA(isA<AuthException>()));
   final row = await coach
       .from('member_profiles')

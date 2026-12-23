@@ -13,7 +13,7 @@
 // =====================================================================
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { geminiModel, generateDraftText } from "../_shared/gemini.ts";
+import { geminiFailureCode, geminiModel, generateDraftText } from "../_shared/gemini.ts";
 import { conditionInKorean, localizeMemoConditions } from "./condition_text.ts";
 
 const corsHeaders = {
@@ -69,7 +69,7 @@ Deno.serve(async (req: Request) => {
         trigger_type: "session_memo",
         status,
         model: MODEL,
-        error: error?.slice(0, 500),
+        error,
       });
     } catch (_) { /* 로깅 실패는 무시 */ }
   };
@@ -196,7 +196,7 @@ Deno.serve(async (req: Request) => {
   try {
     draft = await generateDraftText({ apiKey, model: MODEL, kind: "memo" });
   } catch (e) {
-    await log("failed", e instanceof Error ? e.message : String(e));
+    await log("failed", geminiFailureCode(e));
     return json(
       {
         ok: false,
@@ -236,7 +236,7 @@ Deno.serve(async (req: Request) => {
     return json({ ok: false, code: "consent_changed", message: "동의 상태가 바뀌었습니다. 초안을 다시 생성해 주세요." }, 409);
   }
   if (insertErr || !inserted) {
-    await log("failed", `insert_failed: ${insertErr?.message ?? "unknown"}`);
+    await log("failed", "insert_failed");
     return json({ ok: false, code: "save_failed", message: "메모 초안 저장에 실패했습니다." }, 500);
   }
 

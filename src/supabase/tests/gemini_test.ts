@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { geminiModel, generateDraftText, noticeKind } from "../functions/_shared/gemini.ts";
+import { geminiFailureCode, geminiModel, generateDraftText, noticeKind } from "../functions/_shared/gemini.ts";
 
 const request = {
   apiKey: "local-test-only",
@@ -26,7 +26,7 @@ test("정해진 말투만 고를 수 있고 임의 입력은 외부 요청 전�
   assert.equal(calls.mock.callCount(), 0);
 });
 
-test("회원별 자료를 더 넘겨도 전송 요청과 저장할 입력은 바뀌지 않는다", async (t) => {
+test("회원별 자료를 더 넘겨도 전송 요청이 같고 결과에 입력 원문을 돌려주지 않는다", async (t) => {
   const requests: string[] = [];
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
     requests.push(JSON.stringify({ url, headers: init.headers, body: init.body }));
@@ -43,11 +43,17 @@ test("회원별 자료를 더 넘겨도 전송 요청과 저장할 입력은 바
     const second = await generateDraftText(extra);
     assert.equal(requests.at(-1), requests.at(-2));
     assert.doesNotMatch(requests.at(-1)!, /개인 정보/);
-    assert.equal(second.promptSnapshot, base.promptSnapshot);
-    const body = JSON.parse(JSON.parse(requests.at(-1)!).body);
-    assert.equal(second.promptSnapshot,
-      body.systemInstruction.parts[0].text + "\n---\n" + body.contents[0].parts[0].text);
+    assert.deepEqual(base, { text: "공통 문장" });
+    assert.deepEqual(second, base);
   }
+});
+
+test("호출 이력에는 외부 요청과 예외 본문 대신 정해진 오류 코드만 남긴다", () => {
+  assert.equal(geminiFailureCode(new Error("gemini_http_429")), "gemini_http_429");
+  for (const message of ["gemini_http_429 요청 본문", "개인정보", "gemini_http_200\n원문"]) {
+    assert.equal(geminiFailureCode(new Error(message)), "gemini_failed");
+  }
+  assert.equal(geminiFailureCode("예외 원문"), "gemini_failed");
 });
 
 test("응답 중 추론을 빼고 본문 조각만 이어 붙인다", async (t) => {

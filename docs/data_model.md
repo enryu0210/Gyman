@@ -294,7 +294,8 @@ CREATE TABLE outgoing_notifications (
   content           text NOT NULL,              -- 실제 발송될 본문
   status            notification_status NOT NULL DEFAULT 'draft',
   ai_generated      boolean NOT NULL DEFAULT false,
-  ai_prompt_snapshot text,                       -- audit용: 어떤 입력으로 LLM이 생성했는지
+  ai_prompt_snapshot text,                       -- 0067부터 구버전 호환만 유지하고 항상 NULL
+  ai_original_content text,                      -- 생성 30일 경과 또는 회원 탈퇴 시 NULL
   scheduled_for     timestamptz NOT NULL,        -- 발송 예정 시각
   approved_at       timestamptz,                 -- 트레이너 검수·승인 시각
   sent_at           timestamptz,                 -- 실제 발송 시각

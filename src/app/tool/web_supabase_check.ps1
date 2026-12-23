@@ -104,16 +104,17 @@ BEGIN
         AND l.model='gemini-helium' AND l.function_name IN (
           'generate-message-draft','generate-memo-draft','generate-renewal-pitch','generate-coaching-draft'
         )) <> 4 THEN RAISE EXCEPTION 'AI 모델 또는 호출 기록 불일치'; END IF;
-  -- 회원 두 명의 자료와 동의가 달라도 유형별 외부 요청 기록은 한 종류여야 한다.
-  IF EXISTS (
-    SELECT 1 FROM public.outgoing_notifications n
-    JOIN auth.users t ON t.id=n.trainer_id
-    WHERE t.email='gyman-$runId-coach@example.com' AND n.ai_generated
-    GROUP BY n.trigger_type
-    HAVING count(DISTINCT n.ai_prompt_snapshot) <> 1
-      OR bool_or(n.ai_prompt_snapshot IS NULL OR n.ai_prompt_snapshot ~
-        '한별검증|하늘검증|비공개|example[.]invalid|스쿼트|인바디|[0-9]')
-  ) THEN RAISE EXCEPTION '회원별 자료가 AI 요청 기록에 포함됨'; END IF;
+  -- 일반 사용자에게 숨겨진 열도 실제로 비었는지 확인한다. 다른 회원의 새 원본은 유지돼야 한다.
+  IF EXISTS (SELECT 1 FROM public.outgoing_notifications WHERE ai_prompt_snapshot IS NOT NULL)
+    OR NOT EXISTS (SELECT 1 FROM public.outgoing_notifications n
+      JOIN auth.users t ON t.id=n.trainer_id
+      WHERE t.email='gyman-$runId-coach@example.com' AND n.ai_generated AND n.ai_original_content IS NOT NULL)
+    THEN RAISE EXCEPTION '입력 원문이 남거나 최근 초안 원본까지 삭제됨'; END IF;
+  IF EXISTS (SELECT 1 FROM public.ai_call_logs l JOIN public.member_profiles m ON m.id=l.member_id
+      WHERE m.deleted_at IS NOT NULL AND m.user_id IS NULL)
+    OR EXISTS (SELECT 1 FROM public.outgoing_notifications n JOIN public.member_profiles m ON m.id=n.target_member_id
+      WHERE m.deleted_at IS NOT NULL AND m.user_id IS NULL AND n.ai_original_content IS NOT NULL)
+    THEN RAISE EXCEPTION '탈퇴한 회원의 AI 원본 또는 호출 이력이 남음'; END IF;
   SELECT deleted_user_id INTO STRICT old_id FROM public.account_deletion_logs
     WHERE reason='web-$runId' AND role='member';
   IF EXISTS (SELECT 1 FROM auth.users WHERE id=old_id OR email='gyman-$runId-one@example.com')

@@ -46,7 +46,7 @@ interface TextPart {
 
 export async function generateDraftText(
   { apiKey, model, kind }: DraftRequest,
-): Promise<{ text: string; promptSnapshot: string }> {
+): Promise<{ text: string }> {
   // 외부 호출 직전에 런타임에서도 검사해 잘못된 선택은 네트워크 요청 전에 중단한다.
   if (typeof kind !== "string" || !Object.hasOwn(prompts, kind)) {
     throw new Error("unknown_draft_kind");
@@ -92,6 +92,14 @@ export async function generateDraftText(
     ).map((part: TextPart) => part.text).join("").trim()
     : "";
   if (!text) throw new Error("gemini_empty_response");
-  // 감사용 입력에도 완성된 개인별 문구 대신 실제 전송한 고정 문장만 남긴다.
-  return { text, promptSnapshot: `${instructions}\n---\n${userPrompt}` };
+  // 호출자가 DB에 요청 원문을 복제할 수 없게 생성 결과만 돌려준다.
+  return { text };
+}
+
+// 외부 오류와 예외 메시지에는 요청 본문이 섞일 수 있어 사전에 정의한 코드만 남긴다.
+export function geminiFailureCode(error: unknown): string {
+  if (error instanceof Error &&
+    /^gemini_(http_[1-5][0-9]{2}|network_failed|invalid_response|incomplete_response|empty_response)$/.test(error.message)
+  ) return error.message;
+  return "gemini_failed";
 }

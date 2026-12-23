@@ -6,6 +6,7 @@ import 'package:gyman/features/auth/auth_providers.dart';
 import 'package:gyman/features/auth/login_screen.dart';
 import 'package:gyman/features/legal/legal_content.dart';
 import 'package:gyman/features/legal/legal_screen.dart';
+import 'package:gyman/features/settings/delete_account_dialog.dart';
 import 'package:gyman/domain/models/member.dart';
 import 'package:gyman/features/trainer/member/add_member_dialog.dart';
 import 'package:gyman/features/trainer/member/edit_member_dialog.dart';
@@ -22,6 +23,31 @@ void main() {
       expect(text, isNot(contains('{{')));
     });
   }
+
+  testWidgets('처리방침과 탈퇴 확인창이 AI 원본과 남는 안내 본문을 구별한다', (tester) async {
+    final privacy = LegalDoc.privacy.body;
+    expect(privacy, contains('AI에 보내는 요청 원문을 저장하지 않습니다'));
+    expect(privacy, contains('생성 후 30일'));
+    expect(privacy, contains('호출 이력을 즉시 삭제'));
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showDeleteAccountDialog(context),
+                child: const Text('확인창 열기'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('확인창 열기'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('AI 안내 초안의 별도 원본과 호출 이력'), findsOneWidget);
+    expect(find.textContaining('안내 본문과 검수·발송·읽음 기록'), findsOneWidget);
+  });
 
   testWidgets('필수 동의 두 개만으로 가입할 수 있고 건강정보는 기본 미선택이다', (tester) async {
     // 회원가입 버튼의 활성 조건을 확인한다. 실제 계정 생성은 별도 통합 테스트에서 수행한다.
