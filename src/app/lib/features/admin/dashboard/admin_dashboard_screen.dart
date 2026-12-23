@@ -109,6 +109,14 @@ class AdminDashboardScreen extends ConsumerWidget {
                     ),
                     const Divider(height: 1),
                     ListTile(
+                      leading: const Icon(Icons.auto_awesome_outlined),
+                      title: const Text('센터 AI 사용량'),
+                      subtitle: const Text('AI 초안 · 기본 문구 대체 · 7일 집계'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => context.push('/admin/ai-usage'),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
                       leading: const Icon(Icons.receipt_long_outlined),
                       title: const Text('매출·수업 정산'),
                       subtitle: const Text('월별 실적 · 인센티브 · 수업료'),

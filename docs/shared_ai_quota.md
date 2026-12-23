@@ -35,4 +35,4 @@ DB 0072를 먼저 적용하고 안내·메모·재등록·코칭 함수를 인�
 
 [Google 개발자 혜택](https://developers.google.com/profile/help/benefits?hl=ko)에 따르면 Google AI Pro의 월 10달러 크레딧은 지원되는 Gemini API 등 결제 비용에 사용할 수 있다. 무료 등급의 요청 횟수는 늘어나지 않는다. [결제 방식별 안내](https://developers.google.com/profile/help/faq?hl=ko)에 따르면 선불 계정은 잔액 충전이 필요할 수 있다. 이번 작업에서는 크레딧 신청, 결제 연결, 실제 모델 호출을 하지 않았다.
 
-다음 점검은 시범 사용 후 Gyman 집계와 AI Studio 사용량의 차이를 비교하는 것이다. 차이가 크다면 다른 키의 사용량과 한도 변경 여부를 먼저 확인한다.
+[센터 AI 사용량](center_ai_usage.md)에서 한국 날짜별·기능별 호출, AI 초안 및 대체 건수를 조회할 수 있다. 다음 점검은 시범 사용 후 Gyman 집계와 AI Studio 사용량의 차이를 비교하는 것이다. 차이가 크다면 다른 키의 사용량과 한도 변경 여부를 먼저 확인한다.

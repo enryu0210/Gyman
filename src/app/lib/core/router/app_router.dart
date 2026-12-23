@@ -43,6 +43,7 @@ import '../../features/operator/operator_incidents.dart';
 import '../../features/operator/deletion_reasons_screen.dart';
 import '../theme/app_theme.dart';
 import '../../features/admin/center/center_settings_screen.dart';
+import '../../features/admin/ai_usage/ai_usage_screen.dart';
 import '../../features/admin/dashboard/admin_dashboard_screen.dart';
 import '../../features/admin/trainers/center_trainers_screen.dart';
 import '../../features/admin/handover/handover_screen.dart';
@@ -349,6 +350,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         '/admin/payments': (state) => PaymentsScreen(
           memberId: state.extra is String ? state.extra as String : null,
         ),
+        '/admin/ai-usage': (_) => const AiUsageScreen(),
         '/admin/reports': (_) => const MonthlyReportScreen(),
         '/admin/settlements': (state) => SettlementScreen(
           initialMonth: state.extra is DateTime

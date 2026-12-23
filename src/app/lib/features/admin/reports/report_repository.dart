@@ -60,7 +60,7 @@ typedef SaveReport = Future<bool> Function(String name, Uint8List bytes);
 final saveReportProvider = Provider<SaveReport>(
   (ref) => (name, bytes) async {
     final result = await FilePicker.saveFile(
-      dialogTitle: '월별 경영 리포트 저장',
+      dialogTitle: '센터 리포트 저장',
       fileName: name,
       bytes: bytes,
       mimeType:

@@ -482,6 +482,10 @@ void main() {
         profiles.first.inviteCode!,
       );
       final operator = await _login('operator');
+      await expectLater(
+        operator.rpc('center_ai_usage'),
+        throwsA(isA<PostgrestException>()),
+      );
       await checkOperatorAccess(operator, coach, _run);
       await checkOperations(operator, other, _email, (role) async {
         final client = _client();

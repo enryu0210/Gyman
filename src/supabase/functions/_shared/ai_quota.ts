@@ -67,8 +67,10 @@ export async function prepareDraft(req: RequestContext): Promise<PreparedDraft |
     const budget = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const { data, error } = await budget.rpc("reserve_ai_generation", {
-      p_key: await requestSignature(req), p_member: memberId, p_trainer: trainerId, p_memo: kind === "memo",
+    // 안내의 네 가지 말투는 같은 기능으로 묶고 센터에는 문구와 회원 정보를 남기지 않는다.
+    const feature = kind === "memo" || kind === "renewal" || kind === "coaching" ? kind : "message";
+    const { data, error } = await budget.rpc("reserve_center_ai_generation", {
+      p_key: await requestSignature(req), p_member: memberId, p_trainer: trainerId, p_feature: feature,
     });
     if (error || !data) throw new Error("reservation_failed");
     if (data.state === "reuse") return await existingDraft(req, data.id);
