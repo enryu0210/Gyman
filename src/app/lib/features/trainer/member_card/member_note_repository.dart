@@ -127,13 +127,18 @@ class MemberNoteRepository {
   /// [sessionId] 미지정 시 서버가 회원의 최근 done 수업을 기반으로 생성.
   /// 실패는 [AiGenerationException](code)으로 던짐(consent/rate/llm/no_session).
   Future<AiDraftResult> generateMemoDraft({
+    bool instant = false,
     required String memberId,
     String? sessionId,
   }) async {
     try {
       final res = await _client.functions.invoke(
         'generate-memo-draft',
-        body: {'memberId': memberId, 'sessionId': ?sessionId},
+        body: {
+          'memberId': memberId,
+          'sessionId': ?sessionId,
+          if (instant) 'instant': true,
+        },
       );
       final data = res.data;
       if (data is Map && data['ok'] == true && data['noteId'] != null) {

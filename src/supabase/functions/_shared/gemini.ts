@@ -22,6 +22,15 @@ const prompts = Object.freeze({
 
 export type DraftKind = keyof typeof prompts;
 
+// 외부에 보낸 고정 지시가 바뀌면 이전 문장이 섞이지 않게 한다.
+// 회원, 센터, 검수 내용은 키에도 재사용할 원문에도 포함하지 않는다.
+export async function phraseKey(model: string, kind: DraftKind): Promise<string> {
+  if (typeof kind !== "string" || !Object.hasOwn(prompts, kind)) throw new Error("unknown_draft_kind");
+  const source = JSON.stringify([model, kind, instructions, prompts[kind]]);
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(source));
+  return Array.from(new Uint8Array(digest), (n) => n.toString(16).padStart(2, "0")).join("");
+}
+
 interface DraftRequest {
   apiKey: string;
   model: string;

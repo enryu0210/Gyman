@@ -49,7 +49,7 @@ Deno.serve(async (req: Request) => {
   const trainer = userData.user;
   if (!trainer) return json({ ok: false, code: "unauthorized" }, 401);
 
-  let payload: { memberId?: string; sessionId?: string };
+  let payload: { instant?: boolean; memberId?: string; sessionId?: string };
   try {
     payload = await req.json();
   } catch {
@@ -168,6 +168,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const draft = await prepareDraft({
+    instant: payload?.instant === true,
     supabase, trainerId: trainer.id, memberId: contract.member_id, apiKey, model: MODEL, kind: "memo",
     context: [session.id, exerciseNames, condition, rec?.pain, rec?.next_memo],
     log, json,
@@ -209,5 +210,5 @@ Deno.serve(async (req: Request) => {
     return json({ ok: false, code: "save_failed", message: "메모 초안 저장에 실패했습니다." }, 500);
   }
 
-  return json({ ok: true, noteId: inserted.id, content: finalContent, fallback: draft.fallback, reused: false });
+  return json({ ok: true, noteId: inserted.id, content: finalContent, fallback: draft.fallback, source: draft.source, reused: false });
 });

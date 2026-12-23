@@ -48,7 +48,11 @@ class MemberNoteController extends AutoDisposeAsyncNotifier<void> {
     try {
       final result = await ref
           .read(memberNoteRepositoryProvider)
-          .generateMemoDraft(memberId: memberId, sessionId: sessionId);
+          .generateMemoDraft(
+            instant: ref.read(instantDraftProvider),
+            memberId: memberId,
+            sessionId: sessionId,
+          );
       ref.invalidate(notesForMemberProvider(memberId));
       state = const AsyncData(null);
       return result;

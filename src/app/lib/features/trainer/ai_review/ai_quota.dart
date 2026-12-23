@@ -58,12 +58,19 @@ final aiQuotaProvider = FutureProvider.autoDispose<AiQuota?>((ref) async {
 bool useBasicDraft(WidgetRef ref) =>
     ref.watch(aiQuotaProvider).asData?.value?.useTemplate ?? false;
 
+// 브라우저에 남기지 않고 같은 로그인 안에서만 네 가지 작성 화면의 선택을 공유한다.
+final instantDraftProvider = StateProvider<bool>((ref) {
+  ref.watch(authStateProvider.select((user) => user.value?.id));
+  return false;
+});
+
 class AiQuotaBanner extends ConsumerWidget {
   const AiQuotaBanner({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).colorScheme;
+    final instant = ref.watch(instantDraftProvider);
     return ref
         .watch(aiQuotaProvider)
         .when(
@@ -103,6 +110,27 @@ class AiQuotaBanner extends ConsumerWidget {
                           '공용 AI · ${quota.limit}회 중 약 ${quota.remaining}회 남음',
                           style: Theme.of(context).textTheme.labelLarge,
                         ),
+                        if (!basic)
+                          Row(
+                            children: [
+                              const Expanded(child: Text('빠른 작성')),
+                              Switch(
+                                value: instant,
+                                onChanged: (value) =>
+                                    ref
+                                            .read(instantDraftProvider.notifier)
+                                            .state =
+                                        value,
+                              ),
+                            ],
+                          ),
+                        if (!basic)
+                          Text(
+                            instant
+                                ? '저장된 AI 공통 문장이 없으면 기본 문구로 바로 작성해요. 새 호출은 없어요.'
+                                : 'AI 공통 문장을 재사용해요. 새로 만들 때는 1분 이상 걸릴 수 있어요.',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
                         if (basic)
                           Text(
                             quota.remaining == 0

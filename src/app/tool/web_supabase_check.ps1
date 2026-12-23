@@ -104,7 +104,7 @@ $recovery=New-LocalVerification 'recovery'
 
 # 가상 회원 시나리오를 한 번에 실행하기 위해 격리 서버의 분당 한도만 임시로 늘린다.
 # 실제 분당 5회와 하루 20회 경계는 별도 SQL 테스트에서 원래 설정으로 검증한다.
-Invoke-GymanLocalSql "TRUNCATE private.ai_attempts, private.ai_request_guard;
+Invoke-GymanLocalSql "TRUNCATE private.ai_attempts, private.ai_request_guard, private.ai_phrases;
   UPDATE private.ai_budget SET blocked_until=NULL, minute_limit=20;"
 try {
 # 브라우저에는 공개용 로컬 키와 이번에 발급한 일회용 가상 계정 정보만 필요하다.

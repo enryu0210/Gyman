@@ -11,14 +11,26 @@ Uint8List aiUsageWorkbook(CenterAiUsage report) {
     for (final number in [value.calls, value.generated, value.fallback])
       cell(number, CellStyle.count),
     cell(value.fallbackRate, CellStyle.percent),
-    for (final number in [value.daily, value.temporary, value.provider])
+    for (final number in [
+      value.daily,
+      value.temporary,
+      value.provider,
+      value.instant,
+      value.cached,
+      value.timedDrafts,
+    ])
       cell(number, CellStyle.count),
+    cell(
+      value.averageSeconds == null
+          ? null
+          : double.parse(value.averageSeconds!.toStringAsFixed(3)),
+    ),
   ];
 
   ReportSheet sheet(String name, String label, List<List<Cell>> rows) =>
       ReportSheet(
         name,
-        [22, 17, 14, 16, 13, 16, 16, 16],
+        [22, 17, 14, 16, 13, 16, 16, 16, 19, 22, 17, 20],
         [
           [cell('센터 AI 사용량  ·  ${report.period}  ·  한국 시간', CellStyle.title)],
           [
@@ -37,11 +49,16 @@ Uint8List aiUsageWorkbook(CenterAiUsage report) {
               '일일 한도',
               '일시 제한',
               'Gemini 제한',
+              '빠른 작성 기본',
+              'AI 공통 문장 재사용',
+              '시간 측정 건수',
+              '서버 평균(초)',
             ])
               cell(title, CellStyle.header),
           ],
           ...rows,
           summaryRow('합계', report.total),
+          [cell('서버 평균은 한도 확인부터 저장 확인까지로, 성공한 측정 건만 포함합니다.', CellStyle.note)],
           [cell('대체율은 저장된 전체 초안 중 기본 문구 비율입니다.', CellStyle.note)],
           [cell('호출 시도에는 실패와 Gemini 제한 응답도 포함됩니다.', CellStyle.note)],
         ],

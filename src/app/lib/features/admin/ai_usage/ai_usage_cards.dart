@@ -67,6 +67,17 @@ class AiUsageSummary extends StatelessWidget {
               '호출에는 실패와 한도 초과 응답도 포함됩니다. 한도 초과 응답 후 기본 문구를 제공하면 호출과 대체에 각각 한 번씩 집계됩니다.',
               style: theme.textTheme.bodySmall,
             ),
+            const SizedBox(height: 8),
+            Text('AI 초안 중 공통 문장 재사용 ${usage.cached}건'),
+            Text(
+              usage.averageSeconds == null
+                  ? '서버 처리 시간 미측정'
+                  : '서버 평균 ${usage.averageSeconds!.toStringAsFixed(2)}초 · 저장 성공 ${usage.timedDrafts}건',
+            ),
+            Text(
+              '한도 확인부터 저장 결과 확인까지 측정합니다. 기기 통신 시간은 제외합니다.',
+              style: theme.textTheme.bodySmall,
+            ),
             if (usage.fallback > 0) ...[
               const Divider(height: 28),
               Text('기본 문구를 사용한 이유', style: theme.textTheme.titleSmall),
@@ -75,6 +86,7 @@ class AiUsageSummary extends StatelessWidget {
                 ('하루 한도 소진', usage.daily),
                 ('분당 한도 또는 일시 제한', usage.temporary),
                 ('Gemini가 직접 제한', usage.provider),
+                ('빠른 작성 선택', usage.instant),
               ])
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 3),

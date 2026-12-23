@@ -102,7 +102,10 @@ class _AiMessageCardState extends ConsumerState<AiMessageCard> {
     try {
       final result = await ref
           .read(aiReviewRepositoryProvider)
-          .generateCoachingDraft(memberId: widget.memberId);
+          .generateCoachingDraft(
+            instant: ref.read(instantDraftProvider),
+            memberId: widget.memberId,
+          );
       if (!mounted) return;
       ref.invalidate(pendingMessagesProvider);
       ScaffoldMessenger.of(context)

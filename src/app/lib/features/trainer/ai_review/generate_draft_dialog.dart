@@ -81,6 +81,7 @@ class _GenerateDraftDialogState extends ConsumerState<_GenerateDraftDialog> {
       final result = await ref
           .read(aiReviewRepositoryProvider)
           .generateMessageDraft(
+            instant: ref.read(instantDraftProvider),
             memberId: widget.memberId,
             triggerType: _trigger,
             tone: _tone,

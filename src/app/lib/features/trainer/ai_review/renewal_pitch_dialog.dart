@@ -101,6 +101,7 @@ class _RenewalPitchDialogState extends ConsumerState<_RenewalPitchDialog> {
       final result = await ref
           .read(aiReviewRepositoryProvider)
           .generateRenewalPitch(
+            instant: ref.read(instantDraftProvider),
             memberId: widget.memberId,
             contractId: widget.contractId,
           );
@@ -108,7 +109,7 @@ class _RenewalPitchDialogState extends ConsumerState<_RenewalPitchDialog> {
       ref.invalidate(pendingMessagesProvider);
       setState(() {
         _draftId = result.draftId;
-        if (result.fallback || result.reused) {
+        if (result.fallback || result.reused || result.source == 'cached') {
           _sourceNotice = result.feedback('');
         }
         _originalContent = result.content;

@@ -13,6 +13,10 @@ enum AiFeature {
 class AiUsage {
   const AiUsage({
     this.calls = 0,
+    this.cached = 0,
+    this.instant = 0,
+    this.timedDrafts = 0,
+    this.elapsedMs = 0,
     this.generated = 0,
     this.daily = 0,
     this.temporary = 0,
@@ -21,6 +25,10 @@ class AiUsage {
 
   factory AiUsage.fromJson(Map<String, dynamic> row) => AiUsage(
     calls: row['calls'] as int,
+    cached: row['cached'] as int? ?? 0,
+    instant: row['instant'] as int? ?? 0,
+    timedDrafts: row['timed_drafts'] as int? ?? 0,
+    elapsedMs: row['elapsed_ms'] as int? ?? 0,
     generated: row['generated'] as int,
     daily: row['daily_fallback'] as int,
     temporary: row['temporary_fallback'] as int,
@@ -28,11 +36,18 @@ class AiUsage {
   );
 
   final int calls;
+  final int cached;
+  final int instant;
+  final int timedDrafts;
+  final int elapsedMs;
   final int generated;
   final int daily;
   final int temporary;
   final int provider;
-  int get fallback => daily + temporary + provider;
+  // 날짜별 평균끼리 더하면 수업이 적은 날의 영향이 커져 원래 건수로 나눈다.
+  double? get averageSeconds =>
+      timedDrafts == 0 ? null : elapsedMs / timedDrafts / 1000;
+  int get fallback => daily + temporary + provider + instant;
   int get drafts => generated + fallback;
 
   // 429는 호출과 기본 초안에 모두 해당하므로 대체율 분모에는 저장된 초안만 쓴다.
@@ -40,6 +55,10 @@ class AiUsage {
 
   AiUsage operator +(AiUsage other) => AiUsage(
     calls: calls + other.calls,
+    cached: cached + other.cached,
+    instant: instant + other.instant,
+    timedDrafts: timedDrafts + other.timedDrafts,
+    elapsedMs: elapsedMs + other.elapsedMs,
     generated: generated + other.generated,
     daily: daily + other.daily,
     temporary: temporary + other.temporary,

@@ -23,6 +23,7 @@ class _Guidance extends Fake implements AiReviewRepository {
 
   @override
   Future<AiDraftResult> generateRenewalPitch({
+    bool instant = false,
     required String memberId,
     String? contractId,
   }) async {
@@ -38,7 +39,10 @@ class _Guidance extends Fake implements AiReviewRepository {
   }
 
   @override
-  Future<AiDraftResult> generateCoachingDraft({required String memberId}) {
+  Future<AiDraftResult> generateCoachingDraft({
+    bool instant = false,
+    required String memberId,
+  }) {
     expect(memberId, 'member');
     coachingCalls++;
     return coaching.future;

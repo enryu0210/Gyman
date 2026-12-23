@@ -126,6 +126,7 @@ class AiDraftResult {
     required this.content,
     this.fallback = false,
     this.reused = false,
+    this.source,
   });
 
   factory AiDraftResult.fromJson(Map data) => AiDraftResult(
@@ -133,16 +134,20 @@ class AiDraftResult {
     content: (data['content'] as String?) ?? '',
     fallback: data['fallback'] == true,
     reused: data['reused'] == true,
+    source: data['source'] as String?,
   );
 
   final String draftId;
   final String content;
   final bool fallback;
   final bool reused;
+  final String? source;
 
   // 중복 요청은 새 초안 생성으로 표시하지 않고, 실제 반환된 결과의 출처를 알린다.
   String feedback(String success) {
     if (reused) return fallback ? '기존 기본 문구 초안을 불러왔습니다.' : '기존 AI 초안을 불러왔습니다.';
+    if (source == 'cached') return 'AI 공통 문장으로 새 초안을 만들었습니다. 검수해 주세요.';
+    if (source == 'instant') return '빠른 작성으로 기본 문구를 사용했습니다. 검수해 주세요.';
     if (fallback) return 'AI 한도로 기본 문구를 사용했습니다. 초안을 검수해 주세요.';
     return success;
   }
@@ -335,12 +340,14 @@ class AiReviewRepository {
   ///   - duplicate_request : 같은 초안을 이미 생성 중
   ///   - llm_failed       : LLM/네트워크 오류 → 수동 작성 폴백 유도
   Future<AiDraftResult> generateMessageDraft({
+    bool instant = false,
     required String memberId,
     required String triggerType,
     String? tone,
     String? sessionId,
   }) async {
     return _invokeDraftFunction('generate-message-draft', {
+      if (instant) 'instant': true,
       'memberId': memberId,
       'triggerType': triggerType,
       // null-aware 맵 요소: 값이 null 이면 해당 키 자체가 빠짐.
@@ -365,10 +372,12 @@ class AiReviewRepository {
   ///   - no_progress_data  : 분석할 운동/인바디 기록 없음 → 직접 작성 유도
   ///   - llm_failed        : LLM/네트워크 오류
   Future<AiDraftResult> generateRenewalPitch({
+    bool instant = false,
     required String memberId,
     String? contractId,
   }) {
     return _invokeDraftFunction('generate-renewal-pitch', {
+      if (instant) 'instant': true,
       'memberId': memberId,
       'contractId': ?contractId,
     });
@@ -376,8 +385,12 @@ class AiReviewRepository {
 
   /// 회원용 코칭 근거를 엮은 초안을 검수 큐에만 저장한다.
   /// 실패 코드: consent_required / duplicate_request / no_coaching_data / llm_failed.
-  Future<AiDraftResult> generateCoachingDraft({required String memberId}) {
+  Future<AiDraftResult> generateCoachingDraft({
+    bool instant = false,
+    required String memberId,
+  }) {
     return _invokeDraftFunction('generate-coaching-draft', {
+      if (instant) 'instant': true,
       'memberId': memberId,
     });
   }

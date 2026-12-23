@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GeminiLimit, geminiFailureCode, geminiModel, generateDraftText, noticeKind } from "../functions/_shared/gemini.ts";
+import { GeminiLimit, geminiFailureCode, geminiModel, generateDraftText, noticeKind, phraseKey } from "../functions/_shared/gemini.ts";
+
+test("일곱 종류와 모델별로 다른 문장 키만 사용한다", async () => {
+  const kinds = ["friendly", "formal", "brief", "detailed", "memo", "renewal", "coaching"] as const;
+  const keys = await Promise.all(kinds.map(kind => phraseKey("model", kind)));
+  assert.equal(new Set(keys).size, 7);
+  assert.ok(keys.every(key => /^[a-f0-9]{64}$/.test(key)));
+  assert.equal(keys[0], await phraseKey("model", "friendly"));
+  assert.notEqual(keys[0], await phraseKey("other", "friendly"));
+  await assert.rejects(phraseKey("model", "회원" as never), /unknown_draft_kind/);
+});
 
 const request = {
   apiKey: "local-test-only",

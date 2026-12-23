@@ -1,5 +1,7 @@
 # Gyman 개발용 웹 베타 운영 기록
 
+> 후속 배포에서 [AI 빠른 작성](ai_draft_speed.md)과 [센터 파일럿 측정표](center_pilot.md)를 반영했다. 공개 브랜치의 측정표 초기화 보완판은 `7bf2a3c8b3a6ab5c72cf0909e5675fbb9d9b0427`이다. 아래 시간과 함수 버전은 첫 웹 베타 당시의 기록이다.
+
 2026년 12월 23일 · [앱](https://enryu0210.github.io/Gyman/) · [이용 안내](https://enryu0210.github.io/Gyman/support.html) · [이용약관](https://enryu0210.github.io/Gyman/terms.html) · [개인정보 처리방침](https://enryu0210.github.io/Gyman/privacy.html)
 
 **초대받은 테스트 계정과 가상 자료로 웹 베타를 검증한다.** 앱과 안내 문서는 공개 주소에서 열리고, 로그인한 계정의 데이터는 서울 리전의 `gyman-dev`가 처리한다. 실제 센터 초대나 실회원 자료의 등록은 이번 작업 범위에서 제외했다.

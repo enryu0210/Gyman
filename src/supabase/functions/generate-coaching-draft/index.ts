@@ -45,7 +45,7 @@ Deno.serve(async (req: Request) => {
   if (!trainer) return json({ ok: false, code: "unauthorized" }, 401);
 
   // ----- 입력 -----
-  let payload: { memberId?: string } | null;
+  let payload: { instant?: boolean; memberId?: string } | null;
   try {
     payload = await req.json();
   } catch {
@@ -212,6 +212,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const draft = await prepareDraft({
+    instant: payload?.instant === true,
     supabase, trainerId: trainer.id, memberId: member.id, apiKey, model: MODEL, kind: "coaching",
     context: input,
     log, json,
@@ -255,5 +256,5 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  return json({ ok: true, draftId: inserted.id, content: finalContent, fallback: draft.fallback, reused: false });
+  return json({ ok: true, draftId: inserted.id, content: finalContent, fallback: draft.fallback, source: draft.source, reused: false });
 });

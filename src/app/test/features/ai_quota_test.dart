@@ -36,6 +36,31 @@ Future<void> _open(
 }
 
 void main() {
+  testWidgets('빠른 작성 선택을 안내 창과 공유하고 새 호출이 없다고 표시한다', (tester) async {
+    await _open(tester, () async => _quota(14));
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('새 호출은 없어요'), findsOneWidget);
+    await tester.tap(find.text('AI 초안 생성'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Switch>(find.byType(Switch).last).value, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('빠른 작성은 한도 차단이나 기존 초안 재조회로 안내하지 않는다', () {
+    for (final source in ['instant', 'cached']) {
+      final result = AiDraftResult.fromJson({
+        'noteId': 'id',
+        'source': source,
+        'fallback': source == 'instant',
+      });
+      expect(
+        result.feedback('새 초안'),
+        contains(source == 'instant' ? '빠른 작성' : '공통 문장'),
+      );
+    }
+  });
+
   testWidgets('남은 횟수와 한국 갱신 시각을 표시한다', (tester) async {
     await _open(tester, () async => _quota(14));
     expect(find.textContaining('20회 중 약 14회 남음'), findsOneWidget);

@@ -31,6 +31,9 @@ CenterAiUsage _sample({DateTime? start, bool empty = false}) {
             'provider_fallback': feature == AiFeature.message ? 1 : 0,
             'daily_fallback': feature == AiFeature.message ? 0 : 1,
             'temporary_fallback': 0,
+            'timed_drafts': feature == AiFeature.message ? 3 : 1,
+            'elapsed_ms': feature == AiFeature.message ? 6000 : 1000,
+            'cached': feature == AiFeature.message ? 2 : 0,
           },
       ],
     ],
@@ -80,6 +83,13 @@ void main() {
     final report = _sample();
     expect(report.days, hasLength(7));
     expect(report.total.calls, 14);
+    expect(report.total.cached, 2);
+    expect(report.total.averageSeconds, 1.5);
+    expect(_sample(empty: true).total.averageSeconds, isNull);
+    expect(
+      (const AiUsage(instant: 2, generated: 2, cached: 1)).fallbackRate,
+      .5,
+    );
     expect(report.total.generated, 13);
     expect(report.total.fallback, 4);
     expect(report.total.daily, 3);
@@ -103,6 +113,8 @@ void main() {
       );
       expect(xml, contains(index == 1 ? '2026-12-21' : '회원 안내'));
       expect(xml, contains('<v>14</v>'));
+      expect(xml, contains('서버 평균(초)'));
+      expect(xml, contains('<v>1.5</v>'));
       expect(xml, contains('<v>13</v>'));
       expect(xml, contains('<v>4</v>'));
       expect(xml, isNot(contains('비공개센터번호')));
@@ -113,7 +125,9 @@ void main() {
     await _open(tester, _Repository());
     expect(find.text('Gemini 호출 시도 14회'), findsOneWidget);
     expect(find.text('전체 초안 17건 중 기본 문구 23.5%'), findsOneWidget);
-    await tester.ensureVisible(find.text('기능별'));
+    expect(find.textContaining('서버 평균 1.50초'), findsOneWidget);
+    // 작은 화면은 통계 항목이 늘어나면 아래쪽 전환 버튼이 아직 생성되지 않을 수 있다.
+    await tester.scrollUntilVisible(find.text('기능별'), 180);
     await tester.tap(find.text('기능별'));
     await tester.pumpAndSettle();
     expect(find.text('회원 안내'), findsOneWidget);
