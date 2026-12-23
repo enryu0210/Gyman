@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>웹 체험 · Gyman</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><nav aria-label="주 메뉴"><a class="logo" href="tour.html">Gyman</a>
+<a href="tour.html" aria-current="page">웹 체험</a>
+<a href="index.html">전체 화면</a>
+<a href="pilot.html">7일 측정</a>
+</nav></header>
+<main>
+<section id="tour">
+<article><small class="tag">가상 센터 체험 · 화면 예시</small>
+<select id="step" aria-label="체험 단계 선택"></select>
+<div aria-live="polite"><h1 id="headline"></h1><p id="story"></p></div>
+<progress id="bar" aria-label="진행률"></progress>
+<div class="row"><button class="alt" id="back">이전</button><button id="forward"></button></div>
+</article>
+<button id="zoom" aria-label="화면 확대" aria-pressed="false"><img id="example" alt=""></button>
+</section><p class="doc">‘다음’ 또는 단계 선택으로 이동하세요. 예시 화면을 누르면 확대할 수 있어요. 실제 회원에게 초대나 안내가 발송되지 않습니다.</p>
+</main>
+<footer><span>Gyman · 비공개 웹 베타 · 2026. 12. 23.</span>
+<a href="support.html">문의하기</a><a href="terms.html">이용약관</a><a href="privacy.html">개인정보 처리방침</a></footer>
+<script src="tour.js"></script>
+</body></html>

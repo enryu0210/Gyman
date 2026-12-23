@@ -168,6 +168,8 @@ Deno.serve(async (req: Request) => {
   // 트리거 이름만 믿고 "내일 수업 있다"는 안내를 만들면, 취소/미존재 시 거짓 안내가 됨.
   // 내일 수업 시각은 Gemini 응답을 받은 뒤 안내에 넣는다.
   let resolvedSessionId: string | null = payload.sessionId ?? null;
+  // 서버 저장 시 예약 변경을 확인한다. 외부 모델에는 시각을 전달하지 않는다.
+  let sourceScheduledAt: string | null = null;
   let tomorrowSessionTime: string | null = null;
   if (triggerType === "pre_session") {
     // 정기 안내와 같은 수업 및 중복 기준을 쓴다. 본문이나 이전 담당자 정보는 조회하지 않는다.
@@ -197,7 +199,8 @@ Deno.serve(async (req: Request) => {
     }
     resolvedSessionId = tom.id as string;
     // 예약에 입력한 시각을 그대로 저장하므로 별도 시차를 더하면 밤 수업의 날짜가 밀린다.
-    const scheduled = new Date(tom.scheduled_at as string);
+    sourceScheduledAt = tom.scheduled_at as string;
+    const scheduled = new Date(sourceScheduledAt);
     const hh = String(scheduled.getUTCHours()).padStart(2, "0");
     const mm = String(scheduled.getUTCMinutes()).padStart(2, "0");
     tomorrowSessionTime = `${hh}:${mm}`;
@@ -258,6 +261,7 @@ Deno.serve(async (req: Request) => {
       trainer_id: trainer.id,
       target_member_id: memberId,
       source_session_id: resolvedSessionId,
+      source_scheduled_at: sourceScheduledAt,
       trigger_type: triggerType,
       content: finalContent,
       status: "draft",

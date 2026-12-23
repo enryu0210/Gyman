@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>전체 화면 · Gyman</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><nav aria-label="주 메뉴"><a class="logo" href="tour.html">Gyman</a>
+<a href="tour.html">웹 체험</a>
+<a href="index.html" aria-current="page">전체 화면</a>
+<a href="pilot.html">7일 측정</a>
+</nav></header>
+<main>
+<section class="intro">
+<span class="tag">14개 주제 · 130개 화면</span>
+<h1>센터에서 쓰는 화면을 찾아보세요</h1>
+<p>가상 회원으로 촬영한 예시입니다. 화면을 누르면 크게 볼 수 있어요.</p>
+</section>
+<div class="row filters">
+<input type="search" id="search" placeholder="예를 들어 수업 기록, 환불, 인수인계" aria-label="화면 검색">
+<select id="category" aria-label="주제 선택"><option value="">모든 주제</option></select>
+<b id="count" aria-live="polite"></b></div>
+<section id="grid" aria-label="검색 결과"></section>
+<template id="card"><button class="shot"><img alt="" loading="lazy"><small></small><b></b></button></template>
+<dialog id="preview" aria-labelledby="caption"><strong id="caption"></strong><img id="large" alt="">
+<div class="row"><button id="prev">이전</button><span id="place"></span><button id="next">다음</button>
+<button class="alt" id="close">닫기</button></div></dialog>
+</main>
+<footer><span>Gyman · 비공개 웹 베타 · 2026. 12. 23.</span>
+<a href="support.html">문의하기</a><a href="terms.html">이용약관</a><a href="privacy.html">개인정보 처리방침</a></footer>
+<script src="screens.js"></script>
+<script src="gallery.js"></script>
+</body></html>

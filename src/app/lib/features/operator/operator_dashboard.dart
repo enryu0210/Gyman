@@ -7,6 +7,7 @@ import '../../core/theme/app_theme.dart';
 import '../admin/support/support_inbox_providers.dart';
 import 'operator_page.dart';
 import 'operator_repository.dart';
+import 'retention_status.dart';
 
 class OperatorDashboard extends ConsumerWidget {
   const OperatorDashboard({super.key});
@@ -46,6 +47,7 @@ class OperatorDashboard extends ConsumerWidget {
                 ),
               ),
             ),
+            const RetentionStatus(),
             const SizedBox(height: 24),
             Text('운영 업무', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),

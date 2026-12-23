@@ -21,7 +21,15 @@ Future<void> checkOperations(
   Future<SupabaseClient> Function(String) create,
 ) async {
   final ops = OperatorRepository(operator, operator.auth.currentUser!.id);
-  final center = await ops.addCenter('시범 센터');
+  // 같은 격리 서버에서 반복 실행해도 이전 센터 이름과 겹치지 않게 한다.
+  final center = await ops.addCenter(
+    '시범 센터 ${operator.auth.currentUser!.id.substring(0, 8)}',
+  );
+  expect((await operator.rpc('ai_retention_health'))['checked_at'], isNotNull);
+  await expectLater(
+    other.rpc('ai_retention_health'),
+    throwsA(isA<PostgrestException>()),
+  );
   final invite = await ops.issueInvite(center, '센터장', email('manager'));
   final admin = await create('manager');
   final docs = RequiredDocuments(admin);

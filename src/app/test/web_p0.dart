@@ -2,6 +2,7 @@
 // 기본 테스트 수집 때는 개별 파일이 이미 포함되므로 이 파일은 직접 실행한다.
 import 'package:flutter_test/flutter_test.dart';
 
+import 'features/retention_status_test.dart' as retention;
 import 'features/ai_guidance_test.dart' as guidance;
 import 'features/auth_redirect_test.dart' as redirect;
 import 'features/booking_availability_test.dart' as booking;
@@ -28,6 +29,7 @@ import 'features/required_documents_test.dart' as required_documents;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  group('운영 알림', retention.main);
   group('관리자 초대', center_admin_invite.main);
   group('소속 관리', center_trainers.main);
   group('회원 수납', member_payment.main);

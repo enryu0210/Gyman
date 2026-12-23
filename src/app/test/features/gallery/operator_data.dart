@@ -4,6 +4,7 @@ import 'package:gyman/features/admin/support/support_inbox_providers.dart';
 import 'package:gyman/features/admin/support/support_inbox_repository.dart';
 import 'package:gyman/features/operator/deletion_reasons_screen.dart';
 import 'package:gyman/features/operator/operator_providers.dart';
+import 'package:gyman/features/operator/retention_status.dart';
 import 'package:gyman/features/operator/operator_repository.dart';
 
 import '../redesign_samples.dart';
@@ -55,6 +56,15 @@ OperatorOverview sampleOverview() => OperatorOverview.fromJson({
 
 List<Override> operatorData() => [
   ...samples(role: UserRole.admin, serviceOperator: true),
+  retentionHealthProvider.overrideWith(
+    (_) async => {
+      'delayed': false,
+      'expired': 0,
+      'departed': 0,
+      'last_success': '2026-12-23T02:20:00Z',
+      'recovered_at': '2026-12-23T02:22:00Z',
+    },
+  ),
   operatorOverviewProvider.overrideWith((_) async => sampleOverview()),
   openInquiryCountProvider.overrideWith((_) async => 2),
   supportInquiriesProvider.overrideWith(

@@ -8,6 +8,7 @@ import '../admin/support/support_inbox_providers.dart';
 import '../auth/auth_providers.dart';
 import 'operator_providers.dart';
 import 'operator_repository.dart';
+import 'retention_status.dart';
 
 class OperatorPage extends ConsumerWidget {
   const OperatorPage({
@@ -34,6 +35,7 @@ class OperatorPage extends ConsumerWidget {
     void refresh() {
       ref.invalidate(operatorOverviewProvider);
       ref.invalidate(openInquiryCountProvider);
+      ref.invalidate(retentionHealthProvider);
     }
 
     return Scaffold(

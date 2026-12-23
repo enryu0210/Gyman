@@ -46,6 +46,12 @@ class _Role extends Fake implements RoleRepository {
 }
 
 void main() {
+  test('웹 인증 복귀는 기존 인증 코드와 화면 경로를 제외한다', () {
+    final page = Uri.parse(
+      'http://127.0.0.1:3000/demo/?code=sample#/member/home',
+    );
+    expect(webAuthReturnUrl(page), 'http://127.0.0.1:3000/demo/');
+  });
   for (final provider in ['kakao', 'google', 'email']) {
     testWidgets('$provider 인증 후 동의 저장에 실패하면 연결을 멈추고 재시도 시 선택값을 보존한다', (
       tester,

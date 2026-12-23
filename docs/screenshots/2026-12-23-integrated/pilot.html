@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>7일 측정 · Gyman</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><nav aria-label="주 메뉴"><a class="logo" href="tour.html">Gyman</a>
+<a href="tour.html">웹 체험</a>
+<a href="index.html">전체 화면</a>
+<a href="pilot.html" aria-current="page">7일 측정</a>
+</nav></header>
+<main>
+<section class="intro">
+<span class="tag">센터 한 곳 · 7일 체험</span>
+<h1>수업 기록, 얼마나 간편했나요?</h1>
+<p>수업 당일에 기록을 마친 비율과 입력 시간을 확인해요. 이름이나 건강정보는 입력하지 마세요. 이 브라우저에만 저장돼요.</p>
+</section>
+<section class="metrics" aria-live="polite">
+<div class="box">당일 기록률<strong id="rate">—</strong><output id="rateGoal"></output></div>
+<div class="box">입력 시간 중앙값<strong id="median">—</strong><output id="timeGoal"></output></div>
+</section>
+<section class="box"><div class="row"><label for="start">시작일</label><input type="date" id="start"><span id="summary"></span></div>
+<div class="days" id="days"></div>
+<h2 id="day"></h2><p>실제로 진행한 수업만 세 주세요. 취소와 노쇼는 제외해요. 수업이 없는 날은 두 칸 모두 0으로 입력해요.</p>
+<div class="fields"><label>진행한 수업 수<input type="number" min="0" max="999" id="total"></label>
+<label>당일 기록한 수업 수<input type="number" min="0" max="999" id="done"></label></div>
+<label for="samples">수업별 입력 시간(초)</label>
+<input type="text" id="samples" placeholder="예시  45, 65, 52" autocomplete="off">
+<p>한 수업의 기록 화면을 연 순간부터 저장이 끝날 때까지 재세요. 시간을 쉼표로 구분하거나 아래 타이머로 추가할 수 있어요.</p>
+<div class="row"><strong id="clock">0초</strong><button class="alt" id="timer">측정 시작</button><button class="alt" id="cancel" disabled>측정 취소</button></div>
+<div id="hint" role="alert"></div>
+<div class="row"><button id="save">이날 기록 저장</button><span id="message" role="status"></span></div>
+</section>
+<section class="box"><h2>7일 결과</h2><p id="result"></p>
+<p>당일 기록률은 전체 진행 수업 중 당일 기록한 비율입니다. 중앙값은 입력 시간을 짧은 순서대로 정렬했을 때 가운데 값이며, 짝수 건이면 가운데 두 값의 평균입니다.</p>
+<div class="row"><button id="download">CSV 내려받기</button><button class="alt" id="clear">전체 기록 지우기</button></div>
+</section>
+</main>
+<footer><span>Gyman · 비공개 웹 베타 · 2026. 12. 23.</span>
+<a href="support.html">문의하기</a><a href="terms.html">이용약관</a><a href="privacy.html">개인정보 처리방침</a></footer>
+<script src="pilot.js"></script>
+</body></html>

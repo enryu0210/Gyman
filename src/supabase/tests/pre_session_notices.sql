@@ -51,6 +51,8 @@ BEGIN
     OR has_function_privilege('anon','public.send_reviewed_notices(uuid[])','execute')
   THEN RAISE EXCEPTION '적재·발송 권한 범위 오류'; END IF;
 
+  -- 실행 시각에 관계없이 수동 생성이 정기 작업에 선행한 경우를 재현한다.
+  DELETE FROM public.outgoing_notifications WHERE target_member_id=member;
   SET LOCAL ROLE authenticated;
   PERFORM set_config('request.jwt.claim.sub',first_id::text,true);
   IF public.pre_session_candidate(member,night)->>'already_handled' IS DISTINCT FROM 'false'
@@ -58,8 +60,8 @@ BEGIN
   THEN RAISE EXCEPTION '야간 또는 오전 수업 후보 오류'; END IF;
   -- AI를 먼저 사용해도 자동 안내가 같은 수업에 중복 생성되면 안 된다.
   INSERT INTO public.outgoing_notifications(trainer_id,target_member_id,source_session_id,trigger_type,
-    content,ai_generated,ai_original_content,ai_prompt_snapshot,scheduled_for)
-    VALUES (first_id,member,morning,'pre_session','이전 개인 문구',true,'비공개 원문','이전 입력',now())
+    content,ai_generated,ai_original_content,ai_prompt_snapshot,scheduled_for,source_scheduled_at)
+    VALUES (first_id,member,morning,'pre_session','이전 개인 문구',true,'비공개 원문','이전 입력',now(),day_start+interval '5 minutes')
     RETURNING id INTO first_draft;
   BEGIN
     INSERT INTO public.outgoing_notifications(trainer_id,target_member_id,trigger_type,content,scheduled_for)

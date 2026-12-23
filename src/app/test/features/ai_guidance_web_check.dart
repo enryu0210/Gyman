@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gyman/features/videos/video_mark_repository.dart';
+import 'package:gyman/domain/models/class_video_mark.dart';
 import 'package:gyman/domain/models/enums.dart';
 import 'package:gyman/features/admin/handover/handover_repository.dart';
 import 'package:gyman/features/member/ai_consent/member_ai_consent_repository.dart';
@@ -80,13 +82,26 @@ Future<void> _recordEvidence(
       })
       .select('id')
       .single();
-  await coach.from('class_video_marks').insert({
-    'video_id': video['id'],
-    't_ms': 1500,
-    'body_part': 'knee',
-    'comment': '$name 중심 이동',
-    'created_by': trainer,
-  });
+  final mark = ClassVideoMark(
+    id: '',
+    videoId: video['id'] as String,
+    tMs: 1500,
+    bodyPart: 'knee',
+    comment: '$name 중심 이동',
+    createdAt: DateTime.now(),
+  );
+  await VideoMarkRepository(coach).add(mark: mark, createdBy: trainer);
+  final visible = (await VideoMarkRepository(
+    member,
+  ).listForVideo(mark.videoId)).single;
+  expect(visible.tMs, 1500);
+  expect(visible.comment, mark.comment);
+  await expectLater(
+    VideoMarkRepository(
+      member,
+    ).add(mark: mark, createdBy: member.auth.currentUser!.id),
+    throwsA(isA<PostgrestException>()),
+  );
   if (!sensitive) {
     // 동의 중에 작성된 영상 지적과 신체 기록도 철회 이후에는 근거로 쓸 수 없다.
     final mine = SensitiveConsentRepository(member);
@@ -169,16 +184,36 @@ Future<void> _reviewAndSend(
   expect(manual.content, '$name님, 다음 수업에서 만나요.');
   expect(manual.status, NotificationStatus.draft);
   await review.cancel(manualId);
-  final reminderId = await review.generateMessageDraft(
-    memberId: memberId,
-    triggerType: 'pre_session',
-    tone: '짧게',
+  final video = await coach
+      .from('class_videos')
+      .select('id')
+      .eq('member_id', memberId)
+      .single();
+  expect(
+    await VideoMarkRepository(otherMember).listForVideo(video['id'] as String),
+    isEmpty,
   );
+  final auto = (await review.listPendingMessages())
+      .where(
+        (row) => row.memberId == memberId && row.triggerType == 'pre_session',
+      )
+      .firstOrNull;
+  final reminderId =
+      auto?.id ??
+      await review.generateMessageDraft(
+        memberId: memberId,
+        triggerType: 'pre_session',
+        tone: '짧게',
+      );
   final reminder = (await review.listPendingMessages()).singleWhere(
     (row) => row.id == reminderId,
   );
-  expect(reminder.content, contains(sensitive ? '11:25' : '16:25'));
-  expect(reminder.content, endsWith('편하게 물어보세요.'));
+  if (auto == null) {
+    expect(reminder.content, contains(sensitive ? '11:25' : '16:25'));
+    expect(reminder.content, endsWith('편하게 물어보세요.'));
+  } else {
+    expect(reminder.content, contains(sensitive ? '11시 25분' : '16시 25분'));
+  }
   await review.cancel(reminderId);
   final pitch = await review.generateRenewalPitch(
     memberId: memberId,
@@ -353,8 +388,14 @@ Future<void> checkAiGuidance({
     expect(content.contains('비공개 다음 수업 메모'), sensitive);
     await _reviewAndSend(coach, member, otherMember, id, name, sensitive);
     // 이전 담당자가 관리자 겸직으로 센터 통계를 조회할 수 있어도 초안은 만들 수 없다.
-    final centerId = (await coach.from('admin_profiles').select('center_id').eq('user_id',coach.auth.currentUser!.id).single())['center_id'] as String;
-  final admin = HandoverRepository(coach, trainerId, centerId);
+    final centerId =
+        (await coach
+                .from('admin_profiles')
+                .select('center_id')
+                .eq('user_id', coach.auth.currentUser!.id)
+                .single())['center_id']
+            as String;
+    final admin = HandoverRepository(coach, trainerId, centerId);
     final current = (await admin.load()).members.singleWhere(
       (row) => row.id == id,
     );

@@ -14,6 +14,8 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../ai_review/ai_review_providers.dart';
+
 import '../../../core/supabase/supabase_client.dart';
 import '../../../domain/deduction_rule.dart';
 import '../../../domain/models/enums.dart';
@@ -297,6 +299,8 @@ class SaveSessionController extends AutoDisposeAsyncNotifier<void> {
 
   void _invalidateBookings() {
     // 다른 주로 시간을 옮기면 출발 주와 도착 주 모두 바뀐다.
+    // 예약 변경으로 교체한 초안은 기존 검수 ID로 발송할 수 없다.
+    ref.invalidate(pendingMessagesProvider);
     ref.invalidate(trainerBookingsProvider);
     ref.invalidate(trainerPendingRequestsProvider);
     ref.invalidate(trainerRenewalAlertsProvider);

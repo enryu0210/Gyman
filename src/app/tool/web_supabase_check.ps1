@@ -85,9 +85,27 @@ foreach ($role in 'coach','other','operator','successor') {
 "@
 }
 
+# 외부 메일을 보내지 않고 로컬 인증 서버가 발급한 일회용 확인 정보만 브라우저에 넘긴다.
+# 가입과 복구 계정을 분리하여 가입 승인 전에 복구가 먼저 승인되는 경우를 피한다.
+function New-LocalVerification([string]$Kind) {
+  $params=@{type=$Kind;email="gyman-$runId-$Kind@example.com";password=$password}
+  $headers=@{apikey=$local.SERVICE_ROLE_KEY;Authorization="Bearer $($local.SERVICE_ROLE_KEY)"}
+  if ($Kind -eq 'recovery') {
+    $null=Invoke-RestMethod -Method Post -Uri "$($local.API_URL)/auth/v1/admin/users" -Headers $headers `
+      -ContentType 'application/json' -Body (@{email=$params.email;password=$password;email_confirm=$true}|ConvertTo-Json)
+  }
+  $issued=Invoke-RestMethod -Method Post -Uri "$($local.API_URL)/auth/v1/admin/generate_link" -Headers $headers `
+    -ContentType 'application/json' -Body ($params|ConvertTo-Json)
+  if (!$issued.hashed_token) {throw '로컬 인증 링크 생성 실패'}
+  return $issued.hashed_token
+}
+$signup=New-LocalVerification 'signup'
+$recovery=New-LocalVerification 'recovery'
+
 # 브라우저에는 공개용 로컬 키와 이번에 발급한 일회용 가상 계정 정보만 필요하다.
 flutter test --no-pub --platform chrome --reporter expanded test/web_supabase.dart `
   "--dart-define=LOCAL_ANON_KEY=$($local.ANON_KEY)" `
+  "--dart-define=LOCAL_REGISTRATION=$signup" "--dart-define=LOCAL_RECOVERY=$recovery" `
   "--dart-define=LOCAL_PASSWORD=$password" "--dart-define=LOCAL_RUN=$runId"
 if ($LASTEXITCODE -ne 0) { throw '웹 통합 테스트 실패' }
 

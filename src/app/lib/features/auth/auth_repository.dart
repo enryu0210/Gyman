@@ -9,9 +9,17 @@
 /// 참고: docs/develop_plan.md §4 1.1 로그인 + 역할 분기.
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/config/env.dart';
+
+/// 웹은 현재 앱의 경로로 복귀해야 같은 브라우저의 인증 확인값을 읽을 수 있다.
+/// 이전 인증 코드, 쿼리와 화면 경로 조각은 다음 요청에 전달하지 않는다.
+String webAuthReturnUrl(Uri page) => page.resolve('.').toString();
+
+String get _authReturnUrl =>
+    kIsWeb ? webAuthReturnUrl(Uri.base) : Env.oauthRedirectUrl;
 
 /// 인증 관련 사용자 친화 예외.
 /// Supabase 원본 메시지를 한국어로 치환해서 던진다.
@@ -85,7 +93,11 @@ class AuthRepository {
     required String password,
   }) async {
     try {
-      final result = await _client.auth.signUp(email: email.trim(), password: password);
+      final result = await _client.auth.signUp(
+        email: email.trim(),
+        password: password,
+        emailRedirectTo: _authReturnUrl,
+      );
       // 인증 메일 대기 중에는 이전 로그인 세션으로 동의를 기록하면 안 된다.
       return result.session?.user.id;
     } on AuthException catch (e) {
@@ -99,7 +111,7 @@ class AuthRepository {
   ///
   /// **중요 — 이메일 로그인과 다른 비동기 모델:**
   ///   이 메서드는 인앱 브라우저로 공급자 로그인 페이지를 *여는 데까지*만 await 한다.
-  ///   실제 세션은 사용자가 인증을 마치고 [Env.oauthRedirectUrl] 딥링크로 복귀한 뒤
+  ///   실제 세션은 사용자가 인증을 마치고 웹 주소 또는 앱 딥링크로 복귀한 뒤
   ///   `onAuthStateChange` 에 비동기로 들어온다. 따라서 호출 측은 세션을 기다리지 말고,
   ///   기존 [authStateChanges] 스트림(→ 라우터 redirect)이 처리하도록 둔다.
   ///
@@ -111,21 +123,20 @@ class AuthRepository {
     try {
       await _client.auth.signInWithOAuth(
         provider,
-        redirectTo: Env.oauthRedirectUrl,
+        redirectTo: _authReturnUrl,
         // 시스템 브라우저로 — 일부 공급자(카카오 등)가 인앱 웹뷰 로그인을 막아서.
         authScreenLaunchMode: LaunchMode.externalApplication,
       );
     } on AuthException catch (e) {
       throw AuthFailure(_mapAuthMessage(e), cause: e);
     } catch (e) {
-      throw AuthFailure('소셜 로그인을 시작할 수 없습니다. 잠시 후 다시 시도해 주세요.',
-          cause: e);
+      throw AuthFailure('소셜 로그인을 시작할 수 없습니다. 잠시 후 다시 시도해 주세요.', cause: e);
     }
   }
 
   /// 비밀번호 재설정 메일 발송 (이메일 가입자 한정).
   ///
-  /// 메일의 링크를 탭하면 [Env.oauthRedirectUrl] 딥링크로 복귀하고
+  /// 메일의 링크를 탭하면 웹 주소 또는 앱 딥링크로 복귀하고
   /// `onAuthStateChange` 에 `passwordRecovery` 이벤트가 발행된다 → 새 비밀번호
   /// 입력 화면으로 유도(호출 측 책임). 소셜 전용 계정엔 메일이 무의미하므로 UI에서
   /// "카카오로 가입한 계정일 수 있어요" 안내로 보완한다.
@@ -136,7 +147,7 @@ class AuthRepository {
     try {
       await _client.auth.resetPasswordForEmail(
         email.trim(),
-        redirectTo: Env.oauthRedirectUrl,
+        redirectTo: _authReturnUrl,
       );
     } on AuthException catch (e) {
       throw AuthFailure(_mapAuthMessage(e), cause: e);

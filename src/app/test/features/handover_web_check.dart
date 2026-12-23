@@ -42,12 +42,48 @@ Future<void> checkHandover({
   });
   expect(await coach.storage.from('chat-images').download(chatFile), bytes);
   expect(await coach.storage.from('body-photos').download(photo), bytes);
+  // 파일 경로를 아는 회원에게도 검수 전 분석과 원본은 공개하지 않는다.
+  final assessment = await coach
+      .from('body_assessments')
+      .insert({
+        'member_id': profileId,
+        'photos': {'front': photo},
+        'recorded_by': previousId,
+        'ai_result': {'metrics': []},
+        'trainer_comment': '  ',
+      })
+      .select('id')
+      .single();
+  final assessmentId = assessment['id'] as String;
+  expect(
+    await member.from('body_assessments').select().eq('id', assessmentId),
+    isEmpty,
+  );
+  await expectLater(
+    member.storage.from('body-photos').download(photo),
+    throwsA(isA<StorageException>()),
+  );
+  await coach
+      .from('body_assessments')
+      .update({'trainer_comment': '확인했습니다.'})
+      .eq('id', assessmentId);
+  expect(
+    await member.from('body_assessments').select().eq('id', assessmentId),
+    hasLength(1),
+  );
+  expect(await member.storage.from('body-photos').download(photo), bytes);
   expect(
     await coach.from('self_workout_logs').select().eq('member_id', profileId),
     hasLength(1),
   );
 
-  final centerId = (await coach.from('admin_profiles').select('center_id').eq('user_id',coach.auth.currentUser!.id).single())['center_id'] as String;
+  final centerId =
+      (await coach
+              .from('admin_profiles')
+              .select('center_id')
+              .eq('user_id', coach.auth.currentUser!.id)
+              .single())['center_id']
+          as String;
   final admin = HandoverRepository(coach, previousId, centerId);
   final guest = HandoverRepository(successor, nextId, centerId);
   await expectLater(guest.load(), throwsA(isA<PostgrestException>()));

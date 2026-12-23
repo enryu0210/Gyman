@@ -15,7 +15,13 @@ Future<void> checkPreSessionNotices({
 }) async {
   final previousId = coach.auth.currentUser!.id;
   final nextId = successor.auth.currentUser!.id;
-  final centerId = (await coach.from('admin_profiles').select('center_id').eq('user_id',coach.auth.currentUser!.id).single())['center_id'] as String;
+  final centerId =
+      (await coach
+              .from('admin_profiles')
+              .select('center_id')
+              .eq('user_id', coach.auth.currentUser!.id)
+              .single())['center_id']
+          as String;
   final admin = HandoverRepository(coach, previousId, centerId);
   final oldReview = AiReviewRepository(coach);
   final newReview = AiReviewRepository(successor);
@@ -40,7 +46,8 @@ Future<void> checkPreSessionNotices({
     params: {'p_member_id': profileId},
   );
   expect(candidate['id'], sessionId);
-  expect(candidate['already_handled'], isFalse);
+  final auto = candidate['already_handled'] == true;
+  if (korea.hour >= 9) expect(auto, isTrue);
   await expectLater(
     coach.rpc('enqueue_pre_session_notices'),
     throwsA(isA<PostgrestException>()),
@@ -66,11 +73,28 @@ Future<void> checkPreSessionNotices({
 
   expect(
     await Future.wait([create(), create()]),
-    unorderedEquals([true, false]),
+    unorderedEquals(auto ? [false, false] : [true, false]),
   );
   final original = (await oldReview.listPendingMessages()).single;
   await oldReview.approve(original.id);
   expect(await inbox.listMyNotices(), isEmpty);
+  // 수정 전 승인된 초안을 열어 둔 탭에서도 이전 시각으로 발송할 수 없어야 한다.
+  await coach
+      .from('sessions')
+      .update({
+        'scheduled_at': night
+            .subtract(const Duration(hours: 1))
+            .toIso8601String(),
+      })
+      .eq('id', sessionId);
+  final moved = (await oldReview.listPendingMessages()).single;
+  expect(moved.id, isNot(original.id));
+  expect(moved.status, NotificationStatus.draft);
+  expect(moved.content, contains('22시 00분'));
+  await expectLater(
+    oldReview.markSent(original.id),
+    throwsA(isA<ReviewChanged>()),
+  );
   await expectLater(
     oldReview.generateMessageDraft(
       memberId: profileId,
@@ -103,7 +127,7 @@ Future<void> checkPreSessionNotices({
   expect(fresh.id, isNot(original.id));
   expect(fresh.status, NotificationStatus.draft);
   expect(fresh.displayTime.hour, 20);
-  expect(fresh.content, contains('23시 00분'));
+  expect(fresh.content, contains('22시 00분'));
   expect(fresh.content, contains('새 담당자 트레이너 드림'));
   expect(fresh.content, isNot(contains('기존 담당자만')));
   expect(await inbox.listMyNotices(), isEmpty);

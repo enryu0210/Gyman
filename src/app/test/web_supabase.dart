@@ -8,6 +8,7 @@ import 'package:gyman/core/supabase/supabase_client.dart';
 import 'package:gyman/domain/booking_hours.dart';
 import 'package:gyman/domain/models/enums.dart';
 import 'package:gyman/features/auth/auth_providers.dart';
+import 'package:gyman/features/auth/auth_repository.dart';
 import 'package:gyman/features/auth/role_repository.dart';
 import 'package:gyman/features/member/booking/member_booking_repository.dart';
 import 'package:gyman/features/settings/settings_repository.dart';
@@ -59,6 +60,45 @@ SupabaseClient _client() {
   );
   addTearDown(client.dispose);
   return client;
+}
+
+// 소셜 제공자 대신 이메일은 일회용 확인·복구 코드와 새 비밀번호 로그인을 끝까지 검증한다.
+Future<void> _checkLocalVerification() async {
+  // 외부 서비스는 열지 않는다. SDK가 만든 인증 시작 주소와 복귀 주소만 검증한다.
+  for (final provider in [OAuthProvider.google, OAuthProvider.kakao]) {
+    final social = _client();
+    final target = webAuthReturnUrl(Uri.base);
+    final response = await social.auth.getOAuthSignInUrl(
+      provider: provider,
+      redirectTo: target,
+    );
+    final uri = Uri.parse(response.url);
+    expect(uri.host, endsWith('.localhost'));
+    expect(uri.queryParameters['provider'], provider.name);
+    expect(uri.queryParameters['redirect_to'], target);
+    expect(uri.queryParameters['code_challenge'], isNotEmpty);
+  }
+  final registration = _client();
+  const signup = String.fromEnvironment('LOCAL_REGISTRATION');
+  await registration.auth.verifyOTP(type: OtpType.signup, tokenHash: signup);
+  expect(registration.auth.currentUser?.email, _email('signup'));
+  expect(registration.auth.currentUser?.emailConfirmedAt, isNotNull);
+  final recovery = _client();
+  final auth = AuthRepository(recovery);
+  final event = auth.onPasswordRecovery().first.timeout(
+    const Duration(seconds: 5),
+  );
+  await recovery.auth.verifyOTP(
+    type: OtpType.recovery,
+    tokenHash: const String.fromEnvironment('LOCAL_RECOVERY'),
+  );
+  await event;
+  expect(recovery.auth.currentUser?.email, _email('recovery'));
+  final changed = 'A1!$_password';
+  await auth.updatePassword(changed);
+  await auth.signOut();
+  await auth.signInWithPassword(email: _email('recovery'), password: changed);
+  expect(recovery.auth.currentUser?.email, _email('recovery'));
 }
 
 Future<SupabaseClient> _login(String role) async {
@@ -332,6 +372,7 @@ void main() {
       expect(_run, matches(RegExp(r'^[a-f0-9]{12}$')));
       expect(_anon, isNotEmpty);
       expect(_password, isNotEmpty);
+      await _checkLocalVerification();
       final coach = await _login('coach');
       final other = await _login('other');
       final members = MemberRepository(coach);
@@ -443,8 +484,8 @@ void main() {
       final operator = await _login('operator');
       await checkOperatorAccess(operator, coach, _run);
       await checkOperations(operator, other, _email, (role) async {
-        final client=_client();
-        await client.auth.signUp(email:_email(role),password:_password);
+        final client = _client();
+        await client.auth.signUp(email: _email(role), password: _password);
         return client;
       });
     },

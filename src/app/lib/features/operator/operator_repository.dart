@@ -89,6 +89,9 @@ class OperatorRepository implements InvitationRepository {
     return _client.rpc(name, params: params);
   }
 
+  Future<Map<String, dynamic>> retentionHealth() async =>
+      (await _call('ai_retention_health') as Map).cast<String, dynamic>();
+
   Future<OperatorOverview> overview() async =>
       OperatorOverview.fromJson(await _call('operator_overview'));
 
