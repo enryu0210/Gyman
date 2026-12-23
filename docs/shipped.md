@@ -4,7 +4,7 @@
 > **왜 그렇게 됐는지(과정·대안 비교)는 여기 없다** — git 이력과 각 원본 설계 문서에 있다(§5).
 > 앞으로 할 일은 여기 없다 → `docs/develop_plan.md`.
 >
-> 2026-12-23에 [AI 재등록 멘트와 코칭 가이드](ai_guidance_web_check.md)를 반영했다.
+> 2026-12-23에 [AI 재등록·코칭 검증](ai_guidance_web_check.md)과 [Gemini Helium 적용](gemini_helium.md)을 반영했다.
 
 ---
 
@@ -59,14 +59,14 @@
 ## 2. 백엔드 자산
 
 - 개발 DB에 `0064`까지 적용했다. `0052~0063`은 `design/app-redesign` 브랜치에 있다. [마이그레이션 목록](../src/supabase/migrations/README.md)
-- **Edge Function 6종** — `generate-message-draft` / `generate-memo-draft` / `generate-renewal-pitch` / `generate-coaching-draft` / `delete-account` / `health`. 2026-12-23에 `generate-renewal-pitch` 버전 3과 `generate-coaching-draft` 버전 2를 배포했다.
+- **Edge Function 6종** — `generate-message-draft` / `generate-memo-draft` / `generate-renewal-pitch` / `generate-coaching-draft` / `delete-account` / `health`. 2026-12-23에 [네 가지 AI 초안 함수](gemini_helium.md#개발-서버-적용)를 갱신했다.
 - **Storage 버킷 3종** (전부 비공개 + 단기 서명 URL):
   | 버킷 | 용도 | object key 첫 세그먼트(=권한 키) |
   |---|---|---|
   | `chat-images` | 채팅 사진 | 업로더 `user_id` |
   | `class-videos` | 수업 영상 | 대상 회원 `member_id` |
   | `body-photos` | 체형 사진 | 대상 회원 `member_id` |
-- **LLM**: Google Gemini (`gemini-3.5-flash`), 키는 서버 시크릿에만.
+- **LLM**은 [Gemini Helium](gemini_helium.md)을 사용한다. 키는 서버에서만 관리하고 무료 등급 테스트에는 가상 자료를 사용한다.
 
 ---
 

@@ -12,6 +12,10 @@ if (!(Select-String -LiteralPath $config -Pattern '^project_id = "gyman-webcheck
 }
 # 모델 대역은 이 격리 프로젝트의 별도 함수에서만 사용한다. 배포용 함수는 수정하지 않는다.
 $backend = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../../supabase')).ProviderPath
+# 실제 배포 구조와 같은 경로로 공통 호출 코드를 복사한다.
+$shared = Join-Path $project 'supabase/functions/_shared'
+New-Item -ItemType Directory -Path $shared -Force | Out-Null
+Copy-Item -LiteralPath "$backend/functions/_shared/gemini.ts" -Destination $shared -Force
 function Install-LocalModel([string]$FunctionName, [string]$Route, [string]$Model, [string]$Helper) {
   $mock = Join-Path $project "supabase/functions/$Route"
   New-Item -ItemType Directory -Path $mock -Force | Out-Null
@@ -22,11 +26,12 @@ function Install-LocalModel([string]$FunctionName, [string]$Route, [string]$Mode
   if (!$handler.Contains($lookup)) { throw '테스트용 모델 설정을 확인해 주세요.' }
   [IO.File]::WriteAllText("$mock/handler.ts",$handler.Replace($lookup, '"local-test-only"'))
   if ($Helper) { Copy-Item -LiteralPath "$source/$Helper" -Destination $mock -Force }
-  Copy-Item -LiteralPath "$backend/tests/$Model" -Destination $mock -Force
+  Copy-Item -LiteralPath "$backend/tests/$Model","$backend/tests/web_gemini_model.ts" -Destination $mock -Force
   [IO.File]::WriteAllText("$mock/index.ts",('import "./' + $Model + '"; import "./handler.ts";'))
 }
 Install-LocalModel 'generate-memo-draft' 'web-memo-check' 'web_memo_model.ts' 'condition_text.ts'
 # 실제 앱 저장소가 호출하는 경로를 그대로 두어 함수 오류와 반환값 처리까지 확인한다.
+Install-LocalModel 'generate-message-draft' 'generate-message-draft' 'web_guidance_model.ts'
 Install-LocalModel 'generate-renewal-pitch' 'generate-renewal-pitch' 'web_guidance_model.ts'
 Install-LocalModel 'generate-coaching-draft' 'generate-coaching-draft' 'web_guidance_model.ts' 'coaching_prompt.ts'
 
@@ -92,6 +97,13 @@ DO `$`$
 DECLARE
   old_id uuid;
 BEGIN
+  -- 호출에 성공한 네 종류 모두 동일한 모델로 기록해야 잘못된 개별 설정을 발견할 수 있다.
+  IF (SELECT count(DISTINCT l.function_name) FROM public.ai_call_logs l
+      JOIN auth.users t ON t.id=l.trainer_id
+      WHERE t.email='gyman-$runId-coach@example.com' AND l.status='success'
+        AND l.model='gemini-helium' AND l.function_name IN (
+          'generate-message-draft','generate-memo-draft','generate-renewal-pitch','generate-coaching-draft'
+        )) <> 4 THEN RAISE EXCEPTION 'AI 모델 또는 호출 기록 불일치'; END IF;
   SELECT deleted_user_id INTO STRICT old_id FROM public.account_deletion_logs
     WHERE reason='web-$runId' AND role='member';
   IF EXISTS (SELECT 1 FROM auth.users WHERE id=old_id OR email='gyman-$runId-one@example.com')

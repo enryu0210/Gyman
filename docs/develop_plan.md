@@ -15,7 +15,7 @@
 > 여기엔 **아직 안 끝난 것만** 둔다 — 완료 서사가 계속 쌓이면 "지금 뭘 해야 하나"가 묻힌다.
 
 ### 기반 (전부 완료)
-- 개발 DB에 `0064`까지 반영했다. `0052~0063`은 별도 브랜치 `design/app-redesign`에서 적용했다. 이번에 AI 재등록·코칭 함수 2종을 갱신했다.
+- 개발 DB에 `0064`까지 반영했다. `0052~0063`은 별도 브랜치 `design/app-redesign`에서 적용했다. AI 초안 함수 4종을 [Gemini Helium](gemini_helium.md)으로 갱신했다.
 - 구현된 기능 전체 목록 → `shipped.md` §1, 지켜야 할 제약 → `shipped.md` §3.
 
 ### P0 웹 검증 결과
@@ -44,7 +44,7 @@
 ### 🆕 원래 계획 대비 추가·변경된 사항
 | 항목 | 내용 | 사유 |
 |------|------|------|
-| **LLM 공급자** | OpenAI/Anthropic → **Google Gemini**(`gemini-3.5-flash`) | 호스팅+키 방식이 Edge Function에 적합, 무료 티어 개발 |
+| **LLM 공급자** | [Google Gemini Helium](gemini_helium.md) | 안내·메모·재등록·코칭 초안에 동일한 모델을 사용한다. |
 | **1.8 구현 수단** | Edge Function+cron → **plpgsql + pg_cron** | 배포 파이프라인 부재 + SQL-Editor 워크플로 일치 |
 | **Edge Function 파이프라인** | `supabase init` + `health` + `secrets` 워크플로 신설(`src/supabase/functions/`) | LLM 키를 서버에만 보관(클라 노출 금지) |
 | **`ai_call_logs`(0017)** | LLM 호출 감사 로그 + 일일 한도 테이블 신설 | 비용 폭주 가드 |
@@ -70,7 +70,7 @@
 | **앱 분리 전략** | 단일 코드베이스 + 역할 기반 라우팅 | 트레이너/회원/관리자 3종, 초기엔 한 앱 안에서 로그인 후 분기. Phase 3에 회원앱 분리 검토 |
 | **첫 개발 타겟** | 트레이너 앱 — 수업 기록 화면 | 친구가 혼자 써볼 수 있어야 정착 검증 가능 |
 | **데모 단계 AI 기능 포함** | ✅ B(회원 안내 메시지 초안) + C(트레이너 메모 자동 초안) | 친구 베타 사용 경험 향상 + 정착 강화. **둘 다 "트레이너 검수 후 노출/발송" 원칙 유지** |
-| **AI 모델** | **Google Gemini API** (`gemini-3.5-flash`, env `LLM_MODEL` 로 교체 가능) | 호스팅+키 방식이라 Edge Function 구조에 적합. 무료 티어로 개발(저토큰 작업), 단 무료 티어는 데이터가 학습에 쓰일 수 있어 **PII 마스킹 필수**·실데이터 베타 전 Tier 1 검토. 자체 모델 학습 비용/시간 회피, 데모 규모 월 $5 미만 |
+| **AI 모델** | [Gemini Helium](gemini_helium.md) (`gemini-helium`) | 서버의 `LLM_MODEL`로 교체한다. 무료 티어는 가상 자료로 검증하고 실제 회원 자료 사용 전 데이터 처리 조건과 결제 등급을 확인한다. |
 | **회원 오프라인 등록** | `member_profiles.user_id` nullable + `id` PK 분리 (마이그레이션 0013) | 베타에서 회원이 앱 안 깔아도 트레이너가 정보·계약 관리 가능 — 본 제품의 진입 장벽을 결정짓는 차별점. 회원 가입 시점에 `UPDATE ... SET user_id = ?` 로 매핑 |
 | **채팅 사진 첨부 의존성** | `image_picker` 추가 (마이그레이션 0026) | 트레이너↔회원 채팅에 사진 전송. 비공개 버킷 `chat-images` + 서명 URL + Storage RLS(`are_chat_peers` 재사용). object key 첫 세그먼트 = 업로더 user_id 가 권한 키. 업로드 전 `imageQuality`/`maxWidth` 로 압축해 전송량 절감 |
 | **PT 알림 의존성** | `flutter_local_notifications` + `timezone` + `shared_preferences`(직접 승격) 추가 (운톡 P1 후속) | "PT 시작 전 알림"(회원 요청). FCM 보류 상태라 **기기 로컬 예약 알림**으로 구현 — 회원 본인 다가올 `scheduled` 수업을 앱이 알아 기기에서 스케줄(서버/푸시 인프라 0). 리드타임은 사용자 설정(끄기/30분/1시간/2시간/하루 전, 기본 1시간), 기기 로컬(`shared_preferences`) 저장. **정시 대신 inexact 알람**(`inexactAllowWhileIdle`)이라 Android14 `SCHEDULE_EXACT_ALARM` 권한·Play 정책 회피(몇 분 오차 무방). 예약은 절대시각 대신 **"지금부터 N후" 상대 시각**(`TZDateTime.now(tz.local).add(delay)`)이라 기기 타임존 탐지 불필요 → `flutter_timezone` 의존성 제거(이 플러그인의 JVM 타깃 불일치로 빌드 깨짐). 발화 시각 계산은 순수 도메인 `computePtReminders`(단위테스트). 벽시계 컨벤션 유지(tz 변환 X). 재동기화 트리거 = 회원 홈 진입·새로고침·설정 변경(트레이너 승인분은 다음 홈 진입 때 반영 — 푸시 없으니 즉시성은 한계). 네이티브: AndroidManifest 권한/리시버 + core library desugaring |

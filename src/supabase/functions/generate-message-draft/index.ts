@@ -20,13 +20,14 @@
 //
 // 환경변수(supabase secrets):
 //   LLM_API_KEY   : Gemini API 키 (필수)
-//   LLM_MODEL     : 모델명 (기본 gemini-3.5-flash)
+//   LLM_MODEL     : 모델명 (기본값은 _shared/gemini.ts에서 관리)
 //   AI_DAILY_LIMIT: 트레이너 1인 일일 성공 호출 한도 (기본 50)
 //
 // 참고: docs/develop_plan.md §4 1.9/1.11, §6, 와이어 06_ai_review.md.
 // =====================================================================
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { geminiModel, generateDraftText } from "../_shared/gemini.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -34,7 +35,7 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
 };
 
-const MODEL = Deno.env.get("LLM_MODEL") ?? "gemini-3.5-flash";
+const MODEL = geminiModel(Deno.env.get("LLM_MODEL"));
 const DAILY_LIMIT = Number(Deno.env.get("AI_DAILY_LIMIT") ?? "50");
 
 // 트리거 → 프롬프트용 한국어 의도 설명.
@@ -280,44 +281,9 @@ Deno.serve(async (req: Request) => {
 
   let aiText: string;
   try {
-    const endpoint =
-      `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${apiKey}`;
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: systemInstruction }] },
-        contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-        generationConfig: {
-          temperature: 0.7,
-          maxOutputTokens: 1024,
-          // 단순 작성 작업이라 사고(thinking) 비활성화 → 추론이 본문에 새는 것 방지.
-          thinkingConfig: { thinkingBudget: 0 },
-        },
-      }),
+    aiText = await generateDraftText({
+      apiKey, model: MODEL, systemInstruction, userPrompt,
     });
-    if (!res.ok) {
-      const body = await res.text();
-      throw new Error(`gemini ${res.status}: ${body.slice(0, 200)}`);
-    }
-    const data = await res.json();
-    const cand = data?.candidates?.[0];
-    const parts = cand?.content?.parts;
-    // thinking 모델 대비: thought 파트는 제외하고 실제 답변 텍스트만 이어붙인다.
-    let text = "";
-    if (Array.isArray(parts)) {
-      text = parts
-        .filter((p: { thought?: boolean; text?: string }) =>
-          p && p.thought !== true && typeof p.text === "string")
-        .map((p: { text?: string }) => p.text ?? "")
-        .join("")
-        .trim();
-    }
-    if (!text) {
-      // 안전 필터 차단 / 토큰 소진 등으로 본문이 비어 올 수 있음 → 폴백 처리.
-      throw new Error(`empty_completion (finishReason=${cand?.finishReason ?? "?"})`);
-    }
-    aiText = text;
   } catch (e) {
     await log("failed", e instanceof Error ? e.message : String(e));
     return json(

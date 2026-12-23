@@ -134,6 +134,17 @@ Future<void> _reviewAndSend(
   ).listForCurrentTrainer()).singleWhere((row) => row.memberId == memberId);
   expect(alert.remainingSessions, 3);
   expect(alert.level, isNot(RenewalAlertLevel.none));
+  // 일반 안내도 같은 모델로 생성하며 트레이너가 취소하면 받은 안내에 남지 않는다.
+  final manualId = await review.generateMessageDraft(
+    memberId: memberId,
+    triggerType: 'manual',
+  );
+  final manual = (await review.listPendingMessages()).singleWhere(
+    (row) => row.id == manualId,
+  );
+  expect(manual.content, '$name님, 다음 수업에서 만나요.');
+  expect(manual.status, NotificationStatus.draft);
+  await review.cancel(manualId);
   final pitch = await review.generateRenewalPitch(
     memberId: memberId,
     contractId: alert.contractId,

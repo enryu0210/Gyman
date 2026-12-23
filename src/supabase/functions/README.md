@@ -47,15 +47,16 @@ Claude Code 프롬프트에서 `!` 를 앞에 붙이면 이 세션에서 바로 
 !cd src && npx supabase secrets set LLM_API_KEY=<gemini-api-key>
 
 # 선택: 모델/한도 (미설정 시 기본값 사용)
-!cd src && npx supabase secrets set LLM_MODEL=gemini-3.5-flash
+!cd src && npx supabase secrets set LLM_MODEL=gemini-helium
 !cd src && npx supabase secrets set AI_DAILY_LIMIT=50
 
 # 현재 등록된 시크릿 목록(값은 안 보임)
 !cd src && npx supabase secrets list
 ```
 
-> 개발은 무료 티어로 가능하나 **무료 티어는 데이터가 학습에 쓰일 수 있음** → PII 마스킹
-> 필수(함수가 실명을 {{NAME}} 토큰으로 보냄). 실제 회원 데이터 베타 전 결제(Tier 1) 검토.
+기본 모델은 [Gemini Helium](https://aistudio.google.com/docs/models/gemini-helium)이다. 이미 `LLM_MODEL`이 설정된 프로젝트는 서버 설정을 우선한다. [공통 모듈](./_shared/gemini.ts)을 바꾸면 안내·메모·재등록·코칭 함수 4개를 각각 재배포한다.
+
+무료 등급은 가상 자료로만 검증한다. [Google 무료 서비스 조건](https://aistudio.google.com/docs/terms#data-use-unpaid)에 따라 민감정보·개인정보·기밀 정보를 보내지 않는다. 이름 치환만으로 모든 입력이 익명화되지는 않는다. [변경 내역과 검증 절차](../../../docs/gemini_helium.md)
 
 ---
 

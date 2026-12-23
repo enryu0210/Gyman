@@ -13,12 +13,12 @@
 //   - 메모는 트레이너 전용 — 그래도 LLM 전송 전 실명은 {{NAME}} 토큰으로 마스킹.
 //   - ai_draft 로만 저장. ai_confirmed(확정)는 트레이너가 검수 후 앱에서 전환.
 //
-// generate-message-draft 와 가드/Gemini 호출 패턴 동일(의도적 병렬 — 베타 단계
-// 가독성 우선, 함수 2개 분량이라 _shared 모듈화는 추후).
+// 모델 선택과 응답 처리는 다른 초안 함수와 공유한다.
 // 참고: docs/develop_plan.md §4 1.10/1.11, 와이어 06_ai_review.md 6.4.
 // =====================================================================
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { geminiModel, generateDraftText } from "../_shared/gemini.ts";
 import { conditionInKorean, localizeMemoConditions } from "./condition_text.ts";
 
 const corsHeaders = {
@@ -27,7 +27,7 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
 };
 
-const MODEL = Deno.env.get("LLM_MODEL") ?? "gemini-3.5-flash";
+const MODEL = geminiModel(Deno.env.get("LLM_MODEL"));
 const DAILY_LIMIT = Number(Deno.env.get("AI_DAILY_LIMIT") ?? "50");
 
 function json(body: unknown, status = 200): Response {
@@ -212,7 +212,7 @@ Deno.serve(async (req: Request) => {
     "아래 수업 기록에 적힌 내용만으로 트레이너 메모를 정리해줘. 기록에 없는 내용은 추가하지 마.\n" +
     ctxLines.join("\n");
 
-  // ----- Gemini 호출 (thinking off + 견고한 파싱) -----
+  // ----- Gemini 초안 생성 -----
   const apiKey = Deno.env.get("LLM_API_KEY");
   if (!apiKey) {
     await log("failed", "missing_api_key");
@@ -221,42 +221,9 @@ Deno.serve(async (req: Request) => {
 
   let aiText: string;
   try {
-    const endpoint =
-      `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${apiKey}`;
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: systemInstruction }] },
-        contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-        generationConfig: {
-          // 낮은 온도 — 기록 요약 작업이라 창의성을 줄여 환각을 억제.
-          temperature: 0.4,
-          maxOutputTokens: 1024,
-          thinkingConfig: { thinkingBudget: 0 },
-        },
-      }),
+    aiText = await generateDraftText({
+      apiKey, model: MODEL, systemInstruction, userPrompt,
     });
-    if (!res.ok) {
-      const body = await res.text();
-      throw new Error(`gemini ${res.status}: ${body.slice(0, 200)}`);
-    }
-    const data = await res.json();
-    const cand = data?.candidates?.[0];
-    const parts = cand?.content?.parts;
-    let text = "";
-    if (Array.isArray(parts)) {
-      text = parts
-        .filter((p: { thought?: boolean; text?: string }) =>
-          p && p.thought !== true && typeof p.text === "string")
-        .map((p: { text?: string }) => p.text ?? "")
-        .join("")
-        .trim();
-    }
-    if (!text) {
-      throw new Error(`empty_completion (finishReason=${cand?.finishReason ?? "?"})`);
-    }
-    aiText = text;
   } catch (e) {
     await log("failed", e instanceof Error ? e.message : String(e));
     return json(

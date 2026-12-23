@@ -1,5 +1,6 @@
 // 기존 생성 함수와 인증·검수 골격을 맞춰 미검수 회원 노출을 방지한다.
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { geminiModel, generateDraftText } from "../_shared/gemini.ts";
 import {
   buildCoachingPrompt,
   type CoachingInput,
@@ -12,7 +13,7 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
 };
 
-const MODEL = Deno.env.get("LLM_MODEL") ?? "gemini-3.5-flash";
+const MODEL = geminiModel(Deno.env.get("LLM_MODEL"));
 const DAILY_LIMIT = Number(Deno.env.get("AI_DAILY_LIMIT") ?? "50");
 
 function json(body: unknown, status = 200): Response {
@@ -253,45 +254,9 @@ Deno.serve(async (req: Request) => {
 
   let aiText: string;
   try {
-    const endpoint =
-      `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${apiKey}`;
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: systemInstruction }] },
-        contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-        generationConfig: {
-          // 근거 밖의 해석을 줄이기 위해 표현의 변동성을 낮춘다.
-          temperature: 0.3,
-          maxOutputTokens: 1024,
-          thinkingConfig: { thinkingBudget: 0 },
-        },
-      }),
+    aiText = await generateDraftText({
+      apiKey, model: MODEL, systemInstruction, userPrompt,
     });
-    if (!res.ok) {
-      const body = await res.text();
-      throw new Error(`gemini ${res.status}: ${body.slice(0, 200)}`);
-    }
-    const data = await res.json();
-    const cand = data?.candidates?.[0];
-    const parts = cand?.content?.parts;
-    let text = "";
-    if (Array.isArray(parts)) {
-      text = parts
-        .filter((p: { thought?: boolean; text?: string }) =>
-          p && p.thought !== true && typeof p.text === "string"
-        )
-        .map((p: { text?: string }) => p.text ?? "")
-        .join("")
-        .trim();
-    }
-    if (!text) {
-      throw new Error(
-        `empty_completion (finishReason=${cand?.finishReason ?? "?"})`,
-      );
-    }
-    aiText = text;
   } catch (e) {
     await log("failed", e instanceof Error ? e.message : String(e));
     return json(

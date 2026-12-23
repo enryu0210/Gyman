@@ -1,15 +1,12 @@
-// 격리 서버에서 모델 요청 직전의 실제 입력을 검사한다. 예상하지 않은 외부 요청은 보내지 않는다.
-const localFetch = globalThis.fetch;
-const localOrigin = new URL(Deno.env.get("SUPABASE_URL")!).origin;
+import { installGeminiMock } from "./web_gemini_model.ts";
 
-globalThis.fetch = async (input, init) => {
-  const url = new URL(input instanceof Request ? input.url : String(input));
-  if (url.origin === localOrigin) return localFetch(input, init);
-  if (url.hostname !== "generativelanguage.googleapis.com") {
-    throw new Error("허용되지 않은 외부 요청");
+installGeminiMock((prompt) => {
+  if (prompt.includes("회원에게 보내는 일반적인 안내")) {
+    if (!prompt.includes("{{NAME}}") || /한별검증|하늘검증/.test(prompt)) {
+      return new Response("안내 마스킹 불일치", { status: 422 });
+    }
+    return "{{NAME}}님, 다음 수업에서 만나요.";
   }
-  const request = JSON.parse(String(init?.body));
-  const prompt: string = request.contents[0].parts[0].text;
   const renewal = prompt.includes("재등록 유도 메시지");
   const sensitive = prompt.includes("기초 연습");
   const required = [
@@ -32,8 +29,7 @@ globalThis.fetch = async (input, init) => {
   if (required.some((s) => !prompt.includes(s)) || forbidden.some((s) => prompt.includes(s))) {
     return new Response("검증용 근거 또는 마스킹 불일치", { status: 422 });
   }
-  const text = renewal
+  return renewal
     ? "{{NAME}}님, 스쿼트가 20kg에서 30kg으로 늘었어요. 다음 단계도 함께해요."
     : "{{NAME}}님, 지난 수업의 스쿼트 자세를 함께 확인해요.";
-  return Response.json({ candidates: [{ content: { parts: [{ text }] } }] });
-};
+});

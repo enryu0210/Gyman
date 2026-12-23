@@ -213,7 +213,7 @@ SELECT id, name, user_id, invite_code FROM member_profiles WHERE invite_code = '
 - **의심 지점**
   - `consent_required` → 0.2 SQL 미실행
   - `Failed to fetch` → 함수 미배포
-  - 본문에 추론 과정이 섞여 나옴 → `thinkingBudget=0` 파싱 문제
+  - 본문에 추론 과정이 섞이면 [공통 호출 모듈](gemini_helium.md)의 `includeThoughts` 설정과 `thought` 제외 처리를 확인한다.
 
 ### 3.4 AI-B 메시지 초안 (§8: AI-B end-to-end)
 
