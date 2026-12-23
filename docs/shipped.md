@@ -4,7 +4,7 @@
 > **왜 그렇게 됐는지(과정·대안 비교)는 여기 없다** — git 이력과 각 원본 설계 문서에 있다(§5).
 > 앞으로 할 일은 여기 없다 → `docs/develop_plan.md`.
 >
-> 최종 갱신: 2026-12-17 ([체형 설명과 AI 메모](member_condition_notes.md))
+> 2026-12-23에 [AI 재등록 멘트와 코칭 가이드](ai_guidance_web_check.md)를 반영했다.
 
 ---
 
@@ -18,7 +18,7 @@
 | PT 계약 + 잔여 횟수 | `features/trainer/contract/` |
 | 수업 기록 (1분 입력·이전기록 복사·즐겨찾기 종목) | `features/trainer/session_log/` |
 | 예약 승인/거절·노쇼·취소, 시간 변경 시 겹침 방지, 요일별 근무·휴게 시간과 날짜별 휴무 설정 | `features/trainer/booking/` |
-| 재등록 알림 (in-app) | `features/trainer/renewal/` |
+| 재등록 알림과 [AI 재등록 멘트](ai_guidance_web_check.md) — 검수한 최종 문구와 승인·발송을 한 번에 저장 | `features/trainer/renewal/`, `features/trainer/ai_review/` |
 | AI 검수 허브 (초안→승인→발송 게이트) | `features/trainer/ai_review/` |
 | [전날 안내](pre_session_notices.md) — 중복 생성·발송 방지, 인계 시 새 담당자 초안 재생성, 오래된 일괄 발송 차단 | `features/trainer/ai_review/`, `0050` |
 | **AI 코칭 가이드 초안** — 회원 상세 버튼 → 자세 포인트+추천 운동 초안 → 검수 큐 | `features/trainer/ai_review/ai_message_card.dart` |
@@ -58,8 +58,8 @@
 
 ## 2. 백엔드 자산
 
-- **마이그레이션 `0001~0051`** — 개발 DB 적용 완료(0043~0045는 2026-12-15, 0046~0051은 2026-12-17). 목록·역할은 `src/supabase/migrations/README.md`(정본).
-- **Edge Function 6종** — `generate-message-draft` / `generate-memo-draft` / `generate-renewal-pitch` / `generate-coaching-draft` / `delete-account` / `health`. 전부 배포·시크릿 설정 완료(`generate-coaching-draft`: 2026-10-05).
+- 개발 DB에 `0064`까지 적용했다. `0052~0063`은 `design/app-redesign` 브랜치에 있다. [마이그레이션 목록](../src/supabase/migrations/README.md)
+- **Edge Function 6종** — `generate-message-draft` / `generate-memo-draft` / `generate-renewal-pitch` / `generate-coaching-draft` / `delete-account` / `health`. 2026-12-23에 `generate-renewal-pitch` 버전 3과 `generate-coaching-draft` 버전 2를 배포했다.
 - **Storage 버킷 3종** (전부 비공개 + 단기 서명 URL):
   | 버킷 | 용도 | object key 첫 세그먼트(=권한 키) |
   |---|---|---|
@@ -112,7 +112,8 @@
 - **AI 전송 허용 판정은 `ai_consent_effective` 하나만 본다** — `ai_consent`(트레이너 기록) AND NOT `ai_consent_member_optout`(회원 거부). 두 값을 읽는 쪽마다 `AND` 를 직접 쓰면 언젠가 한 군데가 빠지고, **그 한 군데가 "동의 없이 전송"이 된다.**
 - **회원 거부는 트레이너가 못 뒤집는다** — RLS 는 행 단위라 컬럼을 못 막고, 회원·트레이너가 같은 `authenticated` role 이라 컬럼 GRANT 도 못 쓴다 → `BEFORE UPDATE` 트리거로 강제.
 - **신규 회원 등록에는 동의 확인이 필수다** — 앱 미가입 회원은 약관을 볼 수도, `user_consents` 에 행이 생길 수도 없어(PK 가 `auth.users.id`) 트레이너의 확인이 유일한 동의 근거다. `BEFORE INSERT` 트리거가 UI 우회까지 막는다. `0041` 이전 회원은 확인 전까지 NULL 허용 — 수정 화면에서 뒤늦게 채울 수 있다.
-- **민감정보(건강정보) 동의는 별도 항목이고 선택이다.** 필수로 만들면 "선택"이라 써놓고 강제하는 셈. **미동의 시 자동 제한은 AI 코칭 가이드 하나뿐이다** — 체형 제약(`member_conditions`)을 LLM 에 보내지 않고, 조회조차 하지 않는다. 판정은 `member_sensitive_consent()`(0042) 하나만 본다 — `user_consents` RLS 가 본인 전용이라 트레이너 JWT 로는 직접 못 읽는다. 확인 실패는 미동의로 친다(fail closed). 그 밖의 기능 제한은 없고 문안도 그렇게 쓰지 않았다(`legal_docs_gap_check.md` F-1).
+- **민감정보 동의는 선택이다.** AI 재등록 멘트의 인바디와 코칭 가이드의 체형 특이사항은 `member_sensitive_consent()`로 동의가 확인된 경우에만 조회한다. 미동의 또는 확인 실패 시 허용된 일반 근거만 사용한다.
+- **회원에게 발송한 안내**는 최종 문구만 공개한다. 로그인 역할은 AI 원본과 프롬프트를 직접 읽을 수 없다. [검증 결과](ai_guidance_web_check.md)
 - 동의 시각은 **UTC 로 기록한다** — 수업 시각의 "벽시계 그대로" 컨벤션을 여기 적용하면 KST 기준 9시간 미래로 적재돼 트리거의 미래시각 검사에 걸린다.
 - **문안이 주장하는 것과 코드가 하는 것을 어긋나게 두지 말 것.** 대조 결과는 `legal_docs_gap_check.md` — 문안을 고치면 그 문서도 같이 갱신한다.
 
