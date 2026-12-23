@@ -50,6 +50,8 @@ class _AiUsageScreenState extends ConsumerState<AiUsageScreen> {
           .read(aiUsageRepositoryProvider)
           .load(report.start);
       if (!mounted || ref.read(managementScopeProvider) != scope) return;
+      await recordCenterExport(ref, scope, 'ai_usage', current.start);
+      if (!mounted || ref.read(managementScopeProvider) != scope) return;
       final saved = await ref.read(saveReportProvider)(
         'Gyman_AI사용량_${formatKoreanDate(current.start)}_${formatKoreanDate(current.end)}.xlsx',
         aiUsageWorkbook(current),

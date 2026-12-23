@@ -78,7 +78,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       final completed = await controller.signUp(
         email: _emailCtrl.text,
         password: _passwordCtrl.text,
-        inviteCode: inviteCode, sensitiveAgreed: _agreeSensitive,
+        inviteCode: inviteCode,
+        sensitiveAgreed: _agreeSensitive,
         confirmStaff: (center) async =>
             mounted &&
             await confirmStaffInvite(
@@ -105,7 +106,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           const SnackBar(
-            content: Text('이메일 인증이 필요하면 같은 브라우저에서 메일의 링크를 열고 초대 코드를 다시 입력해 주세요.'),
+            content: Text(
+              '이메일 인증이 필요하면 같은 브라우저에서 메일의 링크를 열고 초대 코드를 다시 입력해 주세요.',
+            ),
           ),
         );
     }
@@ -164,23 +167,39 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _Header(),
-                  if (Env.webBeta) ...[
+                  if (Env.embeddedConfig) ...[
                     const SizedBox(height: 16),
-                    const Text('개발용 웹 베타 · 테스트 계정으로만 이용해 주세요. 실제 회원 정보와 사진은 입력하지 마세요.', textAlign: TextAlign.center),
+                    const Text(
+                      Env.centerWeb
+                          ? '센터 전용 시험 · 가상 자료와 테스트 계정만 이용해 주세요.'
+                          : '개발용 웹 베타 · 테스트 계정으로만 이용해 주세요. 실제 회원 정보와 사진은 입력하지 마세요.',
+                      textAlign: TextAlign.center,
+                    ),
                     TextButton(
                       onPressed: () async {
                         try {
-                          if (await launchUrl(Uri.base.resolve('support.html'), webOnlyWindowName: '_blank')) return;
+                          if (await launchUrl(
+                            Uri.base.resolve('support.html'),
+                            webOnlyWindowName: '_blank',
+                          )) {
+                            return;
+                          }
                         } catch (_) {
                           // 브라우저가 새 창을 차단해도 앱 안에서 문의 방법을 안내한다.
                         }
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('새 창을 열 수 없습니다. 설정의 문의하기를 이용해 주세요.')),
+                            const SnackBar(
+                              content: Text(
+                                '새 창을 열 수 없습니다. 설정의 문의하기를 이용해 주세요.',
+                              ),
+                            ),
                           );
                         }
                       },
-                      child: const Text('웹 베타 이용 안내와 문의'),
+                      child: const Text(
+                        Env.centerWeb ? '센터 이용 안내와 문의' : '웹 베타 이용 안내와 문의',
+                      ),
                     ),
                   ],
                   const SizedBox(height: 24),

@@ -9,6 +9,7 @@ library;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/config/env.dart';
 import '../../../domain/models/member.dart';
 
 /// 회원 추가 시 사용하는 입력 객체.
@@ -149,8 +150,9 @@ class MemberRepository {
       aiConsentMemberOptout: row['ai_consent_member_optout'] as bool? ?? false,
       // 0041. NULL = 확인 기록 없음(0041 이전 등록 회원). 키가 없어도 같은 의미라
       // 별도 분기 없이 null 로 떨어뜨린다.
-      offlineConsentConfirmedAt:
-          _parseDate(row['offline_consent_confirmed_at']),
+      offlineConsentConfirmedAt: _parseDate(
+        row['offline_consent_confirmed_at'],
+      ),
       createdAt: DateTime.parse(row['created_at'] as String),
       deletedAt: _parseDate(row['deleted_at']),
     );
@@ -165,10 +167,10 @@ class MemberRepository {
   ///
   /// 계약 전에는 최초 등록자가 담당한다. 인수인계 후에는 새 담당자로 교체된다.
   Future<List<Member>> listForCurrentTrainer() async {
-    final rows = await _client
-        .from('v_trainer_members')
-        .select()
-        .order('name');
+    // 운영용 조회는 행 권한으로 반환할 회원과 열람 이력을 같은 트랜잭션으로 처리한다.
+    final rows = Env.centerWeb
+        ? await _client.rpc('center_member_cards')
+        : await _client.from('v_trainer_members').select().order('name');
     return (rows as List)
         .cast<Map<String, dynamic>>()
         .map(_fromRow)
@@ -204,8 +206,9 @@ class MemberRepository {
           //   여기 적용하면 안 된다. offset 없는 naive 문자열을 보내면 PG 가 UTC 로
           //   읽어 KST 기준 +9시간 미래가 되고, 트리거의 미래시각 검사에 걸린다.
           if (input.offlineConsentConfirmed)
-            'offline_consent_confirmed_at':
-                DateTime.now().toUtc().toIso8601String(),
+            'offline_consent_confirmed_at': DateTime.now()
+                .toUtc()
+                .toIso8601String(),
           // user_id / created_by_trainer_id / offline_consent_confirmed_by 는
           // DB default가 채움(마지막 것은 DEFAULT auth.uid())
         })
@@ -220,6 +223,16 @@ class MemberRepository {
   /// RLS 가 차단해서 안 보이는 경우와 실제로 없는 경우 모두 null 반환 — 호출 측에서
   /// "회원을 찾을 수 없습니다" 안내. PostgrestException은 그대로 위로 던진다.
   Future<Member?> findById(String memberId) async {
+    if (Env.centerWeb) {
+      // 쓰기 RPC는 조회할 수 있는 행이 없을 때 단일 행 변환이 실패하므로 목록으로 받는다.
+      final rows = await _client.rpc<List<dynamic>>(
+        'center_member_cards',
+        params: {'p_member': memberId},
+      );
+      return rows.isEmpty
+          ? null
+          : _fromRow(rows.single as Map<String, dynamic>);
+    }
     final row = await _client
         .from('v_trainer_members')
         .select()
@@ -233,10 +246,7 @@ class MemberRepository {
   ///
   /// user_id / created_by_trainer_id / center_id 등은 본 메서드에서 건드리지 않음.
   /// (매핑은 초대 코드 연결 RPC, 담당 변경은 인수인계 RPC에서 처리한다.)
-  Future<Member> updateMember(
-    String memberId,
-    UpdateMemberInput input,
-  ) async {
+  Future<Member> updateMember(String memberId, UpdateMemberInput input) async {
     final row = await _client
         .from(_table)
         .update({
@@ -254,8 +264,9 @@ class MemberRepository {
           // 0041 이전 등록 회원의 소급 확인. 이미 값이 있으면 화면이 이 옵션을
           // 아예 안 보여주므로 덮어쓸 일이 없다. (.toUtc() 이유는 addMember 참조)
           if (input.confirmOfflineConsent)
-            'offline_consent_confirmed_at':
-                DateTime.now().toUtc().toIso8601String(),
+            'offline_consent_confirmed_at': DateTime.now()
+                .toUtc()
+                .toIso8601String(),
         })
         .eq('id', memberId)
         .select()

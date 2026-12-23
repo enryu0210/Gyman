@@ -22,7 +22,10 @@ class _LocalStorage implements GotrueAsyncStorage {
 
 const _auth = 'http://127.0.0.1:28399';
 const _inbox = 'http://127.0.0.1:58324/api/v1';
-const _return = 'http://127.0.0.1:58300/Gyman/';
+// 센터 구성은 도메인 루트로, 이전 웹 베타는 저장소 경로로 돌아온다.
+const _return = bool.fromEnvironment('GYMAN_CENTER_WEB')
+    ? 'http://127.0.0.1:58300/'
+    : 'http://127.0.0.1:58300/Gyman/';
 
 Future<Map<String, dynamic>> _json(HttpClient http, String url) async {
   final request = await http.getUrl(Uri.parse(url));

@@ -26,7 +26,7 @@ import { geminiModel, noticeKind } from "../_shared/gemini.ts";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
+    "authorization, x-client-info, apikey, content-type, x-gyman-client",
 };
 
 const MODEL = geminiModel(Deno.env.get("LLM_MODEL"));
@@ -66,7 +66,11 @@ Deno.serve(async (req: Request) => {
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_ANON_KEY")!,
-    { global: { headers: { Authorization: authHeader } } },
+    // 운영 서버의 문서 확인과 구버전 차단을 사용자 요청에도 그대로 적용한다.
+    { global: { headers: {
+      Authorization: authHeader,
+      "x-gyman-client": req.headers.get("x-gyman-client") ?? "",
+    } } },
   );
 
   const { data: userData } = await supabase.auth.getUser();

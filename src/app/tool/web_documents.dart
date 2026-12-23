@@ -7,6 +7,9 @@ import 'package:gyman/features/legal/legal_content.dart';
 // 화면과 공개 페이지가 같은 본문과 버전을 읽어야 재동의의 근거가 일치한다.
 String escape(String value) => const HtmlEscape().convert(value);
 
+const _center = bool.fromEnvironment('GYMAN_CENTER_WEB');
+const _label = _center ? '센터 전용 시험' : '개발용 웹 베타';
+
 String page(String title, String body) =>
     '''<!doctype html>
 <html lang="ko">
@@ -22,7 +25,7 @@ String page(String title, String body) =>
 <body>
 <header><nav aria-label="주 메뉴"><a class="logo" href="./">GYMAN</a><a href="support.html">이용 안내</a>
 <a href="terms.html">이용약관</a><a href="privacy.html">개인정보 처리방침</a></nav></header>
-<main><small>개발용 웹 베타</small><h1>${escape(title)}</h1>$body
+<main><small>$_label</small><h1>${escape(title)}</h1>$body
 <footer><a class="button" href="./">앱으로 돌아가기</a></footer></main>
 </body></html>''';
 

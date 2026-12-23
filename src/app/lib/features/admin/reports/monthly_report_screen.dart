@@ -91,6 +91,8 @@ class _MonthlyReportState extends ConsumerState<MonthlyReportScreen> {
         _notice('리포트가 변경됐습니다. 새 내용을 확인한 뒤 다시 저장해 주세요.');
         return;
       }
+      await recordCenterExport(ref, scope!, 'monthly', report.month);
+      if (!mounted || ref.read(managementScopeProvider) != scope) return;
       final saved = await ref.read(saveReportProvider)(
         reportFilename(report.month),
         buildReportWorkbook(report),

@@ -1,0 +1,107 @@
+# 새 임시 프로젝트를 만들고, 이번 실행에서 시작한 격리 서비스만 종료한다.
+[CmdletBinding()]
+param([string]$SupabaseCommand = 'supabase')
+$ErrorActionPreference = 'Stop'
+$root = git rev-parse --show-toplevel
+if ($LASTEXITCODE -ne 0) { throw '저장소 확인 실패' }
+$cli = (Get-Command $SupabaseCommand -CommandType Application | Select-Object -First 1).Source
+if (!$cli) { throw 'Supabase CLI를 확인하세요.' }
+$utf8 = [Text.UTF8Encoding]::new($false)
+$OutputEncoding = $utf8
+[Console]::OutputEncoding = $utf8
+$db = 'supabase_db_gyman-webcheck'
+foreach ($resource in 'container','volume','network') {
+  $existing = if ($resource -eq 'container') {
+    docker ps -a --format '{{.Names}}'
+  } else {
+    docker $resource ls --format '{{.Name}}'
+  }
+  if ($LASTEXITCODE -ne 0 -or $existing -match 'gyman-webcheck') {
+    throw 'Docker 실행 상태와 기존 gyman-webcheck 자원을 먼저 확인하세요.'
+  }
+}
+node -e "require('playwright-core')"
+if ($LASTEXITCODE -ne 0) { throw 'NODE_PATH의 playwright-core를 확인하세요.' }
+& "$PSScriptRoot/check_config.ps1"
+$local = & "$PSScriptRoot/new_rehearsal.ps1"
+$compose = @('compose','-p',('gyman-' + [guid]::NewGuid().ToString('N')),'-f',"$PSScriptRoot/compose.yaml")
+$previous = @{}
+foreach ($name in 'GYMAN_WEB_ROOT','GYMAN_CENTER_URL','GYMAN_CENTER_PUBLIC_KEY','LOCAL_ANON_KEY') {
+  $previous[$name] = [Environment]::GetEnvironmentVariable($name,'Process')
+}
+
+function Invoke-GymanRehearsalSql([string]$Sql) {
+  $Sql | docker exec -i -e PGOPTIONS='-c client_min_messages=warning' $db psql -Xq -U postgres -v ON_ERROR_STOP=1 | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw '격리 DB 설치 또는 검사 실패' }
+}
+
+function Test-GymanBrowserIntegration {
+  # 저장소에 기기별 환경 파일이나 브라우저용 엔진을 남기지 않는다.
+  $app = Join-Path $local 'checks/app'
+  New-Item -ItemType Directory $app -Force | Out-Null
+  foreach ($item in 'pubspec.yaml','pubspec.lock','lib','test','web','tool','assets','analysis_options.yaml') {
+    Copy-Item -LiteralPath "$root/src/app/$item" -Destination "$app/" -Recurse
+  }
+  [IO.File]::WriteAllText("$app/.env",'')
+  $bin = Split-Path -Parent (Get-Command flutter).Source
+  Copy-Item -LiteralPath "$bin/cache/flutter_web_sdk/canvaskit" -Destination "$app/test/" -Recurse
+  Push-Location $app
+  try {
+    flutter pub get --enforce-lockfile | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Flutter 의존성 준비 실패' }
+    & "$root/src/app/tool/web_supabase_check.ps1" -CenterMode -LocalProject $local -SupabaseCommand $cli
+    & ./tool/center_mail_check.ps1
+  } finally { Pop-Location }
+}
+
+$webStarted = $false
+Push-Location $root
+try {
+  Write-Output '격리 서비스 시작'
+  # 상태 출력에는 관리 키가 포함되므로 화면과 로그 파일로 보내지 않는다.
+  & $cli start --workdir $local --exclude studio,postgres-meta,imgproxy,logflare,vector,supavisor *> $null
+  if ($LASTEXITCODE -ne 0) { throw '격리 서버를 시작하지 못했습니다. 포트와 Docker 상태를 확인하세요.' }
+  $state = & $cli status --workdir $local -o json 2>$null | ConvertFrom-Json
+  $owner = docker inspect --format '{{index .Config.Labels "com.supabase.cli.workdir"}}' $db
+  if ($owner -ne $local -or $state.API_URL -ne 'http://127.0.0.1:58321' -or !$state.ANON_KEY) {
+    throw '이번에 생성한 격리 프로젝트가 아닙니다.'
+  }
+  Invoke-GymanRehearsalSql ((& "$PSScriptRoot/prepare_database.ps1") -join [Environment]::NewLine)
+  Invoke-GymanRehearsalSql ([IO.File]::ReadAllText("$root/src/supabase/operations/center_access_check.sql"))
+  Write-Output '빈 서버 설치와 업무 권한 검사 통과'
+  $env:GYMAN_CENTER_URL = $state.API_URL
+  $env:GYMAN_CENTER_PUBLIC_KEY = $state.ANON_KEY
+  $env:LOCAL_ANON_KEY = $state.ANON_KEY
+  $build = & "$root/src/app/tool/build_web_beta.ps1" -Target Rehearsal | Select-Object -Last 1
+  if ($build -notlike '센터 웹 출력 *') { throw '격리 빌드 출력 확인 실패' }
+  $env:GYMAN_WEB_ROOT = $build -replace '^센터 웹 출력 ',''
+  $webStarted = $true
+  docker @compose up -d --wait
+  if ($LASTEXITCODE -ne 0) { throw '격리 웹 시작 실패' }
+  Test-GymanBrowserIntegration
+  node src/app/tool/pilot_browser_check.cjs http://127.0.0.1:58300/
+  if ($LASTEXITCODE -ne 0) { throw '측정표 검증 실패' }
+  node src/app/tool/center_rehearsal.cjs
+  if ($LASTEXITCODE -ne 0) { throw '가상 회원 검증 실패' }
+  & "$PSScriptRoot/check_restore.ps1" -LocalProject $local -SupabaseCommand $cli
+  Invoke-GymanRehearsalSql ([IO.File]::ReadAllText("$root/src/supabase/operations/center_review.sql"))
+} finally {
+  $clean = $true
+  if ($webStarted) {
+    docker @compose down
+    if ($LASTEXITCODE -ne 0) { $clean = $false }
+  }
+  foreach ($name in $previous.Keys) {
+    [Environment]::SetEnvironmentVariable($name,$previous[$name],'Process')
+  }
+  # 실행 중 실패해도 이전 실행이나 다른 작업자가 만든 DB에는 손대지 않는다.
+  $owner = docker inspect --format '{{index .Config.Labels "com.supabase.cli.workdir"}}' $db 2>$null
+  if ($owner -eq $local) {
+    & $cli stop --workdir $local --project-id gyman-webcheck --no-backup *> $null
+    if ($LASTEXITCODE -ne 0) { $clean = $false }
+  } else { $clean = $false }
+  Pop-Location
+  if (!$clean) { Write-Warning "격리 서비스 종료 상태를 확인하세요. 임시 프로젝트 $local" }
+}
+if (!$clean) { throw '격리 서비스 정리 확인 필요' }
+Write-Output '센터 리허설 통과 및 격리 서버 정리 완료'

@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gyman/core/config/app_info.dart';
+import 'package:gyman/core/config/env.dart';
+import 'package:gyman/features/legal/required_documents.dart';
 import 'package:gyman/core/supabase/supabase_client.dart';
 import 'package:gyman/domain/booking_hours.dart';
 import 'package:gyman/domain/models/enums.dart';
@@ -53,10 +55,11 @@ class _SessionStorage implements GotrueAsyncStorage {
   }
 }
 
-SupabaseClient _client() {
+SupabaseClient _client({bool legacy = false}) {
   final client = SupabaseClient(
     'http://gyman${++_clientNumber}.localhost:58321',
     _anon,
+    headers: Env.centerWeb && !legacy ? Env.centerHeaders : const {},
     authOptions: AuthClientOptions(pkceAsyncStorage: _SessionStorage()),
   );
   addTearDown(client.dispose);
@@ -108,7 +111,31 @@ Future<SupabaseClient> _login(String role) async {
     email: _email(role),
     password: _password,
   );
+  if (Env.centerWeb) {
+    final account = client.auth.currentUser!.id;
+    final docs = RequiredDocuments(client);
+    if (!await docs.current(account)) {
+      await _expectDenied(client, 'PT403');
+      await docs.accept(account);
+    }
+    if (role == 'operator') {
+      // 같은 계정으로도 구버전은 재동의 후의 권한을 그대로 사용할 수 없다.
+      final old = _client(legacy: true);
+      await old.auth.signInWithPassword(
+        email: _email(role),
+        password: _password,
+      );
+      await _expectDenied(old, 'PT426');
+    }
+  }
   return client;
+}
+
+Future<void> _expectDenied(SupabaseClient client, String code) async {
+  await expectLater(
+    client.from('member_profiles').select('id'),
+    throwsA(isA<PostgrestException>().having((e) => e.code, '차단 사유', code)),
+  );
 }
 
 Future<SupabaseClient> _join(
@@ -349,11 +376,12 @@ Future<void> _checkDeletion(
   final fresh = _client();
   await fresh.auth.signUp(email: _email('one'), password: _password);
   expect(fresh.auth.currentUser!.id, isNot(uid));
-  expect(await RoleRepository(fresh).claimMemberProfile(invite), isNull);
-  expect(await fresh.from('pt_contracts').select(), isEmpty);
+  if (Env.centerWeb) await _expectDenied(fresh, 'PT403');
   expect(await fresh.from('user_consents').select(), isEmpty);
   // 소셜 로그인 이후처럼 선택 동의를 전달하지 않는 경우의 실제 DB 기본값을 검사한다.
   await SettingsRepository(fresh).recordConsent();
+  expect(await RoleRepository(fresh).claimMemberProfile(invite), isNull);
+  expect(await fresh.from('pt_contracts').select(), isEmpty);
   final consent = await fresh.from('user_consents').select().single();
   expect(consent['sensitive_version'], isNull);
   expect(consent['sensitive_agreed_at'], isNull);
@@ -388,6 +416,20 @@ void main() {
       );
       final old = (await members.listForCurrentTrainer()).single;
       expect(old.offlineConsentConfirmedAt, isNull);
+      if (Env.centerWeb) {
+        expect((await members.findById(old.id))?.id, old.id);
+        expect(await MemberRepository(other).findById(old.id), isNull);
+        final report = {
+          'p_center': old.centerId,
+          'p_start': '2026-12-01',
+          'p_report': 'monthly',
+        };
+        await coach.rpc('record_center_export', params: report);
+        await expectLater(
+          other.rpc('record_center_export', params: report),
+          throwsA(isA<PostgrestException>()),
+        );
+      }
       final confirmed = await members.updateMember(
         old.id,
         UpdateMemberInput(
@@ -457,7 +499,12 @@ void main() {
         other: second,
         memberId: profiles.first.id,
       );
-      final attachment = await checkAttachments(coach,first,second,profiles.first.id);
+      final attachment = await checkAttachments(
+        coach,
+        first,
+        second,
+        profiles.first.id,
+      );
       await checkHandover(
         coach: coach,
         successor: await _login('successor'),
@@ -484,7 +531,10 @@ void main() {
         profiles.first.inviteCode!,
       );
       // 트레이너 본인 권한으로도 탈퇴한 회원에게 보냈던 사진이 사라졌는지 확인한다.
-      await expectLater(coach.storage.from('chat-images').download(attachment),throwsA(isA<StorageException>()));
+      await expectLater(
+        coach.storage.from('chat-images').download(attachment),
+        throwsA(isA<StorageException>()),
+      );
       final operator = await _login('operator');
       await expectLater(
         operator.rpc('center_ai_usage'),

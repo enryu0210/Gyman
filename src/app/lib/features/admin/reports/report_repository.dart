@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/config/env.dart';
 import '../../../core/supabase/supabase_client.dart';
 import '../../../core/util/date_format_ko.dart';
 import '../../auth/auth_providers.dart';
@@ -55,6 +56,26 @@ class ReportRepository {
 }
 
 typedef SaveReport = Future<bool> Function(String name, Uint8List bytes);
+
+// 브라우저 저장창은 사용자가 취소할 수 있어 내보내기 시작과 완료를 구분한다.
+Future<void> recordCenterExport(
+  WidgetRef ref,
+  ManagementScope scope,
+  String report,
+  DateTime start,
+) async {
+  if (!Env.centerWeb) return;
+  await ref
+      .read(supabaseClientProvider)
+      .rpc(
+        'record_center_export',
+        params: {
+          'p_center': scope.centerId,
+          'p_report': report,
+          'p_start': formatKoreanDate(start),
+        },
+      );
+}
 
 // 플랫폼 저장창만 분리해 테스트에서는 실제 파일을 기기에 남기지 않고 내용을 확인한다.
 final saveReportProvider = Provider<SaveReport>(

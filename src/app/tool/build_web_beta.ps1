@@ -1,16 +1,39 @@
 # 배포할 폴더는 매번 새로 만든다. 개발용 설정이나 직전 빌드 파일의 혼입을 막는다.
 [CmdletBinding()]
-param([string]$BaseHref = '/Gyman/')
+param(
+  [string]$BaseHref = '/Gyman/',
+  [ValidateSet('Beta','Rehearsal','Center')][string]$Target = 'Beta'
+)
 $ErrorActionPreference = 'Stop'
 if ($BaseHref -notmatch '^/(?:[A-Za-z0-9_-]+/)*$') { throw '기본 경로는 /로 시작하고 끝나야 합니다.' }
 $root = git rev-parse --show-toplevel
 if ($LASTEXITCODE -ne 0) { throw '저장소 위치 확인 실패' }
 $app = Join-Path $root 'src/app'
-$settings = ConvertFrom-StringData -StringData ((Get-Content -LiteralPath "$app/.env" |
-  Where-Object { $_ -match '^(SUPABASE_URL|SUPABASE_ANON_KEY)=' }) -join "`n")
-$url = $settings.SUPABASE_URL.TrimEnd('/')
-$key = $settings.SUPABASE_ANON_KEY
-if ($url -notmatch '^https://[a-z0-9]+\.supabase\.co$') { throw '웹 베타 프로젝트 주소를 확인하세요.' }
+$isCenter = $Target -ne 'Beta'
+if ($isCenter) {
+  # 센터용 웹은 별도 루트에만 배포한다. 설정 누락 시 개발 서버로 연결하지 않는다.
+  $BaseHref = '/'
+  $url = $env:GYMAN_CENTER_URL
+  $key = $env:GYMAN_CENTER_PUBLIC_KEY
+  if (!$url -or !$key) { throw '센터 웹 주소와 공개용 키가 필요합니다.' }
+  if ($Target -eq 'Center') {
+    if ($env:GYMAN_DEV_URL -cnotmatch '^https://[a-z0-9]+\.supabase\.co$' -or $env:GYMAN_DEV_URL -eq $url) {
+      throw '개발 서버와 분리된 프로젝트를 지정하세요.'
+    }
+    if (Test-Path -LiteralPath "$app/.env") {
+      $dev = Get-Content -LiteralPath "$app/.env" | Where-Object { $_ -match '^SUPABASE_URL=' }
+      if ($dev -and ($dev -split '=',2)[1].TrimEnd('/') -eq $url) { throw '개발 서버로 센터 웹을 빌드할 수 없습니다.' }
+    }
+  }
+} else {
+  $settings = ConvertFrom-StringData -StringData ((Get-Content -LiteralPath "$app/.env" |
+    Where-Object { $_ -match '^(SUPABASE_URL|SUPABASE_ANON_KEY)=' }) -join "`n")
+  $url = $settings.SUPABASE_URL.TrimEnd('/')
+  $key = $settings.SUPABASE_ANON_KEY
+}
+if ($Target -eq 'Rehearsal') {
+  if ($url -cne 'http://127.0.0.1:58321') { throw '격리 서버 주소만 허용합니다.' }
+} elseif ($url -cnotmatch '^https://[a-z0-9]+\.supabase\.co$') { throw '프로젝트 주소를 확인하세요.' }
 # 공개용 키만 정적 웹 앱에 포함한다. 기존 JWT 키는 실제 역할과 프로젝트도 검사한다.
 if ($key -notmatch '^sb_publishable_[A-Za-z0-9_-]+$') {
   $parts = $key.Split('.')
@@ -18,7 +41,7 @@ if ($key -notmatch '^sb_publishable_[A-Za-z0-9_-]+$') {
   $payload = $parts[1].Replace('-', '+').Replace('_', '/')
   $payload += '=' * ((4 - $payload.Length % 4) % 4)
   $claims = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($payload)) | ConvertFrom-Json
-  if ($claims.role -ne 'anon' -or $url -ne "https://$($claims.ref).supabase.co") { throw '프로젝트의 익명 키만 허용됩니다.' }
+  if ($claims.role -ne 'anon' -or ($Target -ne 'Rehearsal' -and $url -ne "https://$($claims.ref).supabase.co")) { throw '프로젝트의 익명 키만 허용됩니다.' }
 }
 $stage = Join-Path ([IO.Path]::GetTempPath()) ('gyman-web-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path "$stage/tool" -Force | Out-Null
@@ -31,10 +54,17 @@ Push-Location $stage
 try {
   flutter pub get --enforce-lockfile
   if ($LASTEXITCODE -ne 0) { throw '잠금 파일과 의존성을 확인하세요.' }
+  $profile = if ($isCenter) { 'GYMAN_CENTER_WEB=true' } else { 'GYMAN_WEB_BETA=true' }
+  if ($isCenter) {
+    foreach ($path in 'web/index.html','web/manifest.json') {
+      $file = Join-Path $stage $path
+      [IO.File]::WriteAllText($file,[IO.File]::ReadAllText($file).Replace('웹 베타','센터 전용 시험'))
+    }
+  }
   flutter build web --release --no-pub --no-web-resources-cdn --base-href $BaseHref `
-    --dart-define=GYMAN_WEB_BETA=true "--dart-define=SUPABASE_URL=$url" "--dart-define=SUPABASE_ANON_KEY=$key"
+    "--dart-define=$profile" "--dart-define=SUPABASE_URL=$url" "--dart-define=SUPABASE_ANON_KEY=$key"
   if ($LASTEXITCODE -ne 0) { throw '웹 빌드 실패' }
-  dart run tool/web_documents.dart
+  dart run "-D$profile" tool/web_documents.dart
   if ($LASTEXITCODE -ne 0) { throw '공개 문서 생성 실패' }
   if (Test-Path -LiteralPath 'build/web/assets/.env') {
     if ((Get-Item -LiteralPath 'build/web/assets/.env' -Force).Length -ne 0) { throw '설정 파일 혼입' }
@@ -44,7 +74,15 @@ try {
   if (!$bundle.Contains($url) -or !$bundle.Contains($key) -or $bundle -match 'sb_secret_|sbp_[a-f0-9]{40}') {
     throw '빌드 설정 검증 실패'
   }
-  Write-Output "웹 베타 출력 $stage/build/web"
+  if ($isCenter) {
+    $privacy = [IO.File]::ReadAllText("$stage/build/web/privacy.html")
+    if (!$privacy.Contains('2026-12-23.center.1') -or $privacy.Contains('GitHub Pages')) {
+      throw '센터용 문서와 앱의 환경이 일치하지 않습니다.'
+    }
+    Write-Output "센터 웹 출력 $stage/build/web"
+  } else {
+    Write-Output "웹 베타 출력 $stage/build/web"
+  }
 } finally {
   Pop-Location
 }

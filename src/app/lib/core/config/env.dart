@@ -12,6 +12,10 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 class Env {
   // 배포 사본에는 두 공개 설정만 포함한다. 개발용 파일 자체는 웹에 올리지 않는다.
   static const webBeta = bool.fromEnvironment('GYMAN_WEB_BETA');
+  // 운영 패키지는 개발용 환경 파일에 의존하지 않는다. 서버도 같은 통신 규격을 확인한다.
+  static const centerWeb = bool.fromEnvironment('GYMAN_CENTER_WEB');
+  static const embeddedConfig = webBeta || centerWeb;
+  static const centerHeaders = {'x-gyman-client': 'center-1'};
   static const _webUrl = String.fromEnvironment('SUPABASE_URL');
   static const _webKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 
@@ -29,12 +33,14 @@ class Env {
   }
 
   /// Supabase 프로젝트 URL. 미설정 시 빈 문자열.
-  static String get supabaseUrl => webBeta ? _webUrl : _read('SUPABASE_URL');
+  static String get supabaseUrl =>
+      embeddedConfig ? _webUrl : _read('SUPABASE_URL');
 
   /// Supabase 익명 키 (anon key). 미설정 시 빈 문자열.
   /// 익명 키는 클라이언트 노출이 전제이므로 공개돼도 무방하지만, RLS 정책이
   /// 모든 보안의 핵심 — RLS 없이 service_role 키를 클라이언트에 두면 절대 안 됨.
-  static String get supabaseAnonKey => webBeta ? _webKey : _read('SUPABASE_ANON_KEY');
+  static String get supabaseAnonKey =>
+      embeddedConfig ? _webKey : _read('SUPABASE_ANON_KEY');
 
   /// Supabase 키가 모두 설정되어 있는지 여부.
   /// 미설정 시에는 앱이 Supabase 없이 UI 골격만 동작하도록 main.dart에서 분기.

@@ -28,7 +28,11 @@ class _DocumentsState extends ConsumerState<RequiredDocumentsScreen> {
       } else {
         await ref.read(documentsRepositoryProvider).accept(widget.userId);
         // 응답만 믿고 홈으로 이동하지 않고 서버에 저장된 두 버전을 확인한다.
-        if (mounted) ref.invalidate(requiredDocumentsProvider);
+        if (mounted) {
+          // 동의 전에 서버가 막았던 역할 조회를 새로 수행해야 초대 화면에 잘못 머물지 않는다.
+          ref.invalidate(currentRoleInfoProvider);
+          ref.invalidate(requiredDocumentsProvider);
+        }
       }
     } catch (_) {
       if (mounted) {

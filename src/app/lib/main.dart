@@ -19,7 +19,7 @@ import 'core/theme/app_theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  if (!Env.webBeta) await dotenv.load(fileName: '.env');
+  if (!Env.embeddedConfig) await dotenv.load(fileName: '.env');
 
   // 로컬 알림(타임존 DB + 플러그인) 준비 — 실패해도 앱은 정상 동작(내부 try-catch).
   // PT 시작 전 알림 스케줄에 필요. 회원이 알림을 켰을 때만 실제 예약된다.

@@ -1,6 +1,6 @@
 # Gyman — 개발 계획서 (Development Plan)
 
-> [AI 초안 응답 시간](ai_draft_speed.md)과 [한 센터 7일 파일럿](center_pilot.md)을 준비했다. 다음 단계는 현장 가상 연습과 실회원 초대 조건 확인이다.
+> [AI 초안 응답 시간](ai_draft_speed.md) 개선 후 [한 센터 7일 파일럿](center_pilot.md)의 [가상 리허설](center_rehearsal.md)을 마쳤다. [운영 전환 점검표](center_deployment.md)에서 분리 서버·인증·업무 이력의 검증 범위와 실제 초대 전 보류 항목을 확인한다.
 
 > 웹 베타를 이어서 작업할 때는 [통합 후 남은 작업과 완료 기준](remaining_work_2026-12-23.md)을 먼저 확인한다. [웹 베타 통합 결과](web_beta_integration.md)에 운영자·센터 관리·인수인계·수납·정산과 회원 보호 기능을 함께 검증한 범위를 정리했다. 아래 내용은 각 작업 당시의 기록이다.
 
