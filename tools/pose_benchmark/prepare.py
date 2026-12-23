@@ -1,5 +1,6 @@
 """공개 검증 자료를 로컬에 준비한다. 모델, 사진, 동영상은 Git에 올리지 않는다."""
 
+import argparse
 import hashlib
 import io
 import json
@@ -51,6 +52,16 @@ def fetch(name, url):
         save(name, request(url))
 
 
+def rtm_model(size, version):
+    name = f"assets/rtm-{size}.onnx"
+    if prepared(name):
+        return
+    bundle = f"rtmpose-{size}_simcc-body7_pt-body7_420e-256x192-{version}_20230504.zip"
+    with zipfile.ZipFile(io.BytesIO(request(RTM + bundle))) as archive:
+        (path,) = [p for p in archive.namelist() if p.endswith("/end2end.onnx")]
+        save(name, archive.read(path))
+
+
 def models():
     for model in ("lite", "full", "heavy"):
         task = f"pose_landmarker_{model}"
@@ -68,13 +79,7 @@ def models():
             for p in needed:
                 save(p, archive.extractfile(Path(p).name).read())
     for size, version in [("t", "026a1439"), ("s", "acd4a1ef"), ("m", "e48f03d0")]:
-        name = f"assets/rtm-{size}.onnx"
-        if prepared(name):
-            continue
-        bundle = f"rtmpose-{size}_simcc-body7_pt-body7_420e-256x192-{version}_20230504.zip"
-        with zipfile.ZipFile(io.BytesIO(request(RTM + bundle))) as archive:
-            (path,) = [p for p in archive.namelist() if p.endswith("/end2end.onnx")]
-            save(name, archive.read(path))
+        rtm_model(size, version)
 
 
 def cases(annotations):
@@ -102,8 +107,16 @@ def cases(annotations):
 
 
 def main():
-    fetch("data/truth.json", COCO + "annotations/person_keypoints_val2017.json")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--studio", action="store_true", help="스쿼트 시제품용 자료만 준비")
+    args = parser.parse_args()
     fetch("data/pose_squats.mp4", TFJS + "pose_squats.mp4")
+    # 시제품은 비교 실험용 인물 사진과 다른 모델을 내려받을 필요가 없다.
+    if args.studio:
+        rtm_model("s", "acd4a1ef")
+        print("공개 스쿼트 영상과 RTMPose-S 준비 완료")
+        return
+    fetch("data/truth.json", COCO + "annotations/person_keypoints_val2017.json")
     dataset = json.loads(Path("data/truth.json").read_text(encoding="utf-8"))
     rows = sorted(
         cases(dataset), key=lambda row: hashlib.sha256(str(row["id"]).encode()).hexdigest()

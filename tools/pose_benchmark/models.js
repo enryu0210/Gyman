@@ -1,6 +1,10 @@
 // 모델마다 좌표계가 다르므로 원래 입력 화면을 기준으로 COCO 순서의 17개 점을 반환한다.
 export function canvas(width, height) {
-  const frame = document.createElement('canvas');
+  // 웹 시제품은 화면 조작이 추론을 기다리지 않도록 같은 모델을 워커에서 실행한다.
+  const frame =
+    typeof document === 'undefined'
+      ? new OffscreenCanvas(width, height)
+      : document.createElement('canvas');
   frame.width = width;
   frame.height = height;
   return frame.getContext('2d', { willReadFrequently: true });

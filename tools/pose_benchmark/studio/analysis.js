@@ -1,0 +1,122 @@
+import { findBottoms, lowestSample } from './motion.js';
+
+// 브라우저의 메타데이터, 디코딩, 워커 중 어느 한쪽도 무한 대기하지 않는다.
+// 사용자가 영상을 바꾸면 대기 중인 이전 작업과 타이머도 같이 정리한다.
+function waitFor(target, type, signal, action) {
+  signal.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    const cleanup = () => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', abort);
+      target.removeEventListener(type, done);
+      target.removeEventListener('error', failed);
+    };
+    const fail = (error) => {
+      cleanup();
+      reject(error);
+    };
+    const abort = () => fail(signal.reason);
+    const failed = () =>
+      fail(
+        new Error(
+          target instanceof Worker
+            ? '분석을 시작할 수 없습니다. 최신 Chrome에서 다시 열어 주세요.'
+            : '이 영상을 읽을 수 없습니다. 재생 가능한 MP4 또는 WebM 파일을 선택해 주세요.',
+        ),
+      );
+    const done = (event) => {
+      cleanup();
+      if (event.data?.error) reject(new Error(event.data.error));
+      else resolve(event.data);
+    };
+    const timer = setTimeout(
+      () => fail(new Error('응답 시간이 길어졌습니다. 영상을 다시 열어 주세요.')),
+      30000,
+    );
+    target.addEventListener(type, done);
+    target.addEventListener('error', failed);
+    signal.addEventListener('abort', abort);
+    try {
+      action();
+    } catch (e) {
+      fail(e);
+    }
+  });
+}
+
+export async function loadVideo(video, url, signal) {
+  await waitFor(video, 'loadeddata', signal, () => {
+    video.src = url;
+    video.load();
+  });
+  // 일부 브라우저에서 녹화한 WebM은 끝을 탐색해야 실제 길이가 정해진다.
+  if (video.duration === Infinity) {
+    await seek(video, Number.MAX_SAFE_INTEGER, signal);
+    await seek(video, 0, signal);
+  }
+  if (!Number.isFinite(video.duration) || video.duration <= 0 || !video.videoWidth) {
+    throw new Error(
+      '영상 길이를 확인할 수 없습니다. 저장을 마친 동영상 파일로 다시 시도해 주세요.',
+    );
+  }
+}
+
+export async function seek(video, t, signal) {
+  if (!video.seeking && Math.abs(video.currentTime - t) < 0.0001) return;
+  await waitFor(video, 'seeked', signal, () => {
+    video.currentTime = t;
+  });
+}
+
+export async function analyze(video, signal, update) {
+  const worker = new Worker('/inference.js', { type: 'module' });
+  const call = (data, transfer = []) =>
+    waitFor(worker, 'message', signal, () => worker.postMessage(data, transfer));
+  // 큰 4K 파일도 한 번에 한 장만 전달한다. 워커가 사용한 프레임은 즉시 해제한다.
+  const sample = async (t, anchor) => {
+    await seek(video, t, signal);
+    const frame = await createImageBitmap(video);
+    if (signal.aborted) frame.close();
+    signal.throwIfAborted();
+    return call({ frame, t, anchor }, [frame]);
+  };
+  const frames = [];
+  const scenes = [];
+  try {
+    await call({});
+    const count = Math.max(1, Math.ceil((video.duration - 0.05) * 5));
+    for (let i = 0; i < count; i++) {
+      const time = Math.max(0, Math.min((i * 4 + 1) / 20, video.duration - 0.001));
+      const pose = await sample(time);
+      frames.push(pose);
+      update({ frames, pose, progress: (0.85 * (i + 1)) / count });
+    }
+
+    // 1차 탐색은 0.2초 간격, 최저점 근처만 0.05초 간격으로 재검사한다.
+    // 분석에 실패한 프레임을 최저점으로 교체하지 않는다.
+    const candidates = findBottoms(frames);
+    const refined = [];
+    for (const [i, candidate] of candidates.entries()) {
+      const nearby = [];
+      for (let offset = -3; offset <= 3; offset++) {
+        const t = Math.round(candidate.t * 20 + offset) / 20;
+        if (t < 0 || t >= video.duration) continue;
+        const pose = offset === 0 ? candidate : await sample(t, candidate);
+        nearby.push(pose);
+        if (offset !== 0) refined.push(pose);
+        update({
+          frames,
+          pose,
+          progress: 0.85 + (0.15 * (i + (offset + 4) / 7)) / candidates.length,
+          refining: true,
+        });
+      }
+      const best = lowestSample(nearby);
+      scenes.push(best?.bend <= 140 ? best : candidate);
+    }
+    const samples = [...frames, ...refined].sort((a, b) => a.t - b.t);
+    return { frames, samples, scenes };
+  } finally {
+    worker.terminate();
+  }
+}
