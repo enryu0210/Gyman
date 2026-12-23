@@ -6,11 +6,13 @@ import '../review_test_support.dart';
 import 'capture.dart';
 import 'role_data.dart';
 import 'trainer_data.dart';
+import 'updates.dart';
 
 // 일반 테스트 때마다 대용량 PNG를 쓰지 않도록 이 파일을 직접 지정할 때만 실행한다.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(loadReviewFonts);
+  captureUpdates();
 
   testWidgets('계정 · 로그인과 가입 동의', (tester) async {
     final app = Capture(tester, '01-access');
@@ -49,6 +51,7 @@ void main() {
       await app.open([
         ...samples(
           role: UserRole.trainer,
+          clock: galleryNow,
           isAdmin: true,
           pendingReviews: 2,
           hours: first ? EmptyHours() : null,
@@ -117,7 +120,7 @@ void main() {
     await app.shot('15-history');
   });
   trainer('직전 세트 비교', (app) async {
-    await app.route('/trainer/members/member/session/이서윤-16-14');
+    await app.route('/trainer/members/member/session/이서윤-${galleryNow.day}-14');
     await app.shot('16-sets');
   });
   trainer('새 수업과 이전 기록 복사', (app) async {

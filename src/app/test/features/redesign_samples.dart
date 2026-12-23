@@ -58,13 +58,14 @@ TrainerBookingRow sampleBooking(
   ),
 );
 
-final sampleWeek = [
-  sampleBooking('서지호', 10, SessionStatus.done),
-  sampleBooking('정유진', 14, SessionStatus.scheduled),
-  sampleBooking('이서윤', 16, SessionStatus.scheduled),
-  sampleBooking('윤도현', 17, SessionStatus.scheduled),
-  sampleBooking('김다은', 18, SessionStatus.requested),
-  sampleBooking('박민우', 20, SessionStatus.requested, day: 17),
+// 기존 회귀 검사의 기준일을 유지하면서 갤러리에서는 촬영 주간을 선택한다.
+List<TrainerBookingRow> _sampleWeek(int day) => [
+  sampleBooking('서지호', 10, SessionStatus.done, day: day),
+  sampleBooking('정유진', 14, SessionStatus.scheduled, day: day),
+  sampleBooking('이서윤', 16, SessionStatus.scheduled, day: day),
+  sampleBooking('윤도현', 17, SessionStatus.scheduled, day: day),
+  sampleBooking('김다은', 18, SessionStatus.requested, day: day),
+  sampleBooking('박민우', 20, SessionStatus.requested, day: day + 1),
 ];
 
 SessionWithRecord sampleRecord(int day, int reps) {
@@ -110,25 +111,31 @@ class _SampleHours extends Fake implements WorkingHoursRepository {
 List<Override> samples({
   UserRole role = UserRole.member,
   bool isAdmin = false,
+  bool isServiceOperator = false,
+  DateTime? clock,
   int pendingReviews = 0,
   WorkingHoursRepository? hours,
   List<MemberNotice> notices = const [],
   List<BodyMeasurement> measurements = const [],
 }) {
+  final today = clock ?? sampleNow;
+  final day = today.day;
+  final sampleWeek = _sampleWeek(day);
   final next = sampleWeek[2].session;
   return [
-    nowProvider.overrideWithValue(sampleNow),
+    nowProvider.overrideWithValue(today),
     authStateProvider.overrideWith((ref) => Stream.value(_SampleUser())),
     currentRoleInfoProvider.overrideWith(
       (ref) async => UserRoleInfo(
         role: role,
         isAdmin: isAdmin,
+        isServiceOperator: isServiceOperator,
         resolvedForUserId: 'sample',
       ),
     ),
     myRecordsProvider.overrideWith(
       (ref) async => [
-        for (final row in [sampleRecord(16, 9), sampleRecord(10, 8)])
+        for (final row in [sampleRecord(day, 9), sampleRecord(day - 6, 8)])
           MemberSessionRecord(
             sessionId: row.session.id,
             scheduledAt: row.session.scheduledAt,
@@ -146,9 +153,9 @@ List<Override> samples({
     attendanceDataProvider.overrideWith(
       (ref) async => AttendanceData(
         ptByDay: {
-          DateTime(2026, 12, 16): [PtEntry(at: next.scheduledAt, done: false)],
+          DateTime(2026, 12, day): [PtEntry(at: next.scheduledAt, done: false)],
         },
-        selfDays: {DateTime(2026, 12, 14), DateTime(2026, 12, 15)},
+        selfDays: {DateTime(2026, 12, day - 2), DateTime(2026, 12, day - 1)},
       ),
     ),
     ptReminderLeadProvider.overrideWith(_SilentReminder.new),
@@ -204,27 +211,26 @@ List<Override> samples({
     ),
     workingHoursRepositoryProvider.overrideWithValue(hours ?? _SampleHours()),
     trainerBookingsProvider.overrideWith(
-      (ref, monday) async =>
-          monday == bookingMonday(sampleNow) ? sampleWeek : [],
+      (ref, monday) async => monday == bookingMonday(today) ? sampleWeek : [],
     ),
     trainerPendingRequestsProvider.overrideWith(
       (ref) async => sampleWeek
           .where((row) => row.session.status == SessionStatus.requested)
           .toList(),
     ),
-    recentSessionsForMemberProvider(
-      'member',
-    ).overrideWith((ref) async => [sampleRecord(16, 9), sampleRecord(10, 8)]),
+    recentSessionsForMemberProvider('member').overrideWith(
+      (ref) async => [sampleRecord(day, 9), sampleRecord(day - 6, 8)],
+    ),
     sessionDetailProvider(
-      '이서윤-16-14',
-    ).overrideWith((ref) async => sampleRecord(16, 9)),
+      '이서윤-$day-14',
+    ).overrideWith((ref) async => sampleRecord(day, 9)),
     myProgressProvider.overrideWith(
       (ref) async => ProgressData(
         measurements: measurements,
         workouts: [
           for (final (index, weight) in [30, 35, 35, 40, 37, 42, 45].indexed)
             WorkoutEntry(
-              date: DateTime(2026, 12, 2 + index * 2),
+              date: DateTime(2026, 12, day - 14 + index * 2),
               exercises: [
                 Exercise(
                   name: '백 스쿼트',

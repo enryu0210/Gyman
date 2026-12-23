@@ -10,6 +10,7 @@ import 'package:gyman/domain/models/member_condition.dart';
 import 'package:gyman/domain/models/pt_contract.dart';
 import 'package:gyman/domain/models/self_workout_log.dart';
 import 'package:gyman/features/trainer/booking/working_hours_repository.dart';
+import 'package:gyman/features/trainer/member/health_permission.dart';
 import 'package:gyman/features/trainer/member/member_providers.dart';
 import 'package:gyman/features/trainer/contract/contract_providers.dart';
 import 'package:gyman/features/trainer/contract/contract_repository.dart';
@@ -26,7 +27,20 @@ import 'package:gyman/features/trainer/chat/trainer_chat_providers.dart';
 import 'package:gyman/features/trainer/chat/trainer_chat_repository.dart';
 import 'package:gyman/features/self_log/self_log_providers.dart';
 
-import '../redesign_samples.dart';
+// 이번 갤러리의 예약과 운동 기록은 같은 주간을 가리켜야 한다.
+final galleryNow = DateTime(2026, 12, 23, 15, 30);
+
+// 공개한 설명만 회원용 화면의 근거로 사용한다.
+MemberCondition sharedCondition(String memberId) => MemberCondition(
+  id: 'pose',
+  memberId: memberId,
+  code: ConditionCatalog.customCode,
+  label: '스쿼트 좌우 균형',
+  source: ConditionSource.trainerObservation,
+  memberNote: '다음 수업에서 정면 영상을 보며 양발에 체중이 고르게 실리는지 함께 확인해요.',
+  createdAt: galleryNow,
+  updatedAt: galleryNow,
+);
 
 // 첫 등록 여부에만 관여한다. 캡처 중 근무표를 저장하려 하면 테스트가 실패해야 한다.
 class EmptyHours extends Fake implements WorkingHoursRepository {
@@ -55,8 +69,8 @@ final measurements = [
     BodyMeasurement(
       id: 'measure-$i',
       memberId: 'member',
-      measuredAt: DateTime(2026, 12, 15 - i * 7),
-      createdAt: sampleNow,
+      measuredAt: DateTime(2026, 12, galleryNow.day - 1 - i * 7),
+      createdAt: galleryNow,
       // 실제 측정 입력처럼 소수점 첫째 자리까지의 값만 사용한다.
       weightKg: (624 + i * 2) / 10,
       bodyFatPct: (235 + i * 4) / 10,
@@ -86,8 +100,8 @@ final workouts = [
     SelfWorkoutLog(
       id: 'log-$i',
       memberId: 'member',
-      loggedAt: DateTime(2026, 12, 15 - i, 18),
-      createdAt: sampleNow,
+      loggedAt: DateTime(2026, 12, galleryNow.day - 1 - i, 18),
+      createdAt: galleryNow,
       workout: workout,
       conditionScore: 8 - i,
       note: i == 0 ? '지난주보다 자세가 안정적으로 느껴졌어요.' : null,
@@ -112,12 +126,16 @@ final drafts = [
       ][i],
       status: i == 2 ? NotificationStatus.approved : NotificationStatus.draft,
       aiGenerated: i != 2,
-      scheduledFor: DateTime(2026, 12, 16, 19),
-      createdAt: sampleNow,
+      scheduledFor: DateTime(2026, 12, galleryNow.day, 19),
+      createdAt: galleryNow,
     ),
 ];
 
-List<Override> trainerData() => [
+List<Override> trainerData({bool healthAllowed = true}) => [
+  healthPermissionProvider.overrideWith((_, id) async => healthAllowed),
+  daysOffProvider.overrideWith(
+    (_) async => [DateTime(2026, 12, 25), DateTime(2027, 1, 1)],
+  ),
   membersListProvider.overrideWith((_) async => people),
   memberByIdProvider.overrideWith(
     (_, id) async => people.firstWhere((p) => p.id == id),
@@ -151,7 +169,7 @@ List<Override> trainerData() => [
         startDate: DateTime(2026, 12),
         endDate: DateTime(2027, 2),
         price: 600000,
-        createdAt: sampleNow,
+        createdAt: galleryNow,
       ),
     ],
   ),
@@ -170,28 +188,27 @@ List<Override> trainerData() => [
     ],
   ),
   conditionsForMemberProvider.overrideWith(
-    (_, id) async => [
-      MemberCondition(
-        id: 'pose',
-        memberId: id,
-        code: ConditionCatalog.customCode,
-        label: '스쿼트 좌우 균형',
-        source: ConditionSource.trainerObservation,
-        memberNote: '다음 촬영 때 정면 영상을 비교하기',
-        createdAt: sampleNow,
-        updatedAt: sampleNow,
-      ),
-    ],
+    (_, id) async => [sharedCondition(id)],
   ),
   pendingMessagesProvider.overrideWith((_) async => drafts),
   notesForMemberProvider.overrideWith(
     (_, id) async => [
       MemberNote(
+        id: 'ai',
+        memberId: id,
+        source: NoteSource.aiDraft,
+        content:
+            '• 진행 종목 · 백 스쿼트\n• 컨디션은 good 상태로 확인됨.\n• 다음 확인 질문 · 마지막 세트는 어땠나요?',
+        createdAt: galleryNow,
+        sourceSessionId: 'lesson',
+        confirmedAt: null,
+      ),
+      MemberNote(
         id: 'memo',
         memberId: id,
         source: NoteSource.manual,
         content: '다음 시간에는 스쿼트 측면 영상을 먼저 확인하고 지난 세트와 비교하기.',
-        createdAt: sampleNow,
+        createdAt: galleryNow,
         sourceSessionId: null,
         confirmedAt: null,
       ),
@@ -213,7 +230,7 @@ List<Override> trainerData() => [
           memberId: people[i].id,
           memberName: people[i].name,
           lastMessage: text,
-          lastAt: sampleNow.subtract(Duration(minutes: 15 + i * 42)),
+          lastAt: galleryNow.subtract(Duration(minutes: 15 + i * 42)),
           unreadCount: i < 2 ? 2 - i : 0,
         ),
     ],
