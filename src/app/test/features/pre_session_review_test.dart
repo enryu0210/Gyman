@@ -27,7 +27,7 @@ class _Review extends Fake implements AiReviewRepository {
   ];
 
   @override
-  Future<void> approveAndSend(String id) async {
+  Future<void> approveAndSend(String id, {String? reviewedContent}) async {
     calls++;
     await waiting.future;
     pending.clear();

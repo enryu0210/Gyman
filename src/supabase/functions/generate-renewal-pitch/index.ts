@@ -98,10 +98,11 @@ Deno.serve(async (req: Request) => {
   } catch {
     return json({ ok: false, code: "bad_request", message: "JSON 본문 필요" }, 400);
   }
-  const memberId = payload.memberId;
-  const contractId = payload.contractId;
-  if (!memberId) {
-    return json({ ok: false, code: "bad_request", message: "memberId 필요" }, 400);
+  const memberId = payload?.memberId;
+  const contractId = payload?.contractId;
+  if (typeof memberId !== "string" || !memberId.trim() ||
+    (contractId != null && (typeof contractId !== "string" || !contractId.trim()))) {
+    return json({ ok: false, code: "bad_request", message: "회원 또는 계약 정보를 확인해 주세요." }, 400);
   }
 
   // ai_call_logs 기록 헬퍼 (실패해도 본 흐름을 막지 않음).
@@ -121,7 +122,8 @@ Deno.serve(async (req: Request) => {
 
   // ----- 3) 회원 + 동의 확인 (RLS 가 본인 담당 회원만 노출) -----
   const { data: member, error: memberErr } = await supabase
-    .from("member_profiles")
+    // 센터 관리자 겸직자도 인계한 회원의 자료를 모델에 보낼 수 없어야 한다.
+    .from("v_trainer_members")
     .select("id, name, goal, ai_consent_effective")
     .eq("id", memberId)
     .maybeSingle();
@@ -173,29 +175,50 @@ Deno.serve(async (req: Request) => {
   // contractId 가 오면 그 계약을, 없으면 잔여가 가장 적은(가장 시급한) 활성 계약을 본다.
   let statusQuery = supabase
     .from("v_contract_status")
-    .select("contract_id, total_sessions, used_sessions, remaining_sessions, end_date")
-    .eq("member_id", memberId);
+    .select("contract_id, total_sessions, remaining_sessions, end_date")
+    .eq("member_id", memberId)
+    .eq("trainer_id", trainer.id);
   statusQuery = contractId
     ? statusQuery.eq("contract_id", contractId)
     : statusQuery.order("remaining_sessions", { ascending: true });
-  const { data: statusRows } = await statusQuery.limit(1);
-  const status = statusRows?.[0];
-  // COUNT/집계는 bigint → Number() 로 흡수(직접 캐스팅 금지).
-  const usedSessions = status ? Number(status.used_sessions) : 0;
+  const dataFailure = async () => {
+    await log("failed", "evidence_query_failed");
+    return json({
+      ok: false, code: "data_failed", message: "재등록 근거를 불러오지 못했습니다.",
+    }, 500);
+  };
+  const { data: status, error: statusError } = await statusQuery.limit(1).maybeSingle();
+  if (statusError) return await dataFailure();
+  // 오래된 알림에서 다른 계약의 자료로 초안을 만들지 않는다.
+  if (!status) {
+    await log("blocked", "contract_not_found");
+    return json({
+      ok: false, code: "not_found", message: "담당 계약을 다시 확인해 주세요.",
+    }, 404);
+  }
+  // 잔여 횟수에는 노쇼와 당일 취소도 차감되므로 실제 참여 횟수는 따로 센다.
+  const completed = await supabase.from("sessions")
+    .select("id", { count: "exact", head: true })
+    .eq("contract_id", status.contract_id).eq("status", "done");
+  if (completed.error || completed.count == null) return await dataFailure();
+  const attended = completed.count;
 
   // ----- 5b) 종목별 중량 향상 (done 수업의 운동기록) -----
-  // 오름차순으로 받아 "첫 기록 → 최신 기록" 최고중량 변화를 종목별로 집계한다.
-  const { data: sessRows } = await supabase
+  // 장기 회원도 최신 수업이 빠지지 않게 최근 300건을 받은 다음 과거부터 비교한다.
+  const { data: sessRows, error: sessionError } = await supabase
     .from("sessions")
     .select(`
-      scheduled_at, status,
+      scheduled_at,
       session_records(exercises),
-      pt_contracts!inner(member_id)
+      pt_contracts!inner(member_id, trainer_id, deleted_at)
     `)
     .eq("pt_contracts.member_id", memberId)
+    .eq("pt_contracts.trainer_id", trainer.id)
+    .is("pt_contracts.deleted_at", null)
     .eq("status", "done")
-    .order("scheduled_at", { ascending: true })
+    .order("scheduled_at", { ascending: false })
     .limit(300);
+  if (sessionError) return await dataFailure();
 
   // 종목명 → { 첫 최고중량, 최신 최고중량, 첫/최신 날짜 }
   const byExercise = new Map<
@@ -204,7 +227,7 @@ Deno.serve(async (req: Request) => {
   >();
   let firstSessionDate: string | null = null;
   let lastSessionDate: string | null = null;
-  for (const s of (sessRows ?? [])) {
+  for (const s of (sessRows ?? []).reverse()) {
     const rec = Array.isArray(s.session_records)
       ? s.session_records[0]
       : s.session_records;
@@ -217,7 +240,7 @@ Deno.serve(async (req: Request) => {
     // 한 수업 안에서 같은 종목이 여러 번 나오면 최고중량으로 먼저 합친다.
     const topThisSession = new Map<string, number>();
     for (const ex of exs) {
-      const name = (ex?.name ?? "").trim();
+      const name = typeof ex?.name === "string" ? ex.name.trim() : "";
       if (!name) continue;
       const top = topSetWeight(ex);
       if (top <= 0) continue; // 맨몸/무게 미기록은 중량 변화에서 제외
@@ -243,11 +266,20 @@ Deno.serve(async (req: Request) => {
     .slice(0, 4);
 
   // ----- 5c) 인바디 변화 (첫 측정 → 최신 측정) -----
-  const { data: measRows } = await supabase
-    .from("body_measurements")
-    .select("weight_kg, body_fat_pct, skeletal_muscle_kg, measured_at")
-    .eq("member_id", memberId)
-    .order("measured_at", { ascending: true });
+  // AI 사용 동의만으로는 인바디를 조회하지 않는다. 확인 실패 시에도 수업 근거만 사용한다.
+  let sensitiveConsent = false;
+  try {
+    const consent = await supabase.rpc("member_sensitive_consent", { p_member_id: memberId });
+    sensitiveConsent = !consent.error && consent.data === true;
+  } catch (_) { /* 동의가 확인되지 않으면 인바디 조회를 생략한다. */ }
+  const measurements = sensitiveConsent
+    ? await supabase.from("body_measurements")
+      .select("weight_kg, body_fat_pct, skeletal_muscle_kg, measured_at")
+      .eq("member_id", memberId)
+      .order("measured_at", { ascending: true })
+    : null;
+  if (measurements?.error) return await dataFailure();
+  const measRows = measurements?.data;
 
   const measDeltaLines: string[] = [];
   if (Array.isArray(measRows) && measRows.length >= 2) {
@@ -281,7 +313,7 @@ Deno.serve(async (req: Request) => {
   // ----- 6) 근거 유무 검증 — 없으면 생성 차단(성장 지어내기 방지) -----
   const hasMeasurementDelta = measDeltaLines.some((l) => !l.startsWith("- 측정 기간"));
   const hasEvidence = improvements.length > 0 || hasMeasurementDelta ||
-    usedSessions >= 1;
+    attended >= 1;
   if (!hasEvidence) {
     await log("blocked", "no_progress_data");
     return json(
@@ -299,18 +331,14 @@ Deno.serve(async (req: Request) => {
   const realName: string = member.name;
   const NAME_TOKEN = "{{NAME}}";
   const mask = (t: string | null | undefined): string =>
-    (t ?? "").split(realName).join(NAME_TOKEN);
+    realName ? (t ?? "").split(realName).join(NAME_TOKEN) : (t ?? "");
 
   const ctxLines: string[] = [];
-  if (member.goal) ctxLines.push(`- 회원 운동 목적: ${mask(member.goal)}`);
-  if (status) {
-    const total = Number(status.total_sessions);
-    const remaining = Number(status.remaining_sessions);
-    ctxLines.push(
-      `- PT 진행: 총 ${total}회 중 ${usedSessions}회 함께함, 잔여 ${remaining}회`,
-    );
-    if (status.end_date) ctxLines.push(`- 계약 만료 예정일: ${status.end_date}`);
-  }
+  if (member.goal) ctxLines.push(`- 회원 운동 목적: ${member.goal}`);
+  ctxLines.push(
+    `- 현재 계약: 총 ${Number(status.total_sessions)}회, 실제 참여 ${attended}회, 잔여 ${Number(status.remaining_sessions)}회`,
+  );
+  if (status.end_date) ctxLines.push(`- 계약 만료 예정일: ${status.end_date}`);
   if (firstSessionDate && lastSessionDate && firstSessionDate !== lastSessionDate) {
     ctxLines.push(`- 함께한 기간: ${firstSessionDate} ~ ${lastSessionDate}`);
   }
@@ -340,7 +368,8 @@ Deno.serve(async (req: Request) => {
   const userPrompt =
     `다음 회원의 진척 정보를 바탕으로 ${NAME_TOKEN} 에게 보낼 재등록 유도 메시지를 작성해줘.\n` +
     "아래에 적힌 수치 외의 성과는 절대 추가하지 마.\n" +
-    ctxLines.join("\n");
+    // 회원이 직접 입력한 종목명에도 실명이 있을 수 있어 전체 근거를 한 번에 가린다.
+    mask(ctxLines.join("\n"));
 
   // ----- Gemini 호출 (thinking off + 견고한 파싱) -----
   const apiKey = Deno.env.get("LLM_API_KEY");

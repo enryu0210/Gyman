@@ -100,7 +100,7 @@ BEGIN
   IF first_draft=second_draft OR (SELECT count(*) FROM public.outgoing_notifications)<>2
     OR NOT EXISTS (SELECT 1 FROM public.outgoing_notifications WHERE id=second_draft
       AND content LIKE '%00시 05분%신규 트레이너 드림' AND status='draft' AND NOT ai_generated
-      AND approved_at IS NULL AND sent_at IS NULL AND ai_prompt_snapshot IS NULL AND ai_original_content IS NULL)
+      AND approved_at IS NULL AND sent_at IS NULL)
     OR public.pre_session_candidate(member,sent)->>'already_handled' IS DISTINCT FROM 'true'
     OR public.pre_session_candidate(member,dismissed)->>'already_handled' IS DISTINCT FROM 'true'
   THEN RAISE EXCEPTION '인계 후 새 초안 또는 비공개 범위 오류'; END IF;
@@ -117,6 +117,10 @@ BEGIN
   EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
 
   PERFORM set_config('request.jwt.claim.sub',customer::text,true);
+  -- 발송한 행을 읽을 수 있어도 생성 자료와 검수 전 문구에는 접근할 수 없어야 한다.
+  IF has_column_privilege('public.outgoing_notifications', 'ai_prompt_snapshot', 'SELECT')
+    OR has_column_privilege('public.outgoing_notifications', 'ai_original_content', 'SELECT')
+  THEN RAISE EXCEPTION '회원의 AI 감사 열 접근 허용'; END IF;
   PERFORM public.mark_notice_read(sent_id);
   IF (SELECT count(*) FROM public.outgoing_notifications)<>2
     OR NOT EXISTS (SELECT 1 FROM public.outgoing_notifications WHERE id=sent_id AND read_at IS NOT NULL)
@@ -124,7 +128,10 @@ BEGIN
   PERFORM set_config('request.jwt.claim.sub',admin_id::text,true);
   PERFORM public.handover_member(member,second_id,first_id,pg_temp.notice_revision(member));
   RESET ROLE;
-  IF public.enqueue_pre_session_notices()<>0
+  -- 감사 열은 로그인 역할에 비공개이므로 관리 권한에서만 실제 보존 상태를 확인한다.
+  IF NOT EXISTS (SELECT 1 FROM public.outgoing_notifications WHERE id=second_draft
+      AND ai_prompt_snapshot IS NULL AND ai_original_content IS NULL)
+    OR public.enqueue_pre_session_notices()<>0
     OR (SELECT count(*) FROM public.outgoing_notifications WHERE target_member_id=member
       AND replaced_on_handover AND status='canceled')<>3
     OR (SELECT count(*) FROM public.outgoing_notifications WHERE target_member_id=member

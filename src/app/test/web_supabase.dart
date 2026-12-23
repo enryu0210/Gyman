@@ -17,6 +17,7 @@ import 'package:gyman/features/trainer/member/member_repository.dart';
 import 'package:gyman/features/trainer/session_log/session_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'features/ai_guidance_web_check.dart';
 import 'features/center_web_check.dart';
 import 'features/condition_web_check.dart';
 import 'features/handover_web_check.dart';
@@ -304,7 +305,7 @@ Future<void> _checkDeletion(
 
 void main() {
   test(
-    '로컬 Supabase에서 두 센터·두 회원의 가입부터 탈퇴와 재가입까지',
+    '로컬 Supabase에서 두 센터의 회원 가입·안내 검수·탈퇴와 재가입까지',
     () async {
       expect(_run, matches(RegExp(r'^[a-f0-9]{12}$')));
       expect(_anon, isNotEmpty);
@@ -397,6 +398,13 @@ void main() {
         successor: await _login('successor'),
         member: second,
         profileId: profiles.last.id,
+      );
+      await checkAiGuidance(
+        coach: coach,
+        successor: await _login('successor'),
+        otherTrainer: other,
+        otherMember: second,
+        join: _join,
       );
       await _checkDeletion(
         coach,

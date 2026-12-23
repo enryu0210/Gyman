@@ -267,8 +267,18 @@ class AiReviewRepository {
   Future<void> markSent(String id) =>
       _change([id], markSentPayload(DateTime.now()), from: const ['approved']);
 
-  Future<void> approveAndSend(String id) =>
-      _change([id], approveAndSendPayload(DateTime.now()), from: const ['draft']);
+  // 재등록 창에서 검수한 문구는 승인과 같은 요청에 저장한다. 수정 저장만 실패한 뒤
+  // 회원에게 수정 전 원문을 발송하는 경로를 없앤다.
+  Future<void> approveAndSend(String id, {String? reviewedContent}) {
+    final payload = approveAndSendPayload(DateTime.now());
+    if (reviewedContent != null) {
+      if (reviewedContent.trim().isEmpty) {
+        throw ArgumentError('발송할 안내 문구가 비어 있습니다.');
+      }
+      payload['content'] = reviewedContent.trim();
+    }
+    return _change([id], payload, from: const ['draft']);
+  }
 
   // 일괄 발송은 한 건이라도 이미 처리됐으면 서버가 전체를 취소한다.
   Future<void> approveAndSendMany(List<String> ids) async {

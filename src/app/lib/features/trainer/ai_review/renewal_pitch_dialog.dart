@@ -7,7 +7,7 @@
 ///   1) [분석하고 생성] → Edge Function(generate-renewal-pitch)이 회원의 운동 중량 변화 +
 ///      인바디 변화 + 계약 현황을 분석해 재등록 유도 멘트 초안을 만들어 검수 큐(draft)에 적재.
 ///   2) 생성된 멘트를 트레이너가 확인·수정 →
-///      - [승인하고 발송] : 회원 "받은 안내"에 즉시 노출(approve → markSent)
+///      - [승인하고 발송] : 회원 "받은 안내"에 즉시 노출(승인과 발송을 함께 저장)
 ///      - [검수함에 보관] : draft 로 남겨 나중에 AI 검수 화면에서 처리
 ///
 /// 성공(회원에게 발송) 시 true 반환.
@@ -74,6 +74,7 @@ class _RenewalPitchDialogState extends ConsumerState<_RenewalPitchDialog> {
   bool _busy = false;
 
   AiGenerationException? _error;
+  String? _reviewError;
 
   @override
   void dispose() {
@@ -89,6 +90,7 @@ class _RenewalPitchDialogState extends ConsumerState<_RenewalPitchDialog> {
   // 1단계 — 진척 분석 + 멘트 생성
   // ---------------------------------------------------------------------
   Future<void> _generate() async {
+    if (_busy || _generated) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -99,9 +101,8 @@ class _RenewalPitchDialogState extends ConsumerState<_RenewalPitchDialog> {
                 memberId: widget.memberId,
                 contractId: widget.contractId,
               );
-      // 초안이 draft 로 적재됐으니 검수 큐/배지 갱신.
-      ref.invalidate(pendingMessagesProvider);
       if (!mounted) return;
+      ref.invalidate(pendingMessagesProvider);
       setState(() {
         _draftId = result.draftId;
         _originalContent = result.content;
@@ -120,76 +121,44 @@ class _RenewalPitchDialogState extends ConsumerState<_RenewalPitchDialog> {
     }
   }
 
-  // ---------------------------------------------------------------------
-  // 2단계 — 승인하고 발송 (회원 "받은 안내"에 즉시 노출)
-  //   수정됨 → 저장(editContent) → 승인(approve) → 발송(markSent) 순.
-  //   Supabase 는 다중 테이블 트랜잭션 미지원이라 단계별로 확인하며 진행하되,
-  //   중간 실패해도 draft/approved 로 남아 AI 검수 화면에서 복구 가능(무결성 유지).
-  // ---------------------------------------------------------------------
-  Future<void> _approveAndSend() async {
+  // 이 창은 검수 화면과 별개로 열린다. 저장 결과를 직접 기다려 실패한 문구를
+  // 보관했다고 안내하거나, 저장되지 않은 원본을 승인하지 않도록 한다.
+  Future<void> _finish({required bool send}) async {
     final id = _draftId;
-    if (id == null) return;
-    setState(() => _busy = true);
-    final controller = ref.read(messageReviewControllerProvider.notifier);
-
-    // 컨트롤러 액션 1회 실행 후 에러 확인. 실패면 busy 해제 + 안내 후 false.
-    Future<bool> step(Future<void> Function() run) async {
-      await run();
-      if (!mounted) return false;
-      if (ref.read(messageReviewControllerProvider).hasError) {
-        setState(() => _busy = false);
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(const SnackBar(
-            content: Text('처리에 실패했습니다. 잠시 후 다시 시도해 주세요.'),
-          ));
-        return false;
-      }
-      return true;
-    }
-
-    if (_contentChanged) {
-      final ok = await step(
-        () => controller.editContent(id: id, content: _contentCtrl.text.trim()),
-      );
-      if (!ok) return;
-    }
-    if (!await step(() => controller.approve(id))) return;
-    if (!await step(() => controller.markSent(id))) return;
-
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(
-        content: Text('재등록 유도 멘트를 회원에게 발송했습니다.'),
-      ));
-    Navigator.of(context).pop(true);
-  }
-
-  // ---------------------------------------------------------------------
-  // 2단계 — 검수함에 보관 (draft 유지, 나중에 AI 검수 화면에서 처리)
-  //   수정분이 있으면 저장만 하고 닫는다.
-  // ---------------------------------------------------------------------
-  Future<void> _keepAsDraft() async {
-    final id = _draftId;
-    if (id == null) {
-      Navigator.of(context).pop(false);
+    if (_busy || id == null) return;
+    final content = _contentCtrl.text.trim();
+    if (content.isEmpty) {
+      setState(() => _reviewError = '안내 문구를 입력해 주세요.');
       return;
     }
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _reviewError = null;
+    });
     try {
-      if (_contentChanged) {
-        await ref
-            .read(messageReviewControllerProvider.notifier)
-            .editContent(id: id, content: _contentCtrl.text.trim());
+      final review = ref.read(aiReviewRepositoryProvider);
+      if (send) {
+        await review.approveAndSend(id, reviewedContent: content);
+      } else if (_contentChanged) {
+        await review.editContent(id: id, content: content);
       }
       if (!mounted) return;
+      ref.invalidate(pendingMessagesProvider);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(
-          content: Text('AI 검수함에 보관했습니다.'),
+        ..showSnackBar(SnackBar(
+          content: Text(send ? '재등록 유도 멘트를 회원에게 발송했습니다.' : 'AI 검수함에 보관했습니다.'),
         ));
+      Navigator.of(context).pop(send);
+    } on ReviewChanged catch (error) {
+      if (!mounted) return;
+      ref.invalidate(pendingMessagesProvider);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
       Navigator.of(context).pop(false);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _reviewError = '처리 결과를 확인하지 못했습니다. 검수함을 확인한 후 다시 시도해 주세요.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -220,9 +189,8 @@ class _RenewalPitchDialogState extends ConsumerState<_RenewalPitchDialog> {
   List<Widget> _introChildren(ColorScheme colors) {
     return [
       Text(
-        '${widget.memberName} 회원의 운동 중량 변화와 인바디 변화를 AI 가 분석해 '
-        '재등록 유도 멘트 초안을 만듭니다. 생성된 멘트는 트레이너 검수·승인 전엔 '
-        '회원에게 전송되지 않습니다.',
+        '${widget.memberName} 회원의 수업 참여와 운동 기록을 바탕으로 재등록 멘트 초안을 만듭니다. '
+        '인바디 변화는 민감정보에 동의한 경우에만 참고합니다. 검수 후 발송하면 회원에게 표시됩니다.',
         style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: colors.onSurfaceVariant,
             ),
@@ -284,21 +252,26 @@ class _RenewalPitchDialogState extends ConsumerState<_RenewalPitchDialog> {
           ],
         ),
       ),
-      if (_error != null) ...[
+      if (_reviewError != null) ...[
         const SizedBox(height: 12),
-        _ErrorBox(error: _error!),
+        Text(_reviewError!, style: TextStyle(color: colors.error)),
       ],
     ];
   }
 
   List<Widget> _reviewActions() {
     return [
+      if (_reviewError != null)
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+          child: const Text('수정 취소'),
+        ),
       TextButton(
-        onPressed: _busy ? null : _keepAsDraft,
+        onPressed: _busy ? null : () => _finish(send: false),
         child: const Text('검수함에 보관'),
       ),
       FilledButton(
-        onPressed: _busy ? null : _approveAndSend,
+        onPressed: _busy ? null : () => _finish(send: true),
         child: _busy ? const _BtnSpinner() : const Text('승인하고 발송'),
       ),
     ];
@@ -334,7 +307,7 @@ class _ErrorBox extends StatelessWidget {
     String? hint;
     switch (error.code) {
       case 'consent_required':
-        hint = '회원 상세 → 수정에서 AI 사용 동의를 받은 뒤 다시 시도하거나, 직접 작성해 주세요.';
+        hint = '회원이 AI 사용을 거부한 경우 트레이너가 동의로 변경할 수 없습니다. 안내를 직접 작성해 주세요.';
       case 'rate_limited':
         hint = '오늘 한도가 찼습니다. 내일 다시 시도하거나 직접 작성해 주세요.';
       case 'no_progress_data':

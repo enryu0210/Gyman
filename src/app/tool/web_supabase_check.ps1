@@ -12,15 +12,23 @@ if (!(Select-String -LiteralPath $config -Pattern '^project_id = "gyman-webcheck
 }
 # 모델 대역은 이 격리 프로젝트의 별도 함수에서만 사용한다. 배포용 함수는 수정하지 않는다.
 $backend = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../../supabase')).ProviderPath
-$mock = Join-Path $project 'supabase/functions/web-memo-check'
-New-Item -ItemType Directory -Path $mock -Force | Out-Null
-# 격리 런타임은 환경 변수 쓰기를 허용하지 않는다. 테스트 사본에서만 키 조회를 고정값으로 바꾼다.
-$handler = [IO.File]::ReadAllText("$backend/functions/generate-memo-draft/index.ts")
-$lookup = 'Deno.env.get("LLM_API_KEY")'
-if (!$handler.Contains($lookup)) { throw '테스트용 모델 설정을 확인해 주세요.' }
-[IO.File]::WriteAllText("$mock/handler.ts",$handler.Replace($lookup, '"local-test-only"'))
-Copy-Item -LiteralPath "$backend/functions/generate-memo-draft/condition_text.ts","$backend/tests/web_memo_model.ts" -Destination $mock -Force
-[IO.File]::WriteAllText("$mock/index.ts",'import "./web_memo_model.ts"; import "./handler.ts";')
+function Install-LocalModel([string]$FunctionName, [string]$Route, [string]$Model, [string]$Helper) {
+  $mock = Join-Path $project "supabase/functions/$Route"
+  New-Item -ItemType Directory -Path $mock -Force | Out-Null
+  # 격리 런타임은 환경 변수 쓰기를 허용하지 않는다. 테스트 사본에서만 키 조회를 고정값으로 바꾼다.
+  $source = Join-Path $backend "functions/$FunctionName"
+  $handler = [IO.File]::ReadAllText("$source/index.ts")
+  $lookup = 'Deno.env.get("LLM_API_KEY")'
+  if (!$handler.Contains($lookup)) { throw '테스트용 모델 설정을 확인해 주세요.' }
+  [IO.File]::WriteAllText("$mock/handler.ts",$handler.Replace($lookup, '"local-test-only"'))
+  if ($Helper) { Copy-Item -LiteralPath "$source/$Helper" -Destination $mock -Force }
+  Copy-Item -LiteralPath "$backend/tests/$Model" -Destination $mock -Force
+  [IO.File]::WriteAllText("$mock/index.ts",('import "./' + $Model + '"; import "./handler.ts";'))
+}
+Install-LocalModel 'generate-memo-draft' 'web-memo-check' 'web_memo_model.ts' 'condition_text.ts'
+# 실제 앱 저장소가 호출하는 경로를 그대로 두어 함수 오류와 반환값 처리까지 확인한다.
+Install-LocalModel 'generate-renewal-pitch' 'generate-renewal-pitch' 'web_guidance_model.ts'
+Install-LocalModel 'generate-coaching-draft' 'generate-coaching-draft' 'web_guidance_model.ts' 'coaching_prompt.ts'
 
 # 로컬 서버는 시작 시점의 함수 목록을 등록한다. 처음 실행할 때는 시작 전에 준비한다.
 if ($PrepareFunctionsOnly) { return }

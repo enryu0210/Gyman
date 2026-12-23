@@ -31,7 +31,7 @@ Future<void> checkCenterAccess({
   expect(dashboard.summary.activeContractCount, 2);
   expect(dashboard.summary.activeMemberCount, 2);
   expect(await other.from('v_admin_contract_overview').select(), isEmpty);
-  expect(await other.from('account_deletion_logs').select(), isEmpty);
+  expect(await other.from('account_deletion_logs').select('reason'), isEmpty);
 
   // 두 센터에 각각 다른 공지를 등록해 회원 화면에 내 센터의 공지만 전달되는지 본다.
   final settings = CenterSettingsRepository(coach);
@@ -113,5 +113,5 @@ Future<void> checkOperatorAccess(
   );
   final logs = await app.read(recentDeletionReasonsProvider.future);
   expect(logs.any((entry) => entry.reason == 'web-$run'), isTrue);
-  expect(await coach.from('account_deletion_logs').select(), isEmpty);
+  expect(await coach.from('account_deletion_logs').select('reason'), isEmpty);
 }

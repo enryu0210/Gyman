@@ -78,7 +78,8 @@ Deno.serve(async (req: Request) => {
 
   // ----- 3) 회원 + 동의 확인 (RLS 가 본인 담당 회원만 노출) -----
   const { data: member, error: memberErr } = await supabase
-    .from("member_profiles")
+    // 센터 관리자 겸직자도 인계한 회원의 자료를 모델에 보낼 수 없어야 한다.
+    .from("v_trainer_members")
     .select("id, name, goal, ai_consent_effective")
     .eq("id", memberId)
     .maybeSingle();
@@ -173,8 +174,11 @@ Deno.serve(async (req: Request) => {
     .eq("class_videos.member_id", memberId)
     .order("created_at", { ascending: false }).limit(10);
   const sessionsResult = await supabase.from("sessions")
-    .select("session_records(exercises), pt_contracts!inner(member_id)")
-    .eq("pt_contracts.member_id", memberId).eq("status", "done")
+    .select("session_records(exercises), pt_contracts!inner(member_id, trainer_id, deleted_at)")
+    .eq("pt_contracts.member_id", memberId)
+    .eq("pt_contracts.trainer_id", trainer.id)
+    .is("pt_contracts.deleted_at", null)
+    .eq("status", "done")
     .order("scheduled_at", { ascending: false }).limit(5);
   // 조회 실패를 기록 없음으로 안내하면 불필요한 재입력을 유발하므로 구분한다.
   if (marksResult.error || sessionsResult.error) {
