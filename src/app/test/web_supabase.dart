@@ -19,6 +19,7 @@ import 'package:gyman/features/trainer/session_log/session_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'features/ai_guidance_web_check.dart';
+import 'features/attachment_web_check.dart';
 import 'features/center_web_check.dart';
 import 'features/operations_web_check.dart';
 import 'features/condition_web_check.dart';
@@ -456,6 +457,7 @@ void main() {
         other: second,
         memberId: profiles.first.id,
       );
+      final attachment = await checkAttachments(coach,first,second,profiles.first.id);
       await checkHandover(
         coach: coach,
         successor: await _login('successor'),
@@ -481,6 +483,8 @@ void main() {
         profiles.first.id,
         profiles.first.inviteCode!,
       );
+      // 트레이너 본인 권한으로도 탈퇴한 회원에게 보냈던 사진이 사라졌는지 확인한다.
+      await expectLater(coach.storage.from('chat-images').download(attachment),throwsA(isA<StorageException>()));
       final operator = await _login('operator');
       await expectLater(
         operator.rpc('center_ai_usage'),

@@ -7,12 +7,11 @@
 /// 실시간: chatMessagesProvider 스트림이 새 메시지를 밀어주면 자동으로 하단 스크롤.
 library;
 
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../core/media/attachment.dart';
 import '../../core/widgets/async_state_views.dart';
 import '../../domain/models/chat_message.dart';
 import '../auth/auth_providers.dart';
@@ -99,9 +98,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
     if (picked == null) return; // 사용자가 취소
 
-    await ref
-        .read(sendMessageControllerProvider.notifier)
-        .sendImage(receiverId: receiverId, file: File(picked.path));
+    try {
+      await ref.read(sendMessageControllerProvider.notifier).sendImage(
+        receiverId: receiverId,
+        file: picked,
+      );
+    } finally {
+      releaseSelection(picked);
+    }
     if (!mounted) return;
     final state = ref.read(sendMessageControllerProvider);
     if (state.hasError) {
@@ -109,7 +113,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text(state.error?.toString() ?? '사진 전송에 실패했습니다.'),
+            content: Text(attachmentError(state.error, '사진 전송에 실패했습니다. 사진을 다시 선택해 주세요.')),
           ),
         );
     }

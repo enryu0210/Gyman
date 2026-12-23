@@ -1,0 +1,19 @@
+@font-face{font-family:Pretendard;src:url("assets/assets/fonts/PretendardVariable.ttf") format("truetype");font-display:swap}
+:root{font-family:Pretendard,system-ui,sans-serif;color:#16181d;background:#f5f6f8;word-break:keep-all;overflow-wrap:anywhere}
+body{margin:0}
+header{background:#16181d;color:#fff}
+nav,main{margin:auto;max-width:760px}
+nav{display:flex;align-items:center;flex-wrap:wrap;gap:14px;padding:20px 6%;font-size:14px}
+a{color:inherit;text-underline-offset:4px}
+nav a,.button{text-decoration:none;font-weight:700}
+nav a:hover{text-decoration:underline}
+.logo{margin-right:auto;font-size:22px;font-weight:900;letter-spacing:-1px}
+main{padding:48px 6% 70px}
+small,.button{background:#c6ff00;color:#16181d;border-radius:8px;padding:7px 12px;font-weight:800}
+h1{font-size:clamp(28px,6vw,42px);letter-spacing:-.04em}
+h2{font-size:21px;margin-top:36px}
+p{line-height:1.75;white-space:pre-line;margin:12px 0}
+.notice{padding:16px 20px;border-left:4px solid #b0df00;background:#fff}
+footer{margin-top:38px;border-top:1px solid #d5d7df;padding-top:32px}
+.button{padding:14px 20px}
+@media(max-width:490px){nav{gap:10px;font-size:13px}.logo{flex-basis:100%}main{padding-top:36px}}

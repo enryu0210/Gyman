@@ -14,7 +14,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show OAuthProvider;
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/config/env.dart';
 import '../../core/theme/app_theme.dart';
 import '../legal/legal_content.dart';
 import 'admin_invite_dialog.dart';
@@ -103,7 +105,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           const SnackBar(
-            content: Text('가입 완료. 이메일 인증이 필요하면 메일 확인 후 다시 로그인해 주세요.'),
+            content: Text('이메일 인증이 필요하면 같은 브라우저에서 메일의 링크를 열고 초대 코드를 다시 입력해 주세요.'),
           ),
         );
     }
@@ -131,7 +133,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        const SnackBar(content: Text('재설정 메일을 보냈어요. 메일의 링크로 새 비밀번호를 설정해 주세요.')),
+        const SnackBar(content: Text('재설정 메일을 확인하고 같은 브라우저에서 링크를 열어 주세요.')),
       );
   }
 
@@ -162,7 +164,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _Header(),
-                  const SizedBox(height: 32),
+                  if (Env.webBeta) ...[
+                    const SizedBox(height: 16),
+                    const Text('개발용 웹 베타 · 테스트 계정으로만 이용해 주세요. 실제 회원 정보와 사진은 입력하지 마세요.', textAlign: TextAlign.center),
+                    TextButton(
+                      onPressed: () async {
+                        try {
+                          if (await launchUrl(Uri.base.resolve('support.html'), webOnlyWindowName: '_blank')) return;
+                        } catch (_) {
+                          // 브라우저가 새 창을 차단해도 앱 안에서 문의 방법을 안내한다.
+                        }
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('새 창을 열 수 없습니다. 설정의 문의하기를 이용해 주세요.')),
+                          );
+                        }
+                      },
+                      child: const Text('웹 베타 이용 안내와 문의'),
+                    ),
+                  ],
+                  const SizedBox(height: 24),
                   if (!isReady) ...[
                     const _SupabaseMissingCard(),
                     const SizedBox(height: 16),

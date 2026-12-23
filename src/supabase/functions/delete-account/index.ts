@@ -9,31 +9,9 @@
 // 0047의 서버 전용 함수에서 대화·일지 정리, 익명화, 탈퇴 기록을 한 트랜잭션으로 처리한다.
 // 이후 인증 계정 삭제가 실패해도 동일한 사용자가 다시 요청할 수 있다.
 //
-// ── 삭제 범위 — "회원이 올린 것"만 지운다 (사용자 결정, 2026-08-01) ──────
-//   기준: 업로드·작성 주체가 회원인가, 트레이너인가.
-//   트레이너가 만든 것은 회원이 나가도 트레이너의 자산으로 남는다.
-//
-//   지운다:
-//     - self_workout_logs        회원이 직접 쓴 운동 일지 (0028, member 가 INSERT)
-//     - chat-images 의 "{uid}/"  회원이 채팅에 올린 사진 (0026, key 첫 세그먼트=업로더)
-//     - messages (양방향)        아래 ⚠ 참조
-//
-//   남긴다 (전부 트레이너가 만든 것):
-//     - class_videos / class-videos      트레이너가 촬영·업로드 (0027)
-//     - body_assessments / body-photos   recorded_by = 트레이너 (0039)
-//     - body_measurements                recorded_by = 트레이너 (0023)
-//     - member_notes / member_conditions 트레이너 작성 (0004 / 0036)
-//     - sessions·contracts               수업·계약 기록
-//
-//   ⚠ 채팅만 이 기준으로 쪼갤 수 없다. messages.sender_id/receiver_id 는
-//     auth.users 를 참조하면서 **ON DELETE 절이 없는 유일한 FK**(NO ACTION)다.
-//     회원 계정을 지우려면 그를 참조하는 행이 0이어야 하므로, 트레이너가 보낸
-//     메시지도 함께 지울 수밖에 없다. 대화는 원래 양쪽이 같이 만든 것이고,
-//     상대가 사라진 반쪽 대화는 스키마상 저장이 불가능하다.
-//
-//     ※ 알려진 한계: 대화가 지워지면 트레이너가 그 대화에 올렸던 사진은
-//       chat-images 에 참조 없는 객체로 남는다. 트레이너 자산이라 규칙상
-//       지우지 않는다 — 스토리지 정리 잡의 대상.
+// 수업 자료와 채팅 첨부를 구분한다. 수업 기록·계약·영상·체형 자료는 별도 보관한다.
+// 회원 본인 폴더와, 다른 대화에 연결되지 않은 수신 사진만 탈퇴 시 지운다.
+// 트레이너의 다른 대화나 업로드 중인 파일에는 손대지 않는다.
 //
 // verify_jwt: 기본값(true) 유지 — 인증된 사용자만 본인 계정을 지운다.
 // 참고: docs/legal_docs_gap_check.md A-1, docs/untok_improvement_plan.md §5 A,
@@ -179,6 +157,24 @@ Deno.serve(async (req: Request) => {
       ok: false,
       code: "anonymize_failed",
       message: "회원 정보 처리에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+    }, 500);
+  }
+
+  // 0074가 메시지 삭제와 함께 남긴 경로만 처리한다. 부분 실패 시 다음 요청에서 이어간다.
+  try {
+    for (let page = 0; ; page++) {
+      const { data, error } = await admin.rpc("pending_departure_images", { p_user: uid });
+      if (error || !Array.isArray(data)) throw new Error("첨부 확인 실패");
+      if (data.length === 0) break;
+      if (page >= 200) throw new Error("첨부 정리 한도 초과");
+      const paths = data.map((row: { path: string }) => row.path);
+      const removed = await admin.storage.from("chat-images").remove(paths);
+      if (removed.error || !removed.data?.length) throw new Error("첨부 삭제 실패");
+    }
+  } catch (_) {
+    return json({
+      ok: false, code: "content_delete_failed",
+      message: "대화는 삭제되었으나 첨부 정리가 끝나지 않았습니다. 탈퇴를 다시 시도해 주세요.",
     }, 500);
   }
 

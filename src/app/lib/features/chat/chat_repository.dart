@@ -13,10 +13,10 @@
 /// 참고: 0006(messages), 0024(RLS·실시간), docs/develop_plan.md §4 2.3.
 library;
 
-import 'dart:io';
-
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/media/attachment.dart';
 import '../../domain/models/chat_message.dart';
 
 class ChatRepository {
@@ -88,24 +88,20 @@ class ChatRepository {
   ///   권한 키라 반드시 본인 user_id 폴더여야 한다. 경로는 ASCII 만(한글 금지).
   Future<void> sendImage({
     required String receiverId,
-    required File file,
+    required XFile file,
   }) async {
     final me = _client.auth.currentUser;
     if (me == null) {
       throw StateError('로그인이 필요합니다. 다시 로그인 후 시도해 주세요.');
     }
 
-    // 확장자 보존(소문자, jpg/png/webp 외에는 jpg 로 폴백 — 서버 MIME 검증과 일치).
-    final ext = _safeExtension(file.path);
-    final objectKey =
-        '${me.id}/${DateTime.now().millisecondsSinceEpoch}_${_randomToken()}.$ext';
-
-    // 1단계: Storage 업로드.
-    await _client.storage.from(_imageBucket).upload(
-          objectKey,
-          file,
-          fileOptions: FileOptions(contentType: 'image/$ext'),
-        );
+    // 브라우저 임시 주소에는 파일 확장자가 없다. 실제 파일의 형식으로 저장한다.
+    final image = await readChatImage(file);
+    final objectKey = '${me.id}/${DateTime.now().microsecondsSinceEpoch}_${_randomToken()}.${image.format}';
+    await _client.storage.from(_imageBucket).uploadBinary(
+      objectKey, image.bytes,
+      fileOptions: FileOptions(contentType: 'image/${image.format}'),
+    );
 
     // 2단계: 메시지 INSERT. 실패하면 1단계 보상(업로드 파일 삭제) 후 재던짐.
     try {
@@ -132,16 +128,6 @@ class ChatRepository {
     return _client.storage
         .from(_imageBucket)
         .createSignedUrl(objectKey, _signedUrlTtl);
-  }
-
-  /// 파일 경로에서 허용 확장자만 추출. 미지원 확장자는 jpg 로 폴백.
-  static String _safeExtension(String path) {
-    final dot = path.lastIndexOf('.');
-    if (dot == -1 || dot == path.length - 1) return 'jpeg';
-    final ext = path.substring(dot + 1).toLowerCase();
-    if (ext == 'jpg') return 'jpeg'; // MIME 와 통일(image/jpeg)
-    if (ext == 'png' || ext == 'webp' || ext == 'jpeg') return ext;
-    return 'jpeg';
   }
 
   /// 파일명 충돌 방지용 짧은 난수 토큰(시각 + 이 값으로 사실상 유일).

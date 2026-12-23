@@ -76,9 +76,13 @@ export async function generateDraftText(
       contents: [{ role: "user", parts: [{ text: userPrompt }] }],
       generationConfig: { maxOutputTokens: 1024, thinkingConfig },
     }),
-    signal: AbortSignal.timeout(30000),
-  }).catch(() => {
+    // 실제 호출이 30초를 넘기도 한다. 중복 요청 잠금 90초 안에 저장할 여유를 둔다.
+    signal: AbortSignal.timeout(70000),
+  }).catch((error: unknown) => {
     // 호출 로그에 인증 정보나 입력 문구가 남지 않도록 외부 예외를 그대로 전달하지 않는다.
+    if (error instanceof DOMException && error.name === "TimeoutError") {
+      throw new Error("gemini_timeout");
+    }
     throw new Error("gemini_network_failed");
   });
   if (response.status === 429) {
@@ -117,7 +121,7 @@ export async function generateDraftText(
 // 외부 오류와 예외 메시지에는 요청 본문이 섞일 수 있어 사전에 정의한 코드만 남긴다.
 export function geminiFailureCode(error: unknown): string {
   if (error instanceof Error &&
-    /^gemini_(http_[1-5][0-9]{2}|network_failed|invalid_response|incomplete_response|empty_response)$/.test(error.message)
+    /^gemini_(http_[1-5][0-9]{2}|timeout|network_failed|invalid_response|incomplete_response|empty_response)$/.test(error.message)
   ) return error.message;
   return "gemini_failed";
 }

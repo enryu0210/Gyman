@@ -76,7 +76,7 @@ class _DocumentsState extends ConsumerState<RequiredDocumentsScreen> {
                     ),
                   ] else ...[
                     const Text(
-                      '최근 변경 사항은 운영자 연락처, 회원 탈퇴 시 남는 기록, 건강정보 동의 철회와 AI 기록의 보관 기간입니다.',
+                      '웹 제공 시 접속 정보 처리와 회원 탈퇴 시 채팅 사진 삭제 기준을 추가했습니다. 다른 대화에 쓰인 트레이너 사진은 그 대화가 끝날 때까지 유지합니다.',
                     ),
                     const SizedBox(height: 12),
                     const Text(

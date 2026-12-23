@@ -12,11 +12,11 @@
 /// 다이얼로그 진입점 패턴: `Future<bool?> showXxxDialog(...)`, 성공 시 true(=업로드 완료).
 library;
 
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
+import '../../../core/media/attachment.dart';
 import '../../../core/util/date_format_ko.dart';
 import '../../../domain/models/enums.dart';
 import '../session_log/session_providers.dart';
@@ -28,7 +28,7 @@ import 'class_video_providers.dart';
 Future<bool?> showUploadClassVideoDialog(
   BuildContext context, {
   required String memberId,
-  required File file,
+  required XFile file,
   int? durationSec,
 }) {
   return showDialog<bool>(
@@ -50,7 +50,7 @@ class _UploadClassVideoDialog extends ConsumerStatefulWidget {
   });
 
   final String memberId;
-  final File file;
+  final XFile file;
   final int? durationSec;
 
   @override
@@ -86,7 +86,7 @@ class _UploadClassVideoDialogState
     if (!mounted) return;
     final state = ref.read(classVideoControllerProvider);
     if (state.hasError) {
-      final msg = state.error?.toString() ?? '영상 업로드에 실패했습니다.';
+      final msg = attachmentError(state.error, '영상 업로드에 실패했습니다. 파일과 연결 상태를 확인해 주세요.');
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(msg)));

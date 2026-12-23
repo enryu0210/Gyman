@@ -108,6 +108,15 @@ test("429에 일일 한도 표시가 있을 때만 자정까지 기본 문구를
   }
 });
 
+test("시간 초과를 통신 장애와 구분하고 재호출하지 않는다", async (t) => {
+  const call = t.mock.method(globalThis, "fetch", async () => {
+    throw new DOMException("외부 오류 원문", "TimeoutError");
+  });
+  await assert.rejects(generateDraftText(request),
+    (error) => geminiFailureCode(error) === "gemini_timeout");
+  assert.equal(call.mock.callCount(), 1);
+});
+
 test("통신 오류와 잘못된 응답에도 외부 예외 원문을 남기지 않는다", async (t) => {
   const call = t.mock.method(globalThis, "fetch", async () => {
     throw new Error("비공개 정보");

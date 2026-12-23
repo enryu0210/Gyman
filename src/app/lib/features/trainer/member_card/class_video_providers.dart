@@ -9,9 +9,8 @@
 /// SnackBar 는 호출 측(카드/화면)이, 컨트롤러는 상태만 — UI/Riverpod 패턴(CLAUDE.md).
 library;
 
-import 'dart:io';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../core/supabase/supabase_client.dart';
 import '../../../domain/models/class_video.dart';
@@ -48,7 +47,7 @@ class ClassVideoController extends AutoDisposeAsyncNotifier<void> {
   /// [sessionId] 가 있으면 특정 수업에 연결해 저장(선택).
   Future<void> upload({
     required String memberId,
-    required File file,
+    required XFile file,
     String? title,
     int? durationSec,
     String? sessionId,

@@ -12,22 +12,22 @@ BEGIN
   PERFORM set_config('request.jwt.claim.sub',account::text,true);
   SET LOCAL ROLE authenticated;
   BEGIN
-    PERFORM public.accept_required_documents(other,'2026-12-17','2026-12-23',true,true);
+    PERFORM public.accept_required_documents(other,'2026-12-17','2026-12-23.2',true,true);
     RAISE EXCEPTION '계정 전환 차단 실패';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   BEGIN
-    PERFORM public.accept_required_documents(account,'2026-12-17','2026-12-23',true,false);
+    PERFORM public.accept_required_documents(account,'2026-12-17','2026-12-23.2',true,false);
     RAISE EXCEPTION '한 항목만 동의할 수 없음';
   EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
   BEGIN
-    PERFORM public.accept_required_documents(account,'old','2026-12-23',true,true);
+    PERFORM public.accept_required_documents(account,'2026-12-17','2026-12-23',true,true);
     RAISE EXCEPTION '구버전 허용';
   EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
-  PERFORM public.accept_required_documents(account,'2026-12-17','2026-12-23',true,true);
+  PERFORM public.accept_required_documents(account,'2026-12-17','2026-12-23.2',true,true);
   SELECT agreed_at INTO STRICT saved_at FROM public.user_consents WHERE user_id=account;
-  PERFORM public.accept_required_documents(account,'2026-12-17','2026-12-23',true,true);
+  PERFORM public.accept_required_documents(account,'2026-12-17','2026-12-23.2',true,true);
   IF NOT EXISTS(SELECT FROM public.user_consents WHERE user_id=account AND terms_version='2026-12-17'
-      AND privacy_version='2026-12-23' AND agreed_at=saved_at AND sensitive_revision=2
+      AND privacy_version='2026-12-23.2' AND agreed_at=saved_at AND sensitive_revision=2
       AND sensitive_withdrawn_at IS NOT NULL AND sensitive_version IS NULL) THEN
     RAISE EXCEPTION '기존 선택이 변경됨';
   END IF;

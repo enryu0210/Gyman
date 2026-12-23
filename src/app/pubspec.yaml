@@ -61,6 +61,8 @@ dependencies:
   # 채팅 사진 첨부 — 갤러리/카메라에서 이미지 선택 (S2 / 2.3, develop_plan §0)
   # 수업 영상 업로드(촬영/갤러리 선택)에도 재사용 — pickVideo(maxDuration)
   image_picker: ^1.1.0
+  # 브라우저의 임시 영상 주소는 업로드를 마친 뒤 직접 해제한다.
+  web: 1.1.1
 
   # 수업 영상 재생 — 비공개 버킷 서명 URL 을 인라인 재생 (S 시리즈, develop_plan §0)
   video_player: ^2.9.1

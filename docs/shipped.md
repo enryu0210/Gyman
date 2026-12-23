@@ -1,5 +1,7 @@
 # 구현 완료 현황 (Shipped) — 결과만
 
+> [웹 베타 배포와 실제 AI 검증](web_beta_launch.md)에 0074~0075와 채팅 첨부 정리, 인증 및 배포 결과를 기록했다.
+
 > [웹 베타 통합 기준](web_beta_integration.md) 운영자·센터 관리·인수인계·수납·정산과 회원 보호 기능을 같은 버전에 포함한다. 아래 내용은 각 작업 당시의 기록이다.
 
 > **이 문서의 용도:** "지금 앱에 무엇이 있고, 앞으로 코드를 만질 때 무엇을 지켜야 하는가"만 모은다.
@@ -60,7 +62,7 @@
 
 ## 2. 백엔드 자산
 
-- 개발 DB에 `0067`까지 적용했다. `0052~0063`은 `design/app-redesign` 브랜치에 있다. [마이그레이션 목록](../src/supabase/migrations/README.md)
+- 개발 DB의 적용 기록은 `0075`까지다. 웹 베타 통합본에 센터 운영 기능도 포함한다. [마이그레이션 목록](../src/supabase/migrations/README.md)
 - **Edge Function 6종** — `generate-message-draft` / `generate-memo-draft` / `generate-renewal-pitch` / `generate-coaching-draft` / `delete-account` / `health`. 2026-12-23에 [네 가지 AI 초안 함수](gemini_helium.md#개발-서버-적용)를 갱신했다.
 - **Storage 버킷 3종** (전부 비공개 + 단기 서명 URL):
   | 버킷 | 용도 | object key 첫 세그먼트(=권한 키) |

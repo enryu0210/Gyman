@@ -8,9 +8,8 @@
 /// 있어 같은 대화는 캐시 공유, 다른 대화는 자동 분리된다.
 library;
 
-import 'dart:io';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../core/supabase/supabase_client.dart';
 import '../../domain/models/chat_message.dart';
@@ -58,7 +57,7 @@ class SendMessageController extends AutoDisposeAsyncNotifier<void> {
   /// 업로드+INSERT 보상 트랜잭션은 repository 가 담당.
   Future<void> sendImage({
     required String receiverId,
-    required File file,
+    required XFile file,
   }) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {

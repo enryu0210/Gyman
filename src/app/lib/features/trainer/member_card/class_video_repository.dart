@@ -16,10 +16,10 @@
 /// 참고: docs/design_class_videos.md §2~4, 0027 마이그레이션.
 library;
 
-import 'dart:io';
-
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/media/attachment.dart';
 import '../../../domain/models/class_video.dart';
 
 class ClassVideoRepository {
@@ -62,7 +62,7 @@ class ClassVideoRepository {
   ///   3) 2단계 실패 시 1단계 업로드 파일 hard delete(고아 방지) 후 재던짐.
   Future<void> upload({
     required String memberId,
-    required File file,
+    required XFile file,
     required String uploadedBy,
     String? title,
     int? durationSec,
@@ -74,12 +74,12 @@ class ClassVideoRepository {
     final objectKey = '$memberId/$unique.mp4';
 
     // 용량은 업로드 전에 측정해 메타에 남긴다(모니터링/정리용).
-    final sizeBytes = await file.length();
+    final sizeBytes = await checkVideoSize(file);
 
     // 1단계: Storage 업로드.
-    await _client.storage.from(_bucket).upload(
+    await _client.storage.from(_bucket).uploadBinary(
           objectKey,
-          file,
+          await readVideo(file, sizeBytes, durationSec),
           fileOptions: const FileOptions(contentType: 'video/mp4'),
         );
 

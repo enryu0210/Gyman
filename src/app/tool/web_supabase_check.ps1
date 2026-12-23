@@ -108,8 +108,9 @@ Invoke-GymanLocalSql "TRUNCATE private.ai_attempts, private.ai_request_guard;
   UPDATE private.ai_budget SET blocked_until=NULL, minute_limit=20;"
 try {
 # 브라우저에는 공개용 로컬 키와 이번에 발급한 일회용 가상 계정 정보만 필요하다.
+$clip = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot '../test/fixtures/blue_2s.mp4')))
 flutter test --no-pub --platform chrome --reporter expanded test/web_supabase.dart `
-  "--dart-define=LOCAL_ANON_KEY=$($local.ANON_KEY)" `
+  "--dart-define=BLUE_CLIP=$clip" "--dart-define=LOCAL_ANON_KEY=$($local.ANON_KEY)" `
   "--dart-define=LOCAL_REGISTRATION=$signup" "--dart-define=LOCAL_RECOVERY=$recovery" `
   "--dart-define=LOCAL_PASSWORD=$password" "--dart-define=LOCAL_RUN=$runId"
 if ($LASTEXITCODE -ne 0) { throw '웹 통합 테스트 실패' }

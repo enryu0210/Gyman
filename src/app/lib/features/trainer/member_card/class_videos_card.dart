@@ -14,13 +14,11 @@
 /// 컨트롤러는 상태만 — UI/Riverpod 패턴(CLAUDE.md).
 library;
 
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:video_player/video_player.dart';
 
+import '../../../core/media/attachment.dart';
 import '../../../core/util/date_format_ko.dart';
 import '../../../domain/models/class_video.dart';
 import '../../videos/class_video_player_page.dart';
@@ -28,12 +26,6 @@ import '../../videos/class_video_session_link.dart';
 import '../member/health_permission.dart';
 import 'class_video_providers.dart';
 import 'upload_class_video_dialog.dart';
-
-/// 클립 길이 상한(초) — 설계 §0.2. 풀세션 통영상 차단(비용 방어).
-const _maxDurationSec = 120;
-
-/// 파일 크기 상한(바이트) — 버킷 file_size_limit(0027)과 일치(250MB).
-const _maxSizeBytes = 262144000;
 
 /// 회원 1명당 보관 가능한 영상 개수 상한 — 저장비 방어선(설계 §7 B / §9.3).
 ///
@@ -62,6 +54,7 @@ class ClassVideosCard extends ConsumerStatefulWidget {
 
 class _ClassVideosCardState extends ConsumerState<ClassVideosCard> {
   final _picker = ImagePicker();
+  bool _selecting = false;
 
   /// 최근 몇 건까지 카드에 펼쳐 보일지.
   static const _visibleCount = 5;
@@ -71,7 +64,7 @@ class _ClassVideosCardState extends ConsumerState<ClassVideosCard> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final async = ref.watch(videosForMemberProvider(widget.memberId));
-    final busy = ref.watch(classVideoControllerProvider).isLoading;
+    final busy = ref.watch(classVideoControllerProvider).isLoading || _selecting;
     final allowed = canRecordHealth(ref, widget.memberId);
 
     // 현재 보관 개수(로드 완료 시에만). 한도 도달이면 업로드를 막는다(자동삭제 X).
@@ -145,7 +138,7 @@ class _ClassVideosCardState extends ConsumerState<ClassVideosCard> {
                   return Padding(
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Text(
-                      '아직 올린 영상이 없습니다. [영상 올리기]로 짧은 자세/폼 체크 클립을 공유하세요. (최대 $_maxDurationSec초)',
+                      '아직 올린 영상이 없습니다. [영상 올리기]로 짧은 자세/폼 체크 클립을 공유하세요. (최대 $maxVideoSeconds초)',
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: colors.onSurfaceVariant,
                       ),
@@ -187,50 +180,29 @@ class _ClassVideosCardState extends ConsumerState<ClassVideosCard> {
       return;
     }
 
-    final source = await _chooseSource();
-    if (source == null || !mounted) return;
-
-    final XFile? picked;
+    if (_selecting) return;
+    setState(() => _selecting = true);
+    XFile? picked;
     try {
+      final source = await _chooseSource();
+      if (source == null || !mounted) return;
       picked = await _picker.pickVideo(
         source: source,
-        // 촬영 시 길이 상한(플랫폼이 지원하면 캡처 단계에서 차단). 갤러리 선택은
-        // 측정 후 한 번 더 거른다.
-        maxDuration: const Duration(seconds: _maxDurationSec),
+        maxDuration: const Duration(seconds: maxVideoSeconds),
       );
-    } catch (e) {
-      _snack('영상을 불러오지 못했습니다. 권한을 확인해 주세요.');
-      return;
-    }
-    if (picked == null || !mounted) return; // 사용자가 취소
-
-    final file = File(picked.path);
-
-    // 1) 길이 검증 — 컨트롤러로 실제 길이를 재서 상한 초과를 거른다(비용 방어).
-    final durationSec = await _measureDurationSec(file);
-    if (!mounted) return;
-    if (durationSec != null && durationSec > _maxDurationSec) {
-      _snack('영상이 너무 깁니다. 최대 $_maxDurationSec초까지 올릴 수 있어요.');
-      return;
-    }
-
-    // 2) 용량 검증 — 버킷 상한과 동일(250MB).
-    final size = await file.length();
-    if (!mounted) return;
-    if (size > _maxSizeBytes) {
-      _snack('영상 용량이 너무 큽니다. 250MB 이하로 올려 주세요.');
-      return;
-    }
-
-    // 3) 제목·동의 다이얼로그 → 업로드.
-    final ok = await showUploadClassVideoDialog(
-      context,
-      memberId: widget.memberId,
-      file: file,
-      durationSec: durationSec,
-    );
-    if (ok == true && mounted) {
-      _snack('영상이 업로드되었습니다.');
+      if (picked == null || !mounted) return;
+      final duration = await inspectVideo(picked);
+      if (!mounted) return;
+      final ok = await showUploadClassVideoDialog(
+        context, memberId: widget.memberId, file: picked, durationSec: duration,
+      );
+      if (ok == true && mounted) _snack('영상이 업로드되었습니다.');
+    } catch (error) {
+      if (mounted) _snack(attachmentError(error, '영상 정보를 확인할 수 없습니다. 재생 가능한 MP4를 선택해 주세요.'));
+    } finally {
+      // 검증 도중 앱을 떠나거나 대화상자를 닫아도 브라우저 메모리를 돌려준다.
+      if (picked != null) releaseSelection(picked);
+      if (mounted) setState(() => _selecting = false);
     }
   }
 
@@ -256,21 +228,6 @@ class _ClassVideosCardState extends ConsumerState<ClassVideosCard> {
         ),
       ),
     );
-  }
-
-  /// 로컬 영상 파일의 길이(초)를 측정. 실패하면 null(메타 누락 허용).
-  /// VideoPlayerController 는 네이티브 리소스라 측정 후 반드시 dispose.
-  Future<int?> _measureDurationSec(File file) async {
-    final c = VideoPlayerController.file(file);
-    try {
-      await c.initialize();
-      final d = c.value.duration;
-      return d.inSeconds;
-    } catch (_) {
-      return null; // 코덱/포맷 문제 등 — 길이 검증은 건너뛰고 업로드는 진행
-    } finally {
-      await c.dispose();
-    }
   }
 
   void _snack(String msg) {
