@@ -10,13 +10,37 @@
   <meta name="description" content="Gyman 웹 베타에서 PT 일정과 수업 기록을 관리하세요.">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Gyman">
-  <link rel="apple-touch-icon" href="gyman.png">
-  <link rel="icon" type="image/png" href="gyman.png">
-  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon.png?v=2">
+  <link rel="manifest" href="manifest.json?v=2">
+  <link rel="preload" as="image" href="brand-splash.png">
   <title>Gyman · 웹 베타</title>
+  <style>
+    body { margin: 0; background: #090a0e; color: white; }
+    #launch {
+      position: fixed; inset: 0; display: grid; place-content: center;
+      z-index: 100; background: #090a0e; text-align: center;
+      font: 16px/1.6 system-ui, sans-serif;
+    }
+    #launch img { display: block; width: min(240px, 75vw, 72vh); height: auto; margin: auto; }
+    #launch button {
+      border: 0; border-radius: 12px; background: #c6ff00; color: #16181d;
+      padding: 12px 24px; font-weight: bold; cursor: pointer;
+    }
+    #launch a { color: #c6ff00; }
+  </style>
 </head>
-<body style="margin:0;background:#16181d;color:white">
-  <noscript>앱을 열려면 자바스크립트를 허용해 주세요. <a style="color:#c6ff00" href="support.html">지원 및 문의</a></noscript>
+<body>
+  <div id="launch">
+    <img src="brand-splash.png" width="240" height="208" alt="Gyman" fetchpriority="high">
+    <div id="launch-help" hidden>
+      <p role="status">앱 연결이 지연되고 있습니다.<br>인터넷 연결을 확인해 주세요.</p>
+      <button type="button">다시 시도</button>
+    </div>
+    <noscript>앱을 열려면 자바스크립트를 허용해 주세요. <a href="support.html">지원 및 문의</a></noscript>
+  </div>
+  <script src="launch.js"></script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

@@ -38,7 +38,8 @@ class NotificationService {
       // 쓰며, 예약은 "지금(tz.local)부터 N후" 상대 시각이라 기기 타임존 탐지 불필요.
       tz_data.initializeTimeZones();
 
-      const android = AndroidInitializationSettings('@mipmap/ic_launcher');
+      // 상태 표시줄에서는 배경이 없는 단색 심볼을 써야 바벨 윤곽이 유지된다.
+      const android = AndroidInitializationSettings('ic_gyman_status');
       // iOS 권한은 init 에서 요청하지 않고, 사용자가 알림을 켤 때 요청한다.
       const darwin = DarwinInitializationSettings(
         requestAlertPermission: false,

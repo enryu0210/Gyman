@@ -3,16 +3,16 @@
   "short_name": "Gyman",
   "start_url": ".",
   "display": "standalone",
-  "background_color": "#16181D",
+  "background_color": "#090A0E",
   "theme_color": "#16181D",
   "description": "트레이너와 회원이 함께 관리하는 수업 일정과 운동 기록",
   "orientation": "portrait-primary",
   "prefer_related_applications": false,
   "icons": [
-    {
-      "src": "gyman.png",
-      "sizes": "1024x1024",
-      "type": "image/png"
-    }
+    {"src": "icons/Icon-192.png?v=2", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icons/Icon-512.png?v=2", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icons/Icon-maskable-192.png?v=2", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
+    {"src": "icons/Icon-maskable-512.png?v=2", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+    {"src": "gyman.png?v=2", "sizes": "1024x1024", "type": "image/png", "purpose": "any"}
   ]
 }

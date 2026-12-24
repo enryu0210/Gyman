@@ -18,12 +18,14 @@ String page(String title, String body) =>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon.png?v=2">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="stylesheet" href="guide.css">
 <title>${escape(title)} · Gyman</title>
 </head>
 <body>
-<header><nav aria-label="주 메뉴"><a class="logo" href="./">GYMAN</a><a href="support.html">이용 안내</a>
+<header><nav aria-label="주 메뉴"><a class="logo" href="./"><img src="icons/Icon-192.png?v=2" width="36" height="36" alt="">GYMAN</a><a href="support.html">이용 안내</a>
 <a href="terms.html">이용약관</a><a href="privacy.html">개인정보 처리방침</a></nav></header>
 <main><small>$_label</small><h1>${escape(title)}</h1>$body
 <footer><a class="button" href="./">앱으로 돌아가기</a></footer></main>

@@ -10,7 +10,8 @@ const font = '../../src/app/assets/fonts/PretendardVariable.ttf';
 const files = new Map([
   ['/', 'studio/index.html'],
   ['/font.ttf', font],
-  ['/bolt.png', '../../src/app/assets/brand/splash_bolt.png'],
+  ['/gyman.png', '../../src/app/assets/brand/icon_mark.png'],
+  ['/favicon.png', '../../src/app/web/favicon.png'],
   ['/models.js', 'models.js'],
   ['/assets/rtm-s.onnx', 'assets/rtm-s.onnx'],
   ['/example.mp4', 'data/pose_squats.mp4'],

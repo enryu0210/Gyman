@@ -7,7 +7,8 @@ nav{display:flex;align-items:center;flex-wrap:wrap;gap:14px;padding:20px 6%;font
 a{color:inherit;text-underline-offset:4px}
 nav a,.button{text-decoration:none;font-weight:700}
 nav a:hover{text-decoration:underline}
-.logo{margin-right:auto;font-size:22px;font-weight:900;letter-spacing:-1px}
+.logo{display:inline-flex;align-items:center;gap:8px;margin-right:auto;font-size:22px;font-weight:900;letter-spacing:-1px}
+.logo img{width:36px;height:36px;border-radius:9px}
 main{padding:48px 6% 70px}
 small,.button{background:#c6ff00;color:#16181d;border-radius:8px;padding:7px 12px;font-weight:800}
 h1{font-size:clamp(28px,6vw,42px);letter-spacing:-.04em}

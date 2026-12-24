@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 단색 심볼은 알림용으로 크게 그려 둬서 홈 화면에서는 더 넓은 안전 여백을 준다. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background"/>
+    <foreground>
+        <inset android:drawable="@drawable/ic_launcher_foreground" android:inset="16%"/>
+    </foreground>
+    <monochrome>
+        <inset android:drawable="@drawable/ic_gyman_status" android:inset="23%"/>
+    </monochrome>
+</adaptive-icon>

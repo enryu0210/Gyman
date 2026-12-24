@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 알림 영역과 테마 아이콘은 기기가 색을 입히므로 G와 바벨의 윤곽만 남긴다. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M23,58.5 C17.5,34 38.5,17 54,19.5 Q63,20.5 69,26.5 L59,32 C45,25.5 32,35.5 33,50 Q49,49.5 67,35.5 L62,32.5 L78,28 L77,45 L71,39.5 Q46,59 23,58.5 Z"/>
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M24,61 Q30,61 35,60 C41,73 57,74 65,62 L50,62 L61.5,52.5 L77,52.5 L77,60 L76,60 C70,86 35.5,89.5 24,61 Z"/>
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M5,56 Q5,55 6,55 H8.5 V50 A2.5,2.5 0,0 1,13.5 50 V66 A2.5,2.5 0,0 1,8.5 66 V61 H6 Q5,61 5,60 Z M15,46 A2.8,2.8 0,0 1,20.6 46 V55 H23 V60 H20.6 V69 A2.8,2.8 0,0 1,15 69 Z"/>
+    <group android:pivotX="50" android:scaleX="-1">
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M5,56 Q5,55 6,55 H8.5 V50 A2.5,2.5 0,0 1,13.5 50 V66 A2.5,2.5 0,0 1,8.5 66 V61 H6 Q5,61 5,60 Z M15,46 A2.8,2.8 0,0 1,20.6 46 V55 H23 V60 H20.6 V69 A2.8,2.8 0,0 1,15 69 Z"/>
+    </group>
+</vector>

@@ -69,18 +69,12 @@
 
 ## 브랜드 마크 · 앱 아이콘 · 스플래시
 
-### 2026-12-24 별도 등록용 아이콘
+### 2026-12-24 앱과 웹 공통 아이콘
 
-카카오, 앱스토어와 웹에는 [Gyman 등록용 아이콘 모음](assets/brand/Gyman/)을 준비했다. 기존 G의 라임색 상승 화살표를 유지하고, 잉크색 배경 위에서 바벨과 아래쪽 획이 잘 보이도록 밝은 회백색을 쓴다. [파일별 사용 안내](docs/gyman_app_icon.md)를 참고한다. 현재 앱과 스플래시에 연결된 파일은 그대로 두었다.
-
-### 초기 디자인 기록
-
-- **마크 = 볼트 라임 번개(bolt)** 위에 잉크 블랙. 앱 무드("에너지=볼트 라임 한 색")를 한 글리프로 압축. 날카로운 지그재그 폴리곤 = 스포티/에너제틱.
-- **앱 아이콘:** 잉크 배경 + 번개(텍스트 없음 — 작게 축소돼도 읽히도록). 안드로이드는 adaptive(foreground=번개 / background=잉크 `#16181D`) + 구버전 폴백. iOS/web은 실사용 타깃 아니라 미생성.
-- **스플래시:** 잉크 배경(라이트/다크 공통 — 브랜드 스플래시는 항상 다크) + `번개 + GYMAN` 워드마크(Pretendard w800). 안드로이드 12+는 OS 규격상 번개 마크만.
-- **소스 = `src/app/tool/brand/gen_brand.py`** (Pillow 절차 생성). 색/모양/워드마크를 바꾸면 이 스크립트를 고치고 재생성:
-  `python tool/brand/gen_brand.py` → `dart run flutter_launcher_icons` → `dart run flutter_native_splash:create`.
-  결과물 `assets/brand/*.png`는 빌드 타임 입력일 뿐(런타임 번들 아님, `flutter:assets` 미등록).
+- [등록용 아이콘 모음](assets/brand/Gyman/)의 라임색 상승 화살표와 회백색 바벨이 합쳐진 G를 사용한다. 별도 원본과 ZIP은 보존한다. 운동 종목이나 수업 기록을 나타내는 메뉴 아이콘과 구분한다.
+- Android·iOS·Windows와 웹, 로그인 상단에 같은 심볼을 쓴다. 데이터 화면의 잉크색은 유지하고, 시작 화면 배경은 새 아이콘의 가장자리와 이어지도록 `#090A0E`로 맞춘다.
+- iOS·Android 11 이하·웹의 스플래시는 심볼과 라임색 GYMAN 글자(Pretendard 800)를 가운데 배치한다. Android 12 이상에서는 원형 표시 영역 안에 심볼만 넣는다. 알림과 Android 테마 아이콘은 배경이 없는 단색 윤곽을 사용한다.
+- [동기화 도구](src/app/tool/brand/sync_brand.cjs)가 등록 파일을 복사하고 시작 화면을 준비한다. [브랜드 적용과 검증](docs/gyman_app_icon.md)에 재생성 순서와 웹 캡처가 있다.
 
 ## 미리보기
 - 디자인 피치 보드(초기 회원/트레이너 홈 목업): https://claude.ai/code/artifact/53aa62a1-f61a-4d70-8756-ee62d36f4752

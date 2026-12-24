@@ -17,7 +17,6 @@ import 'package:supabase_flutter/supabase_flutter.dart' show OAuthProvider;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/config/env.dart';
-import '../../core/theme/app_theme.dart';
 import '../legal/legal_content.dart';
 import 'admin_invite_dialog.dart';
 import 'auth_providers.dart';
@@ -422,18 +421,15 @@ class _Header extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return Column(
       children: [
-        // 브랜드 마크 — 볼트 라임 원 + 잉크 아이콘. 라이트/다크 동일(라임=fill).
-        Container(
-          width: 68,
-          height: 68,
-          decoration: const BoxDecoration(
-            color: AppTheme.volt,
-            shape: BoxShape.circle,
-          ),
-          child: const Icon(
-            Icons.fitness_center,
-            size: 34,
-            color: AppTheme.onVolt,
+        // 화면 판독기는 바로 아래 앱 이름만 읽고, 그림은 두 테마에서 같은 색으로 유지한다.
+        ClipRRect(
+          borderRadius: BorderRadius.circular(17),
+          child: Image.asset(
+            'assets/brand/icon_mark.png',
+            width: 68,
+            height: 68,
+            filterQuality: FilterQuality.high,
+            excludeFromSemantics: true,
           ),
         ),
         const SizedBox(height: 16),
