@@ -132,8 +132,12 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--studio", action="store_true", help="스쿼트 시제품용 자료만 준비")
     parser.add_argument("--validation", action="store_true", help="시제품과 공개 검증 영상 14개 준비")
+    parser.add_argument("--photos", action="store_true", help="관절 오차 검증용 COCO 사진과 RTMPose-S만 준비")
     args = parser.parse_args()
-    fetch("data/pose_squats.mp4", TFJS + "pose_squats.mp4")
+    if not args.photos:
+        fetch("data/pose_squats.mp4", TFJS + "pose_squats.mp4")
+    elif args.studio or args.validation:
+        parser.error("--photos는 단독으로 실행해 주세요.")
     # 시제품은 비교 실험용 인물 사진과 다른 모델을 내려받을 필요가 없다.
     if args.studio or args.validation:
         rtm_model("s", "acd4a1ef")
@@ -152,6 +156,10 @@ def main():
     with ThreadPoolExecutor(max_workers=4) as pool:
         list(pool.map(lambda r: fetch("data/" + r["name"], COCO + "val2017/" + r["name"]), rows))
     Path("data/poses.json").write_text(json.dumps(rows), encoding="utf-8")
+    if args.photos:
+        rtm_model("s", "acd4a1ef")
+        print("관절 위치가 표시된 사진 49장과 RTMPose-S 확인 완료")
+        return
     models()
     print("공개 사진 49장, 스쿼트 영상, 모델 8종 확인 완료")
 

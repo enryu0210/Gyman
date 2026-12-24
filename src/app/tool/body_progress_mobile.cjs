@@ -15,8 +15,9 @@ const button = (page, name) => page.getByRole('button', { name, exact: true });
 const tap = async (page, name) => button(page, name).click({ timeout: 6000 });
 const snap = async (page, name) => page.screenshot({ path: join(output, name + '.png') });
 const tree = async (page) => page.locator('body').ariaSnapshot();
-const wait = async (page, pattern) => {
-  for (let i = 0; i < 32; i++) {
+const wait = async (page, pattern, timeout = 9000) => {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
     if (pattern.test(await tree(page))) return;
     await page.waitForTimeout(220);
   }
@@ -177,8 +178,15 @@ async function main() {
       if (new URL(request.url()).pathname.endsWith('.onnx')) modelRequests.push(true);
     });
     const poseButton = '기준 사진 AI 참고선';
+    await require('./photo_joint_mobile.cjs').checkJoints(p, modelRequests, {
+      snap,
+      wait,
+      tree,
+      tap,
+      button,
+    });
     await tap(p, poseButton);
-    await wait(p, /골반선 기울기/);
+    await wait(p, /골반선 기울기/, 45000);
     assert.match(await tree(p), /어깨선 기울기/);
     assert.ok(modelRequests.length > 0);
     assert.equal((await coach.call('body_assessments?select=id&ai_result=not.is.null')).length, 0);
@@ -189,6 +197,20 @@ async function main() {
       await snap(p, 'ai-' + width);
     }
     await p.setViewportSize({ width: 390, height: 844 });
+    await p.waitForTimeout(400);
+    await tap(p, '관절 위치 수정');
+    await wait(p, /수정 적용/);
+    await p.getByRole('button', { name: /위로 1픽셀/ }).click();
+    await p.mouse.move(2, 2);
+    await p.waitForTimeout(650);
+    await tap(p, '수정 적용');
+    await wait(p, /AI 원본에서 옮긴 거리/);
+    await p.mouse.move(135, 660);
+    await p.mouse.wheel(0, 300);
+    await p.waitForTimeout(420);
+    assert.match(await tree(p), /오른 어깨[\s\S]{0,50}1\.0px/);
+    assert.doesNotMatch(await tree(p), /먼저 찍은 기준점/);
+    console.log('수정한 1픽셀을 보정량으로만 표시');
     await p.getByRole('button', { name: /참고선 닫기/ }).click();
     await wait(p, /기준 사진 AI 참고선/);
     // 이미 열어 둔 화면이라도 회원이 거부하면 모델을 다시 실행하지 않는다.
@@ -223,6 +245,10 @@ async function main() {
     const refresh = (page) => page.getByRole('button', { name: /사진 새로고침/ }).click();
     await refresh(viewer);
     await wait(viewer, /같은 위치에서 촬영한/);
+    assert.doesNotMatch(
+      await tree(viewer),
+      /기준점 표시|AI와 비교|관절 위치 수정|직접 표시 후 AI 비교/,
+    );
     for (const [width, height, weeks, days] of [
       [390, 844, 4, 28],
       [320, 680, 8, 55],
@@ -274,6 +300,10 @@ async function main() {
     await wait(viewer, /28일 전 연습용/);
     assert.doesNotMatch(await tree(viewer), /같은 위치에서 촬영한/);
     assert.deepEqual(memberModel, []);
+    assert.doesNotMatch(
+      await tree(viewer),
+      /기준점 표시|AI와 비교|관절 위치 수정|직접 표시 후 AI 비교/,
+    );
     console.log('방향 분리, 동의 철회 후 등록 차단, 공개 취소 후 원본 접근 차단 확인');
   } catch (e) {
     console.log(stage);
