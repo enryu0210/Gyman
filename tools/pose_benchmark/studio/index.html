@@ -7,6 +7,7 @@
     <title>스쿼트 자세 분석 · Gyman</title>
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/review.css" />
     <script type="module" src="/app.js"></script>
   </head>
   <body>
@@ -62,7 +63,9 @@
       <div class="title">
         <h1>스쿼트 자세 분석</h1>
         <div class="actions">
-          <button type="button" id="demo" hidden>예시로 돌아가기</button>
+          <button type="button" id="demo" aria-label="예시로 돌아가기" hidden>
+            예시로 돌아가기
+          </button>
           <button type="button" id="choose">
             <svg><use href="#folder" /></svg>내 영상 열기
           </button>
@@ -74,6 +77,7 @@
           <div id="stage">
             <canvas id="ambient" width="64" height="64" aria-hidden="true"></canvas>
             <canvas id="screen" aria-label="스쿼트 영상과 관절 위치"></canvas>
+            <canvas id="guides" aria-hidden="true"></canvas>
             <div class="stage-top">
               <span class="source"
                 ><svg><use href="#movie" /></svg><span id="source">예시 영상</span></span
@@ -88,7 +92,7 @@
               <span id="problem" role="alert"></span><button id="reset">예시 영상 열기</button>
             </div>
             <div id="weak" hidden>전신을 확인하기 어려운 구간</div>
-            <video id="video" muted playsinline preload="auto" hidden></video>
+            <video id="video" muted playsinline preload="auto" aria-hidden="true"></video>
           </div>
           <fieldset class="controls" disabled>
             <legend class="sr">재생 도구</legend>
@@ -130,6 +134,47 @@
           </fieldset>
         </section>
         <div class="review">
+          <section id="inspector" class="card" hidden aria-label="현재 장면 분석">
+            <div class="modes" role="group" aria-label="분석 항목">
+              <button data-mode="angles" aria-pressed="true">관절 각도</button>
+              <button data-mode="knees" aria-pressed="false">무릎 이동</button>
+              <button data-mode="torso" aria-pressed="false">상체 기울기</button>
+              <button data-mode="balance" aria-pressed="false">좌우 균형</button>
+            </div>
+            <div class="values">
+              <div>
+                <span id="labelA"></span><strong id="valueA"></strong><small id="subA"></small>
+              </div>
+              <div>
+                <span id="labelB"></span><strong id="valueB"></strong><small id="subB"></small>
+              </div>
+            </div>
+            <p id="reading"></p>
+            <div id="compare" hidden>
+              <button id="standing" aria-pressed="false">서 있을 때</button>
+              <div class="scene-nav">
+                <button id="earlier" aria-label="이전 최저점">
+                  <svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" /></svg>
+                </button>
+                <button id="bottom"></button>
+                <button id="later" aria-label="다음 최저점">
+                  <svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></svg>
+                </button>
+              </div>
+            </div>
+            <details>
+              <summary>측정 기준과 촬영 방법</summary>
+              <p id="method"></p>
+              <p>
+                카메라를 수평으로 고정하고 서 있는 자세부터 한 사람의 어깨와 양발이 보이게 찍어
+                주세요. 비스듬한 촬영과 좌우 반전은 방향과 각도에 영향을 줘요.
+              </p>
+              <p>
+                영상에 보이는 2차원 추정값이에요. 재생 중 측정 사이의 위치는 보간하며 가리거나
+                기준이 부족한 항목은 — 로 표시해요.
+              </p>
+            </details>
+          </section>
           <section class="card highlights">
             <h2>최저점 장면 <span id="count" hidden></span></h2>
             <div id="progress">
@@ -156,8 +201,12 @@
           </section>
           <section class="card path">
             <h2>
-              <svg><use href="#trend" /></svg>골반 높이 <span id="current"></span>
+              <svg><use href="#trend" /></svg><span id="chartTitle">골반 높이</span>
+              <span id="current"></span><button type="button" id="switchChart" hidden></button>
             </h2>
+            <div id="chartKey" hidden>
+              <span id="keyA"></span><span id="keyB"></span><span id="scale"></span>
+            </div>
             <div class="plot">
               <canvas id="chart" aria-label="시간에 따른 골반 높이와 최저점"></canvas>
               <input
@@ -180,8 +229,8 @@
       <footer>
         <svg><use href="#hint" /></svg>
         <p>
-          한 사람의 전신이 보이는 고정된 영상에 적합해요. 최저점은 트레이너가 확인할 참고
-          장면입니다.
+          영상 속 각도와 움직임은 촬영 방향에 따라 달라져요. 최저점은 트레이너가 직접 확인할 참고
+          장면이에요.
         </p>
       </footer>
     </main>

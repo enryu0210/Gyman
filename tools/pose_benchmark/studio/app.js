@@ -1,5 +1,7 @@
 import { analyze, loadVideo, seek } from './analysis.js';
 import { poseAt } from './motion.js';
+import { createReview } from './review.js';
+import { displayGuides, drawGuides } from './guides.js';
 import { showFrame, thumbnail, timeText, showMarkerTimes, renderFrame } from './player.js';
 
 const el = (id) => document.getElementById(id);
@@ -13,6 +15,8 @@ let job,
 let samples = [],
   scenes = [];
 let preview = null;
+let pausedTime = null;
+const review = createReview(jump, paint);
 
 function updatePlayback() {
   const play = video.paused || video.ended;
@@ -24,7 +28,13 @@ function updatePlayback() {
 
 function paint() {
   if (!ready || video.seeking) return;
-  showFrame(video, poseAt(samples, video.currentTime), samples, scenes, true);
+  // 일부 디코더는 같은 장면으로 이동해도 수 ms 다른 시각을 보고한다.
+  // 직접 선택한 장면은 분석에 쓴 표본 시각으로 수치와 비교 기준을 맞춘다.
+  const time = pausedTime ?? video.currentTime;
+  const points = poseAt(samples, time);
+  const guide = review.update(points, time);
+  showFrame(video, points, samples, scenes, true, time);
+  displayGuides(el('guides'), video, el('overlay').checked ? points : null, guide);
 }
 
 function refresh() {
@@ -42,12 +52,16 @@ function release() {
   video.load();
   if (objectUrl) URL.revokeObjectURL(objectUrl);
   objectUrl = null;
+  pausedTime = null;
   preview = null;
   samples = [];
   scenes = [];
-  for (const id of ['screen', 'ambient', 'chart']) {
+  review.setData([], [], 1);
+  for (const id of ['screen', 'ambient', 'chart', 'guides']) {
     const canvas = el(id);
-    canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+    const ctx = canvas.getContext('2d');
+    ctx.resetTransform();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
   }
   el('list').replaceChildren();
   el('marks').replaceChildren();
@@ -73,12 +87,15 @@ function problem(text) {
   notice.hidden = false;
   el('problem').textContent = text;
   message('예시 영상으로 시작하거나 다른 파일을 선택해 주세요.');
+  // 아래쪽 그래프를 보거나 화면을 돌린 뒤에도 오류 안내와 다시 열기 버튼이 보여야 한다.
+  notice.scrollIntoView({ block: 'nearest' });
 }
 
 function jump(time) {
   if (!ready) return;
   video.pause();
-  video.currentTime = Math.min(video.duration, Math.max(0, time));
+  pausedTime = Math.min(video.duration, Math.max(0, time));
+  video.currentTime = pausedTime;
   paint();
 }
 
@@ -87,12 +104,29 @@ async function download(scene, button, signal) {
   const source = document.createElement('video');
   source.muted = true;
   const withPose = el('overlay').checked;
+  // 저장 도중 다른 항목으로 전환해도 요청한 장면과 측정선의 조합을 유지한다.
+  const guide = withPose ? review.guide(scene.points, scene.t) : null;
+  source.playsInline = true;
+  source.setAttribute('aria-hidden', 'true');
+  el('stage').append(source);
   button.disabled = true;
   try {
     await loadVideo(source, video.src, signal);
     await seek(source, scene.t, signal);
     const canvas = document.createElement('canvas');
     renderFrame(canvas, source, withPose ? scene.points : null);
+    if (guide) {
+      const { width, height } = canvas;
+      drawGuides(
+        canvas.getContext('2d'),
+        scene.points,
+        guide,
+        width,
+        height,
+        width / height,
+        Math.min(width / 360, height / 420),
+      );
+    }
     const file = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
     signal.throwIfAborted();
     if (!file) throw Error();
@@ -106,6 +140,7 @@ async function download(scene, button, signal) {
   } finally {
     source.removeAttribute('src');
     source.load();
+    source.remove();
     button.disabled = false;
   }
 }
@@ -133,6 +168,7 @@ async function fillList(signal) {
   }
   await seek(video, scenes[0]?.t ?? 0, signal);
   signal.throwIfAborted();
+  pausedTime = scenes[0]?.t ?? 0;
   el('list').replaceChildren(rows);
   showMarkerTimes(scenes, video.duration);
   el('count').textContent = scenes.length;
@@ -189,6 +225,7 @@ async function openClip(file) {
     progress(1, '장면을 정리하고 있어요');
     await fillList(signal);
     signal.throwIfAborted();
+    review.setData(samples, scenes, video.videoWidth / video.videoHeight);
     ready = true;
     el('progress').hidden = true;
     controls.disabled = false;
@@ -215,6 +252,7 @@ function toggle() {
   } else video.pause();
 }
 video.addEventListener('play', () => {
+  pausedTime = null;
   updatePlayback();
   cancelAnimationFrame(animation);
   refresh();
@@ -234,8 +272,8 @@ el('file').onchange = (event) => {
 el('demo').onclick = el('reset').onclick = () => openClip();
 el('stop').onclick = () => problem('분석을 중지했습니다.');
 el('toggle').onclick = el('screen').onclick = toggle;
-el('prev').onclick = () => jump(video.currentTime - 0.2);
-el('next').onclick = () => jump(video.currentTime + 0.2);
+el('prev').onclick = () => jump((pausedTime ?? video.currentTime) - 0.2);
+el('next').onclick = () => jump((pausedTime ?? video.currentTime) + 0.2);
 el('rate').onchange = () => {
   video.playbackRate = Number(el('rate').value);
 };
@@ -257,6 +295,8 @@ document.onfullscreenchange = () =>
     'aria-label',
     document.fullscreenElement ? '전체 화면 종료' : '전체 화면',
   );
+// 주소 표시줄이나 전체 화면 전환으로 재생 영역만 바뀌어도 안내선 위치를 다시 맞춘다.
+new ResizeObserver(paint).observe(el('stage'));
 window.addEventListener('resize', paint);
 window.addEventListener('pagehide', release);
 window.addEventListener('pageshow', (event) => {

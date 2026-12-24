@@ -1,4 +1,5 @@
 import { findBottoms, lowestSample } from './motion.js';
+import { createTracker } from './tracking.js';
 
 // 브라우저의 메타데이터, 디코딩, 워커 중 어느 한쪽도 무한 대기하지 않는다.
 // 사용자가 영상을 바꾸면 대기 중인 이전 작업과 타이머도 같이 정리한다.
@@ -20,8 +21,10 @@ function waitFor(target, type, signal, action) {
       fail(
         new Error(
           target instanceof Worker
-            ? '분석을 시작할 수 없습니다. 최신 Chrome에서 다시 열어 주세요.'
-            : '이 영상을 읽을 수 없습니다. 재생 가능한 MP4 또는 WebM 파일을 선택해 주세요.',
+            ? '분석을 시작할 수 없습니다. 브라우저를 업데이트한 뒤 다시 열어 주세요.'
+            : target.error?.code === 4 && target.src.startsWith('blob:')
+              ? '이 영상을 읽을 수 없습니다. 브라우저가 선택한 파일을 재생하지 못했어요. 다른 브라우저로 열거나 재생 가능한 MP4로 저장해 다시 선택해 주세요.'
+              : '이 영상을 읽을 수 없습니다. 재생 가능한 MP4 또는 WebM 파일을 선택해 주세요.',
         ),
       );
     const done = (event) => {
@@ -72,17 +75,16 @@ export async function analyze(video, signal, update) {
   const worker = new Worker('/inference.js', { type: 'module' });
   const call = (data, transfer = []) =>
     waitFor(worker, 'message', signal, () => worker.postMessage(data, transfer));
-  // 큰 4K 파일도 한 번에 한 장만 전달한다. 워커가 사용한 프레임은 즉시 해제한다.
-  const sample = async (t, anchor) => {
-    await seek(video, t, signal);
-    const frame = await createImageBitmap(video);
-    if (signal.aborted) frame.close();
-    signal.throwIfAborted();
-    return call({ frame, t, anchor }, [frame]);
-  };
   const frames = [];
   const scenes = [];
   try {
+    const track = createTracker(video, (pixels) => call({ pixels }, [pixels.buffer]));
+    // 원본 영상은 재생 요소에 남겨 두고 한 번에 한 장의 추론만 기다린다.
+    const sample = async (t, anchor) => {
+      await seek(video, t, signal);
+      signal.throwIfAborted();
+      return track(t, anchor);
+    };
     await call({});
     const count = Math.max(1, Math.ceil((video.duration - 0.05) * 5));
     for (let i = 0; i < count; i++) {

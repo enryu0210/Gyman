@@ -1,4 +1,5 @@
 import { visible } from './motion.js';
+import { drawTrend } from './trends.js';
 
 const byId = (id) => document.getElementById(id);
 const links = [
@@ -117,7 +118,7 @@ export function drawChart(frames, scenes, t, duration) {
   const chart = byId('chart');
   const w = chart.clientWidth,
     h = chart.clientHeight;
-  const scale = window.devicePixelRatio || 1;
+  const scale = Math.min(2, window.devicePixelRatio || 1);
   if (chart.width !== Math.round(w * scale) || chart.height !== Math.round(h * scale)) {
     chart.width = Math.round(w * scale);
     chart.height = Math.round(h * scale);
@@ -133,6 +134,7 @@ export function drawChart(frames, scenes, t, duration) {
     ctx.lineTo(w, y);
   }
   ctx.stroke();
+  if (drawTrend(ctx, w, h, scenes, t, duration)) return;
   const values = frames.filter((f) => f.hip != null).map((f) => f.hip);
   if (!values.length) return;
   const low = Math.min(...values);
@@ -171,10 +173,9 @@ export function drawChart(frames, scenes, t, duration) {
   }
 }
 
-export function showFrame(video, points, frames, scenes, ready) {
+export function showFrame(video, points, frames, scenes, ready, t = video.currentTime) {
   if (video.readyState < 2) return;
-  const t = video.currentTime,
-    duration = video.duration;
+  const duration = video.duration;
   byId('ambient').getContext('2d').drawImage(video, 0, 0, 64, 64);
   const overlay = byId('overlay').checked;
   renderFrame(

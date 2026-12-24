@@ -1,0 +1,136 @@
+/* 휴대폰에서는 재생 도구와 현재 수치를 붙여 장면을 바꿀 때마다 목록으로 내려가지 않게 한다. */
+/* 일부 WebKit에서 숨겨진 비디오는 탐색이 끝나도 캔버스에 빈 프레임을 반환한다. */
+#stage video {position:absolute;top:0;left:0;opacity:0;pointer-events:none}
+#guides { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+#inspector {padding: 14px 18px 0; word-break:keep-all; flex:none}
+.modes, .values, #compare, .scene-nav {display:grid;align-items:center}
+.modes {grid-template-columns:1fr 1fr 1.2fr 1fr; background:#0f1115;padding:3px;border-radius:13px}
+.modes button {font-size:14px; white-space:nowrap; letter-spacing:-.04em;color:#c0c4cc;border-radius:10px}
+.modes button, #compare button, #inspector summary {min-height:44px}
+.modes [aria-pressed=true], .modes [aria-pressed=true]:hover:not(:disabled) {background:var(--volt);color:#12150b;font-weight:790}
+.values {grid-template-columns:1fr 1fr;margin:18px 0 13px}
+.values div {min-width:0;padding-left:12px;display:flex;flex-direction:column;gap:4px}
+.values div+div {border-left:1px solid #353840;padding-left:22px}
+.values span {font-size:14px;font-weight:650}
+.values span::before {content:"";display:inline-block;background:var(--volt);height:8px;width:8px;border-radius:50%;margin-right:7px}
+.values div+div span::before {background:#80e2ff}
+#inspector:has([data-mode="torso"][aria-pressed="true"]) .values div:first-child span::before,
+#inspector:has([data-mode="balance"][aria-pressed="true"]) .values div:first-child span::before {background:#80e2ff}
+#inspector:has([data-mode="torso"][aria-pressed="true"]) .values div+div span::before {background:#fff}
+#inspector:has([data-mode="balance"][aria-pressed="true"]) .values div+div span::before {background:var(--volt)}
+.values strong {font-size:32px;line-height:1.06;letter-spacing:-.045em; font-weight:800;white-space:nowrap}
+.values small {color:#c8cbd1;font-size:14px;font-weight:550;line-height:1.3}
+#reading {font-size:14px;line-height:1.48;color:#d4d7dd;font-weight:500;padding:0 4px}
+#compare {grid-template-columns:minmax(82px,1fr) 2fr;gap:9px;margin-top:14px}
+#compare button {font-size:14px}
+#compare :disabled {color:#797e88}
+#standing,.scene-nav {background:#24272e;border-radius:12px;border:1px solid #353840}
+#standing[aria-pressed=true],#bottom[aria-pressed=true] {color:var(--volt)}
+.scene-nav {grid-template-columns:44px 1fr 44px}
+#bottom {letter-spacing:-.02em}
+#inspector summary {display:flex;align-items:center;justify-content:space-between;cursor:pointer;list-style:none;color:#b7bdc7;font-size:14px;font-weight:550}
+#inspector summary::-webkit-details-marker {display:none}
+#inspector summary:after {content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.7px 1.7px 0;transform:rotate(45deg);margin-right:7px}
+#inspector details[open] summary:after {transform:rotate(225deg)}
+#inspector details p {font-size:14px;line-height:1.55;color:#c0c4cc;margin-bottom:13px}
+#inspector details p:first-of-type {color:#f4f6f8}
+#inspector details p:last-child {margin-bottom:19px}
+#player {scroll-margin-top:6px}
+#player:fullscreen #stage {min-height:0}
+button,summary,.switch {touch-action:manipulation}
+.path h2 {gap:7px}
+#switchChart {min-height:44px;padding:0 12px;background:#25282e;color:#e4e7ed;font-size:14px}
+#chartKey {display:flex;gap:12px;color:#d7dbe1;font-size:13px;margin:6px 0}
+#keyA:before,#keyB:before {display:inline-block;content:"";width:8px;height:8px;border-radius:50%;background:var(--key);margin-right:5px}
+#scale {margin-left:auto;color:#c0c4cc}
+.path .plot {margin-top:6px}
+@media(min-width:861px){
+  #workspace {align-items:start;gap:16px;grid-template-columns:minmax(0,1.42fr) minmax(362px,1fr)}
+  .review {display:contents}
+  #player {grid-column:1;grid-row:1/3;align-self:stretch}
+  #inspector {grid-column:2;grid-row:1}
+  .highlights {grid-column:2;grid-row:2;align-self:stretch;padding:16px 18px}
+  #inspector[hidden]+.highlights {grid-row:1/3}
+  .path {grid-column:1/-1;padding:16px 20px}
+  .path .plot {height:78px}
+  .jump canvas {height:54px}
+  .jump {padding:6px}
+  #list {gap:7px;max-height:300px}
+  #list:not(:empty){margin-top:10px}
+  .timestamp {font-size:18px}
+  #stage {min-height:clamp(366px,50vh,560px)}
+}
+@media(max-width:860px){
+  .wrap {width:min(640px,calc(100% - 24px))}
+  header .wrap {height:48px}
+  .brand img {width:34px;height:34px}
+  .title {margin:9px 0 11px;gap:6px}
+  .title:has(#demo:not([hidden])) {padding-bottom:0}
+  #demo {position:static;font-size:0;gap:0;width:44px;height:44px;flex:none}
+  #demo:before {content:'↺';font-size:23px}
+  #workspace,.review {gap:10px;min-width:0}
+  #inspector:not([hidden])~.highlights {order:1}
+  .path {padding:12px 15px}
+  #workspace {grid-template-columns:minmax(0,1fr)}
+  #player,.card {border-radius:17px}
+  #stage {min-height:clamp(255px,41svh,480px)}
+  .stage-top {inset:6px 8px auto}
+  .switch {min-height:44px}
+  .controls {padding:0 10px 4px}
+  .track,#scrub {height:37px}
+  #scrub::-webkit-slider-thumb {width:17px;height:17px;margin-top:-6.5px}
+  .buttons {gap:0}
+  .buttons button,#rate,.download {width:44px;min-height:44px;flex:none}
+  #rate {width:auto;min-width:49px}
+  #expand {margin-right:-7px}
+  .clock {margin-left:0}
+  #inspector {padding:10px 12px 0}
+  .values {margin:14px 0 11px}
+  .values strong {font-size:29px}
+  .values div {padding-left:6px}
+  .values div+div {padding-left:16px}
+  .values small, #reading {font-size:13px}
+  #reading {min-height:2.96em}
+  #compare {margin-top:8px}
+  .modes button {font-size:13.5px}
+  .privacy {font-size:12px}
+  footer {padding-bottom:env(safe-area-inset-bottom)}
+}
+@media(max-width:405px){
+  #duration,.clock span {display:none}
+  .title:has(#demo:not([hidden])) #choose svg {display:none}
+}
+@media(max-width:360px){
+  #switchChart {padding:0 7px;font-size:13px}
+  .path h2 {font-size:15px;gap:5px}
+  .path {padding:10px}
+  #current {font-size:13px}
+  .wrap {width:calc(100% - 16px)}
+  h1 {font-size:18px}
+  .brand {font-size:17px}
+  .privacy {font-size:11px}
+  #choose {padding:0 9px}
+  #inspector {padding:8px 8px 0}
+  .modes button {font-size:12.5px}
+  .values strong {font-size:27px}
+  .values small {font-size:12.5px}
+  #compare button {font-size:13px}
+  .controls {padding:0 7px 3px}
+}
+@media(max-height:510px) and (orientation:landscape) {
+  #stage {min-height:clamp(194px,calc(100svh - 100px),390px)}
+}
+/* 옆으로 돌리면 재생 영역과 비교 버튼을 한 화면에 둔다. */
+@media(min-width:680px) and (max-width:860px) and (max-height:510px) {
+  .wrap {width:calc(100% - 24px)}
+  #workspace {grid-template-columns:minmax(0,1.2fr) minmax(307px,1fr);align-items:start}
+  .review {display:contents}
+  #player,.path {grid-column:1}
+  #inspector,.highlights {grid-column:2}
+  #inspector:not([hidden])~.highlights {grid-row:2}
+  #duration,.clock span {display:none}
+  #inspector {padding:9px 9px 0}
+  .values div+div {padding-left:12px}
+  #reading {font-size:13px}
+  #current {font-size:12px}
+}

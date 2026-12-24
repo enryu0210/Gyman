@@ -175,6 +175,8 @@ test(
       () => Number.parseFloat(document.querySelector('#percent').textContent) > 0,
     );
     await get('stop').click();
+    assert.equal(await get('inspector').isVisible(), false);
+    assert.equal(await get('valueA').textContent(), '');
     assert.equal(await get('list').locator('button').count(), 0);
     assert.match(await get('problem').textContent(), /중지/);
     await get('file').setInputFiles({
@@ -187,6 +189,8 @@ test(
     );
     await inputBlankVideo(page);
     await completed();
+    assert.equal(await get('inspector').isVisible(), false);
+    assert.equal(await get('switchChart').isVisible(), false);
     assert.equal(await page.locator('.jump').count(), 0);
     assert.match(await get('summary').textContent(), /전신을 찾지/);
     assert.equal(await skeletonPixels(page), 0);

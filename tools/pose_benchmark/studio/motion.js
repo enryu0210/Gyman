@@ -1,14 +1,22 @@
 // 좌표는 원본 영상 너비와 높이에 대한 비율이다. 세로 영상의 무릎 각도는 픽셀 비율을 복원해야 한다.
 export function visible(point) {
   return (
-    !!point && point[2] >= 0.4 && point[0] >= 0 && point[0] <= 1 && point[1] >= 0 && point[1] <= 1
+    !!point &&
+    Number.isFinite(point[2]) &&
+    point[2] >= 0.4 &&
+    point[0] >= 0 &&
+    point[0] <= 1 &&
+    point[1] >= 0 &&
+    point[1] <= 1
   );
 }
-function kneeAngle(hip, knee, ankle, aspect) {
-  const ax = (hip[0] - knee[0]) * aspect,
-    ay = hip[1] - knee[1];
-  const bx = (ankle[0] - knee[0]) * aspect,
-    by = ankle[1] - knee[1];
+// 영상 평면에 투영된 세 점의 내각이다. 고관절과 무릎에 같은 좌표 기준을 쓴다.
+export function jointAngle(start, pivot, end, aspect) {
+  if (![start, pivot, end].every(visible) || !Number.isFinite(aspect) || aspect <= 0) return null;
+  const ax = (start[0] - pivot[0]) * aspect,
+    ay = start[1] - pivot[1];
+  const bx = (end[0] - pivot[0]) * aspect,
+    by = end[1] - pivot[1];
   if (Math.min(Math.hypot(ax, ay), Math.hypot(bx, by)) < 0.025) return null;
   return (Math.atan2(Math.abs(ax * by - ay * bx), ax * bx + ay * by) * 180) / Math.PI;
 }
@@ -26,7 +34,7 @@ export function measurePose(t, points, aspect) {
   for (const side of [11, 12]) {
     const leg = [points[side], points[side + 2], points[side + 4]];
     if (!leg.every(visible)) continue;
-    const angle = kneeAngle(...leg, aspect);
+    const angle = jointAngle(...leg, aspect);
     if (angle == null || leg[2][1] - hip < 0.05) continue;
     angles.push(angle);
     lengths.push(leg[2][1] - hip);
@@ -89,12 +97,24 @@ export function findBottoms(frames) {
   return results;
 }
 
+// 긴 영상을 휴대폰에서 재생할 때 매번 첫 프레임부터 찾지 않는다.
+export function sampleIndex(frames, t) {
+  let low = 0,
+    high = frames.length;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (frames[mid].t < t) low = mid + 1;
+    else high = mid;
+  }
+  return low;
+}
+
 // 동영상 재생 시 둘 다 관측된 관절만 보간한다. 가려진 구간에 뼈대를 만들어 넣지 않는다.
 export function poseAt(frames, t) {
   if (!frames.length) return null;
-  const index = frames.findIndex((frame) => frame.t >= t);
-  if (index < 0 || index === 0) {
-    const edge = frames.at(index);
+  const index = sampleIndex(frames, t);
+  if (index === frames.length || index === 0) {
+    const edge = frames[index === 0 ? 0 : frames.length - 1];
     return Math.abs(t - edge.t) <= 0.21 ? edge.points : null;
   }
   const a = frames[index - 1],

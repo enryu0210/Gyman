@@ -71,7 +71,8 @@ async function rtmPose(name) {
   const session = await ort.InferenceSession.create('/assets/' + name + '.onnx', {
     executionProviders: ['wasm'],
   });
-  const input = canvas(192, 256);
+  // 벤치마크가 이미지로 입력할 때만 캔버스를 만든다. 워커에서는 작은 RGBA 배열만 받는다.
+  let input;
   const plane = 192 * 256;
   const rgb = new Float32Array(plane * 3);
   const tensor = new ort.Tensor('float32', rgb, [1, 3, 256, 192]);
@@ -87,8 +88,12 @@ async function rtmPose(name) {
   }
   return {
     async infer(frame) {
+      input ??= canvas(192, 256);
       input.drawImage(frame, 0, 0, 192, 256);
-      const pixels = input.getImageData(0, 0, 192, 256).data;
+      return this.inferPixels(input.getImageData(0, 0, 192, 256).data);
+    },
+    async inferPixels(pixels) {
+      if (pixels.length !== plane * 4) throw Error('모델 입력 크기를 확인하세요.');
       for (let i = 0; i < plane; i++) {
         rgb[i] = (pixels[4 * i] - 123.675) / 58.395;
         rgb[plane + i] = (pixels[4 * i + 1] - 116.28) / 57.12;

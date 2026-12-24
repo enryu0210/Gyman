@@ -19,8 +19,14 @@ const files = new Map([
 for (const name of [
   'app.js',
   'motion.js',
+  'measurements.js',
+  'review.js',
+  'guides.js',
+  'review.css',
   'analysis.js',
   'inference.js',
+  'tracking.js',
+  'trends.js',
   'player.js',
   'style.css',
 ]) {
