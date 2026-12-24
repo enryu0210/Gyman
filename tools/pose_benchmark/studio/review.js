@@ -1,6 +1,7 @@
 import { measureForm, standingAt, standingSeries } from './measurements.js';
 import { sampleIndex } from './motion.js';
 import { setTrend } from './trends.js';
+import { createFlags } from './flags.js';
 
 const el = (id) => document.getElementById(id);
 const methods = {
@@ -109,12 +110,20 @@ export function createReview(jump, repaint) {
   const plot = (showHeight = false) =>
     setTrend(mode, samples, references, aspect, showHeight || el('inspector').hidden);
   const referenceAt = (t) => standingAt(samples, references, t);
+  const flags = createFlags((mode, time) => {
+    selectMode(mode);
+    jump(time);
+    if (window.matchMedia('(max-width: 860px)').matches) {
+      el('player').scrollIntoView({ block: 'start' });
+    }
+  });
   // 하나의 동작에서 서기와 최저점을 오갈 때 다음 동작의 기준이 섞이지 않도록 시각을 짝짓는다.
   function setData(frames, bottoms, ratio) {
     samples = frames;
     aspect = ratio;
     selected = 0;
     references = standingSeries(samples, aspect);
+    flags.setData(samples, references, bottoms, aspect);
     scenes = bottoms.map(({ t }) => ({ t, start: referenceAt(t)?.t }));
     el('inspector').hidden = !frames.some((f) => f.points);
     plot();
@@ -158,17 +167,21 @@ export function createReview(jump, repaint) {
     }
     text('reading', info.form ? hint : '이 구간에서는 전신을 확인하기 어려워요.');
     syncScene(t);
+    flags.update(t);
     return info;
   }
 
   text('method', methods[mode]);
   const buttons = document.querySelectorAll('[data-mode]');
+  function selectMode(next) {
+    mode = next;
+    buttons.forEach((item) => pressed(item, item.dataset.mode === mode));
+    text('method', methods[mode]);
+    plot();
+  }
   for (const button of buttons)
     button.onclick = () => {
-      mode = button.dataset.mode;
-      buttons.forEach((item) => pressed(item, item === button));
-      text('method', methods[mode]);
-      plot();
+      selectMode(button.dataset.mode);
       repaint();
     };
   el('switchChart').onclick = () => {

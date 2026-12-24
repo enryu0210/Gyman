@@ -92,12 +92,14 @@
               <span id="problem" role="alert"></span><button id="reset">예시 영상 열기</button>
             </div>
             <div id="weak" hidden>전신을 확인하기 어려운 구간</div>
+            <div id="activeFlag" hidden></div>
             <video id="video" muted playsinline preload="auto" aria-hidden="true"></video>
           </div>
           <fieldset class="controls" disabled>
             <legend class="sr">재생 도구</legend>
             <div class="track">
               <div id="marks" aria-hidden="true"></div>
+              <div id="bands" aria-hidden="true"></div>
               <input
                 id="scrub"
                 type="range"
@@ -162,9 +164,20 @@
                 </button>
               </div>
             </div>
+            <section id="flags" aria-labelledby="flagsTitle" hidden>
+              <h2 id="flagsTitle">다시 볼 구간 <span id="flagCount"></span></h2>
+              <p id="flagNote"></p>
+              <div id="flagList"></div>
+            </section>
             <details>
               <summary>측정 기준과 촬영 방법</summary>
               <p id="method"></p>
+              <p>
+                정면에서 두 발을 고정하고 촬영해 주세요. 서 있을 때보다 무릎 간격이 20% 이상
+                좁아지면서 무릎이 안쪽으로 움직이거나 골반 기울기가 한쪽으로 7° 이상 변한
+                상태가 0.3초 이상 이어지면 표시해요. 촬영 각도와 가림에 따라 놓치거나 잘못
+                표시할 수 있어요. 표시만으로 체중 분배나 부상 위험을 알 수 없어요.
+              </p>
               <p>
                 카메라를 수평으로 고정하고 서 있는 자세부터 한 사람의 어깨와 양발이 보이게 찍어
                 주세요. 비스듬한 촬영과 좌우 반전은 방향과 각도에 영향을 줘요.

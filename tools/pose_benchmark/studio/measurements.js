@@ -44,18 +44,25 @@ function standingFrame(frame, aspect) {
 // 짧은 가림 뒤에도 다른 동작의 서기 자세를 이어 붙이지 않는다.
 export function standingSeries(samples, aspect) {
   let previous = null,
-    reference = null;
+    reference = null,
+    tallest = 0;
   let bent = false;
   return samples.map((frame, i) => {
     // 동작 경계는 최저점을 찾을 때와 맞춘다. 두 번 연달아 충분히 펴지 못했다면
     // 두 번째 동작에 첫 번째 서기 기준이 남지 않아야 한다.
-    if (!frame.points || (i && frame.t - samples[i - 1].t > 0.25) || (bent && frame.bend >= 150)) {
+    const recovered = frame.bend >= 150 && frame.leg >= tallest * 0.91;
+    if (!frame.points || (i && frame.t - samples[i - 1].t > 0.25) || (bent && recovered)) {
       reference = previous = null;
+      tallest = 0;
       bent = false;
     }
-    if (frame.points && frame.bend <= 135) bent = true;
-    const current = standingFrame(frame, aspect);
-    if (current && previous && frame.t - previous.t >= 0.15) reference = current;
+    // 정면 하강 중에는 각도가 여전히 160도를 넘을 수 있어 기준이 최저점까지 따라가지 않게 한다.
+    if (frame.points && (frame.bend <= 135 || frame.leg < tallest * 0.9)) bent = true;
+    const current = bent || frame.leg < tallest * 0.96 ? null : standingFrame(frame, aspect);
+    if (current && previous && frame.t - previous.t >= 0.15) {
+      reference = { ...current, previousTime: previous.t };
+      tallest = Math.max(tallest, current.length, previous.length);
+    }
     previous = current;
     return reference;
   });

@@ -20,6 +20,8 @@ for (const name of [
   'app.js',
   'motion.js',
   'measurements.js',
+  'intervals.js',
+  'flags.js',
   'review.js',
   'guides.js',
   'review.css',

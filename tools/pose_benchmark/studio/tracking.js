@@ -35,6 +35,10 @@ export function createTracker(video, inferPixels) {
     const points = pose.points.filter(visible);
     const xs = points.map((p) => p[0] * w),
       ys = points.map((p) => p[1] * h);
+    // 상체가 흐려진 동안 다리만 확대하면 다음 프레임에서 어깨를 다시 찾기 어렵다.
+    if (!visible(pose.points[5]) || !visible(pose.points[6])) {
+      ys.push((pose.hip - Math.max(0.25, pose.leg)) * h);
+    }
     const x1 = Math.min(...xs),
       x2 = Math.max(...xs),
       y1 = Math.min(...ys),

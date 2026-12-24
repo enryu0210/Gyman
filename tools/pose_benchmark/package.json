@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node run.mjs",
     "studio": "node studio/serve.mjs",
-    "test:studio": "node --test studio/test/*.test.mjs"
+    "test:studio": "node --test studio/test/*.test.mjs",
+    "validate:studio": "node studio/test/validate.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.5.0",

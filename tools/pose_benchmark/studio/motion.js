@@ -25,10 +25,12 @@ const mean = (values) => values.reduce((a, b) => a + b, 0) / values.length;
 
 export function measurePose(t, points, aspect) {
   const empty = { t, points: null, hip: null };
-  if (!points || ![5, 6, 11, 12].every((i) => visible(points[i]))) return empty;
+  // 어깨가 잠깐 가려져도 골반과 다리가 보이면 하체 추적은 계속한다.
+  // 상체 각도와 정면 비교에는 각각 별도의 가시성 조건을 적용한다.
+  if (!points || ![11, 12].every((i) => visible(points[i]))) return empty;
   const hip = (points[11][1] + points[12][1]) / 2;
-  const shoulder = (points[5][1] + points[6][1]) / 2;
-  if (hip - shoulder < 0.065) return empty;
+  if (visible(points[5]) && visible(points[6]) && hip - (points[5][1] + points[6][1]) / 2 < 0.04)
+    return empty;
   const angles = [],
     lengths = [];
   for (const side of [11, 12]) {
@@ -63,30 +65,39 @@ export function findBottoms(frames) {
   const results = [];
   let standing = null;
   let descent = [];
+  let lastTime = -Infinity;
   for (const frame of frames) {
     // 가림 전후를 서로 다른 동작으로 취급한다. 반복 사이에는 서 있는 구간이 필요하다.
-    if (frame.hip == null) {
+    if (frame.hip == null || frame.t - lastTime > 0.25) {
       standing = null;
       descent = [];
+    }
+    lastTime = frame.t;
+    if (frame.hip == null) continue;
+    if (!standing) {
+      if (frame.bend >= 150) standing = frame;
       continue;
     }
-    if (frame.bend >= 150 && !descent.length) {
-      standing = frame;
+    // 정면에서는 앉아도 화면에 투영된 무릎이 거의 펴져 보인다.
+    // 발목과 골반의 높이 차이가 줄기 시작하면 서기 기준을 고정한다.
+    const drop = 1 - frame.leg / standing.leg;
+    if (!descent.length && frame.bend > 135 && drop < 0.09) {
+      if (frame.bend >= 150 && drop <= 0) standing = frame;
       continue;
     }
-    if (!standing) continue;
-    if (!descent.length && frame.bend > 135) continue;
     descent.push(frame);
 
     // 영상이 도중에 끊겼을 때도 일어나기 시작한 것이 보이는 장면만 남긴다.
-    if (frame.bend < 150 && frame !== frames.at(-1)) continue;
+    if ((frame.bend < 150 || drop > 0.09) && frame !== frames.at(-1)) continue;
     const candidate = lowestSample([standing, ...descent]);
     if (
       candidate &&
-      candidate.bend <= 135 &&
       candidate.hip - standing.hip > standing.leg * 0.09 &&
       candidate.hip - frame.hip > standing.leg * 0.045 &&
-      frame.bend - candidate.bend > 9 &&
+      ((candidate.bend <= 135 && frame.bend - candidate.bend > 9) ||
+        (candidate.leg < standing.leg * 0.8 &&
+          frame.leg - candidate.leg > standing.leg * 0.08 &&
+          descent.filter((sample) => sample.leg < standing.leg * 0.84).length >= 2)) &&
       descent.length >= 3
     ) {
       results.push(candidate);

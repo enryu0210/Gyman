@@ -44,6 +44,24 @@ button,summary,.switch {touch-action:manipulation}
 #keyA:before,#keyB:before {display:inline-block;content:"";width:8px;height:8px;border-radius:50%;background:var(--key);margin-right:5px}
 #scale {margin-left:auto;color:#c0c4cc}
 .path .plot {margin-top:6px}
+/* 재생 막대에는 구간을 두 줄로 표시하고 좁은 띠 대신 아래의 큰 버튼으로 이동한다. */
+#bands {position:absolute;inset:0 8px;pointer-events:none}
+#bands i {position:absolute;top:calc(50% + 6px);background:var(--flag);height:4px;border-radius:3px;min-width:2px}
+#bands .balance {top:calc(50% - 10px)}
+#activeFlag {position:absolute;bottom:8px;background:#0d1118ec;color:white;padding:7px 12px;border-radius:10px;font-weight:680;font-size:13px;pointer-events:none}
+.knees {--flag:#ffbd72}
+.balance {--flag:#94dfff}
+#flags {border-top:1px solid var(--line);margin:12px 0 0;padding:12px 2px 0}
+#flagsTitle {font-size:16px;justify-content:space-between}
+#flagCount {font-size:13px;color:#ced2da}
+#flagNote {font-size:13px;color:#c6c9d0;line-height:1.5;margin-top:5px}
+#flagList {display:grid;gap:6px;max-height:214px;overflow:auto;scrollbar-width:thin}
+#flagList:not(:empty) {margin-top:9px}
+#flagList button {background:#22252d;border:1px solid transparent;display:grid;grid-template-columns:1fr auto;justify-items:start;gap:4px 6px;font-size:14px;padding:10px 11px;min-height:60px;text-align:left}
+#flagList button[aria-current=true],#flagList button:hover {border-color:var(--flag)}
+#flagList strong {color:var(--flag);font-weight:710}
+#flagList span {font-size:13px;font-variant-numeric:tabular-nums}
+#flagList small {grid-column:1/-1;color:#d5d8df;font-size:13px;font-weight:520}
 @media(min-width:861px){
   #workspace {align-items:start;gap:16px;grid-template-columns:minmax(0,1.42fr) minmax(362px,1fr)}
   .review {display:contents}

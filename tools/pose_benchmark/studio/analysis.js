@@ -114,7 +114,8 @@ export async function analyze(video, signal, update) {
         });
       }
       const best = lowestSample(nearby);
-      scenes.push(best?.bend <= 140 ? best : candidate);
+      // 정면에서는 굽힘 각도보다 골반 하강이 뚜렷하므로 같은 후보 주변의 높이로 비교한다.
+      scenes.push(best && best.leg <= candidate.leg * 1.1 ? best : candidate);
     }
     const samples = [...frames, ...refined].sort((a, b) => a.t - b.t);
     return { frames, samples, scenes };

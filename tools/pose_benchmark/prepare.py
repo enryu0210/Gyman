@@ -106,14 +106,40 @@ def cases(annotations):
         }
 
 
+def validation_videos():
+    # 공개 연구 영상은 재현을 선택한 개발자만 받는다. 시제품의 제공 경로에는 넣지 않는다.
+    source = (
+        "https://raw.githubusercontent.com/nihar787airobotics/squat_dataset_publication/"
+        "8bb50ef0950b3cd5bf568537d62e953ed9be9831/data/raw/"
+    )
+    clips = json.loads(Path("studio/test/squats.json").read_text(encoding="utf-8"))
+    for clip in clips:
+        name = clip["name"]
+        if name == "pose_squats":
+            continue
+        if name.startswith("front"):
+            remote = f"front/person_{int(name[5:])}.mp4"
+        elif name.startswith("side"):
+            remote = f"side/side_person{int(name[4:])}.mp4"
+        else:
+            raise ValueError(f"검증 영상 구분 오류 · {name}")
+        local = f"results/validation/{name}.mp4"
+        CHECKS[local] = clip["sha256"]
+        fetch(local, source + remote)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--studio", action="store_true", help="스쿼트 시제품용 자료만 준비")
+    parser.add_argument("--validation", action="store_true", help="시제품과 공개 검증 영상 14개 준비")
     args = parser.parse_args()
     fetch("data/pose_squats.mp4", TFJS + "pose_squats.mp4")
     # 시제품은 비교 실험용 인물 사진과 다른 모델을 내려받을 필요가 없다.
-    if args.studio:
+    if args.studio or args.validation:
         rtm_model("s", "acd4a1ef")
+        if args.validation:
+            validation_videos()
+            print("정면·측면 검증 영상 확인 완료")
         print("공개 스쿼트 영상과 RTMPose-S 준비 완료")
         return
     fetch("data/truth.json", COCO + "annotations/person_keypoints_val2017.json")
