@@ -48,29 +48,42 @@ class MemberRecordsScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: async.when(
-        loading: () => const AppLoadingView(),
-        error: (e, _) => AppErrorView(
-          message: '기록을 불러오지 못했습니다.\n잠시 후 다시 시도해 주세요.',
-          onRetry: () => ref.invalidate(myRecordsProvider),
-        ),
-        data: (records) {
-          if (records.isEmpty) {
-            return const AppEmptyView(
-              icon: PhosphorIconsRegular.barbell,
-              message: '아직 기록된 수업이 없습니다.\n수업을 진행하면 여기에서 운동 내용을 볼 수 있어요.',
-            );
-          }
-          return RefreshIndicator(
-            onRefresh: () async => ref.invalidate(myRecordsProvider),
-            child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-              itemCount: records.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 12),
-              itemBuilder: (context, i) => _RecordCard(item: records[i]),
+      body: Column(
+        children: [
+          ListTile(
+            leading: const Icon(Icons.compare_outlined),
+            title: const Text('체형 사진 비교'),
+            subtitle: const Text('촬영 동의와 4주, 8주, 12주 변화'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/member/body'),
+          ),
+          Expanded(
+            child: async.when(
+              loading: () => const AppLoadingView(),
+              error: (e, _) => AppErrorView(
+                message: '기록을 불러오지 못했습니다.\n잠시 후 다시 시도해 주세요.',
+                onRetry: () => ref.invalidate(myRecordsProvider),
+              ),
+              data: (records) {
+                if (records.isEmpty) {
+                  return const AppEmptyView(
+                    icon: PhosphorIconsRegular.barbell,
+                    message: '아직 기록된 수업이 없습니다.\n수업을 진행하면 여기에서 운동 내용을 볼 수 있어요.',
+                  );
+                }
+                return RefreshIndicator(
+                  onRefresh: () async => ref.invalidate(myRecordsProvider),
+                  child: ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                    itemCount: records.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
+                    itemBuilder: (context, i) => _RecordCard(item: records[i]),
+                  ),
+                );
+              },
             ),
-          );
-        },
+          ),
+        ],
       ),
     );
   }

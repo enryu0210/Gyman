@@ -106,6 +106,16 @@ class MemberDetailScreen extends ConsumerWidget {
                 // 그중 "동작 큐로 연결할 수 있는" 항목만 구조화한 것이 이 카드다.
                 MemberConditionsCard(memberId: member.id),
                 const SizedBox(height: 16),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.compare_outlined),
+                    title: const Text('체형 사진 비교'),
+                    subtitle: const Text('촬영과 검수 · 4주, 8주, 12주 변화'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => context.push('/trainer/members/${member.id}/body'),
+                  ),
+                ),
+                const SizedBox(height: 16),
                 AiMessageCard(memberId: member.id, memberName: member.name),
                 const SizedBox(height: 16),
                 MemberNotesCard(memberId: member.id, memberName: member.name),

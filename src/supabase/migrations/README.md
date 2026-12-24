@@ -92,6 +92,7 @@
 | 0079 | `0079_account_security.sql` | 관리자 인증 및 접속 관리 |
 | 0080 | `0080_security_activity.sql` | 계정 활동 감지 |
 | 0081 | `0081_class_video_publications.sql` | [수업 장면 승인](../../../docs/class_video_review.md) 후 회원 전용 사진 조회. 앱과 코칭 함수를 함께 갱신한다. |
+| 0082 | `0082_body_photo_progress.sql` | [체형 사진 비교](../../../docs/body_photo_progress.md) 촬영 동의·검수·철회. 센터는 `operations/center_access.sql`도 함께 갱신한다. |
 
 ---
 
@@ -157,7 +158,7 @@
 
 1. https://supabase.com/ 로그인 후 본인 프로젝트 진입
 2. 좌측 메뉴 `SQL Editor` 클릭
-3. **0001~0081**을 번호 순서대로 적용한다. 선택적인 개발 데이터 0012는 아래 5번을 따른다. 이미 적용한 파일은 반복 실행하지 않는다.
+3. **0001~0082**를 번호 순서대로 적용한다. 선택적인 개발 데이터 0012는 아래 5번을 따른다. 이미 적용한 파일은 반복 실행하지 않는다.
 4. 각 파일 실행 후 `Success. No rows returned` 또는 에러 메시지 확인
 5. 0012는 시드 데이터 → 개발 환경에서만 실행
 6. 각 파일 하단의 **검증 SQL 주석**을 실행해 정책·CHECK 가 실제로 도는지 확인

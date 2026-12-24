@@ -269,6 +269,10 @@ BEGIN
       ORDER BY sent_at DESC,id LIMIT 1;
   ELSIF p_bucket='class-videos' THEN
     SELECT id,member_id INTO item,subject FROM public.class_videos WHERE storage_path=p_path LIMIT 1;
+  ELSIF p_bucket='body-photos' THEN
+    -- 원본 주소나 코멘트는 이력에 남기지 않고 요청자가 읽을 수 있는 기록만 연결한다.
+    SELECT id,member_id INTO item,subject FROM public.body_assessments
+      WHERE p_path IN (photos->>'front',photos->>'side',photos->>'back') LIMIT 1;
   END IF;
   IF item IS NULL THEN RAISE insufficient_privilege; END IF;
   PERFORM center_ops.record_media(p_bucket,item,subject,peer);

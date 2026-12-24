@@ -73,6 +73,7 @@ import '../../features/member/home/member_home_screen.dart';
 import '../../features/member/notices/member_notices_screen.dart';
 import '../../features/member/profile/member_profile_screen.dart';
 import '../../features/member/progress/member_progress_screen.dart';
+import '../../features/body_photos/photo_progress_screen.dart';
 import '../../features/member/records/member_records_screen.dart';
 import '../../features/member/shell/member_shell.dart';
 import '../../features/member/self_log/self_log_screen.dart';
@@ -231,6 +232,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           return MemberDetailScreen(memberId: id);
         },
         routes: [
+          GoRoute(
+            path: 'body',
+            builder: (context, state) =>
+                PhotoProgressScreen(memberId: state.pathParameters['id']!),
+          ),
           // 수업 기록 — 회원 상세 하위에 두면 back nav 가 자연스럽게 상세로.
           // 신규: /trainer/members/:id/session/new
           // 수정: /trainer/members/:id/session/:sid
@@ -332,6 +338,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ],
       ),
       // ─────────────────── 회원 드릴인 (셸 밖 = 하단 바 없음) ───────────────────
+      GoRoute(
+        path: '/member/body',
+        builder: (context, state) =>
+            Theme(data: AppTheme.dark, child: const PhotoProgressScreen()),
+      ),
       GoRoute(
         // 변화 추이 — 기록 탭에서 push. 경로는 개편 전 그대로(`/member/records/progress`)
         // 지만 라우트 계층상 형제라, 어느 탭에서 눌러도 탭이 튀지 않는다.

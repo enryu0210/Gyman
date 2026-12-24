@@ -90,7 +90,8 @@ try {
   Invoke-GymanRehearsalSql ($testBatch -join [Environment]::NewLine)
   Write-Output "기본 정책과 데이터베이스 시험 $($checks.Count)개 통과"
   foreach ($step in 'migrations/0079_account_security.sql','migrations/0080_security_activity.sql',
-      'migrations/0081_class_video_publications.sql','operations/video_publication_check.sql',
+      'migrations/0081_class_video_publications.sql','migrations/0082_body_photo_progress.sql',
+      'operations/video_publication_check.sql',
       'operations/center_access.sql','operations/center_monitor.sql','operations/security_activity_check.sql') {
     Invoke-GymanRehearsalSql ([IO.File]::ReadAllText("$root/src/supabase/$step"))
   }
