@@ -23,8 +23,8 @@ export function createTracker(video, inferPixels) {
   const ctx = input.getContext('2d', { willReadFrequently: true });
   if (!ctx) throw new Error('영상 처리 공간이 부족해요. 다른 창을 닫고 다시 시도해 주세요.');
   // 사진도 영상과 같은 축척·여백을 써야 화면에 표시할 때 원본 좌표가 맞는다.
-  const w = video.videoWidth ?? video.naturalWidth,
-    h = video.videoHeight ?? video.naturalHeight;
+  const w = video.videoWidth ?? video.naturalWidth ?? video.width,
+    h = video.videoHeight ?? video.naturalHeight ?? video.height;
   const original = { x: w / 2, y: h / 2, width: w, height: h };
   let previous;
 
@@ -118,5 +118,7 @@ export function createTracker(video, inferPixels) {
     const region = follow(first);
     return [await predict(region), await predict(region, true)];
   };
+  // 실시간 촬영은 확대 영역을 매번 바꾸면 정지한 사람도 움직이는 것처럼 보인다.
+  track.fullFrame = () => predict(original);
   return track;
 }

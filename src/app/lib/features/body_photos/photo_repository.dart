@@ -80,19 +80,21 @@ class PhotoRepository {
   Future<bool> canAdd(String id) async =>
       await _client.rpc('can_add_body_photo', params: {'p_member': id}) == true;
 
-  // 이미 열어 둔 비교 화면에서 시작하더라도 철회·인계 전 사진을 분석하지 않는다.
-  Future<bool> mayAnalyze(PhotoAlbum album, String recordId) async {
+  // 열린 화면에서 다시 촬영해도 인계 전 권한이나 철회 전 동의를 재사용하지 않는다.
+  Future<bool> mayGuide(PhotoAlbum album) async {
     if (!album.canAnalyze || !await canAdd(album.memberId)) return false;
     final profile = await _client
         .from('member_profiles')
         .select('photo_consent_changed_at,ai_consent_effective')
         .eq('id', album.memberId)
         .maybeSingle();
-    if (profile == null ||
-        profile['ai_consent_effective'] != true ||
-        profile['photo_consent_changed_at'] != album.revision) {
-      return false;
-    }
+    return profile != null &&
+        profile['ai_consent_effective'] == true &&
+        profile['photo_consent_changed_at'] == album.revision;
+  }
+
+  Future<bool> mayAnalyze(PhotoAlbum album, String recordId) async {
+    if (!await mayGuide(album)) return false;
     return await _client
             .from(_table)
             .select('id')

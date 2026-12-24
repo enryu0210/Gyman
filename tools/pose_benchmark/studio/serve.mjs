@@ -32,6 +32,8 @@ for (const name of [
   'review.css',
   'analysis.js',
   'photo.js',
+  'live-camera.js',
+  'live-stability.js',
   'inference.js',
   'tracking.js',
   'trends.js',

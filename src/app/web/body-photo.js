@@ -24,6 +24,36 @@ window.gymanPhotoJpeg = async (bytes) => {
 // 별도 서버에 사진을 보내지 않는다. 격리판에 포함된 동일 출처의 모델만 불러온다.
 (() => {
   const module = new URL('pose/photo.js', document.currentScript.src);
+  const guide = new URL('pose/live-camera.js', document.currentScript.src);
+  const cameras = new Map();
+  window.gymanStopGuide = (id) => cameras.get(id)?.abort();
+  window.gymanStartGuide = async (id, host, view, update) => {
+    if (!window.gymanHasPose || cameras.size) throw Error('촬영 준비 상태를 확인하세요.');
+    const job = new AbortController();
+    cameras.set(id, job);
+    // 모델을 읽는 도중 앱을 전환해도 나중에 카메라가 켜지지 않게 한다.
+    const interrupt = () => {
+      if (!job.signal.aborted) update('interrupted', 0);
+      job.abort();
+    };
+    document.addEventListener(
+      'visibilitychange',
+      () => {
+        if (document.hidden) interrupt();
+      },
+      { signal: job.signal },
+    );
+    window.addEventListener('pagehide', interrupt, { signal: job.signal });
+    try {
+      const { capturePhoto } = await import(guide.href);
+      if (document.hidden) interrupt();
+      job.signal.throwIfAborted();
+      return await capturePhoto(host, view, update, job, interrupt);
+    } finally {
+      job.abort();
+      cameras.delete(id);
+    }
+  };
   const jobs = new Map();
   window.gymanStopPhoto = (id) => jobs.get(id)?.abort();
   window.gymanAnalyzePhoto = async (id, bytes) => {

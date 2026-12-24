@@ -24,6 +24,8 @@ for (const name of [
   'measurements',
   'intervals',
   'photo',
+  'live-camera',
+  'live-stability',
 ])
   await copyFile(source('studio/' + name + '.js'), join(target, name + '.js'));
 for (const name of [model, 'models.js']) await copyFile(source(name), join(target, name));
