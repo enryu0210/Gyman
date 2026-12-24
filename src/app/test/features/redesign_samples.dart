@@ -8,6 +8,7 @@ import 'package:gyman/domain/models/session_record.dart';
 import 'package:gyman/domain/pt_reminder.dart';
 import 'package:gyman/domain/weight_trend.dart';
 import 'package:gyman/features/auth/auth_providers.dart';
+import 'security_samples.dart';
 import 'package:gyman/features/auth/role_repository.dart';
 import 'package:gyman/features/member/records/member_records_providers.dart';
 import 'package:gyman/features/member/records/member_records_repository.dart';
@@ -124,6 +125,7 @@ List<Override> samples({
   final next = sampleWeek[2].session;
   return [
     nowProvider.overrideWithValue(today),
+    ...sampleSecurity(),
     authStateProvider.overrideWith((ref) => Stream.value(_SampleUser())),
     currentRoleInfoProvider.overrideWith(
       (ref) async => UserRoleInfo(

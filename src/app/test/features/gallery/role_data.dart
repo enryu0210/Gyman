@@ -14,6 +14,7 @@ import 'package:gyman/features/admin/dashboard/admin_dashboard_repository.dart';
 import 'package:gyman/features/admin/support/support_inbox_providers.dart';
 import 'package:gyman/features/admin/support/support_inbox_repository.dart';
 import 'package:gyman/features/auth/auth_providers.dart';
+import '../security_samples.dart';
 import 'package:gyman/features/auth/role_repository.dart';
 import 'package:gyman/features/chat/chat_providers.dart';
 import 'package:gyman/features/coaching/coaching_providers.dart';
@@ -49,6 +50,7 @@ List<Override> accessDefaults({
   bool recovery = false,
   bool currentDocs = true,
 }) => [
+  ...sampleSecurity(),
   requiredDocumentsProvider.overrideWith((_) async => currentDocs),
   settingsRepositoryProvider.overrideWithValue(_NoConsentWrite()),
   isSupabaseReadyProvider.overrideWithValue(true),

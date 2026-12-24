@@ -13,6 +13,7 @@ const copy = 'gyman-recover-' + randomUUID();
 const inventory = readFileSync(join(__dirname, 'recovery_inventory.sql'));
 const check = readFileSync(join(__dirname, '../../src/supabase/operations/center_recovery_check.sql'));
 const access = readFileSync(join(__dirname, '../../src/supabase/operations/center_access_check.sql'));
+const security = readFileSync(join(__dirname, '../../src/supabase/operations/security_activity_check.sql'));
 const dbPath = '/var/lib/postgresql/data';
 const isolated = ['run', '--network', 'none', '--read-only', '--rm'];
 const files = ['access', 'deletions', 'database', 'objects'];
@@ -230,6 +231,8 @@ function verify() {
     checkCoverage(JSON.parse(archive.restore('access')), readEvents(copy));
     sql(copy, check);
     sql(copy, access);
+    // 표와 권한의 일치 외에도 복원된 로그인·업무 경보가 실제로 발생하는지 확인한다.
+    sql(copy, security);
     const counts = restored.split('\n');
     console.log(
       '독립 DB 복원 및 대조 ' +

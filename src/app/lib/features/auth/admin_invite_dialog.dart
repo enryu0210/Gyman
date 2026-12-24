@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../security/account_security.dart';
 import 'auth_providers.dart';
 import 'role_repository.dart';
 
@@ -78,6 +79,7 @@ Future<void> acceptStaffCode(
       notify('초대를 수락하지 못했습니다. 계정의 소속과 초대 상태를 확인해 주세요.');
       return;
     }
+    ref.invalidate(accountCheckProvider);
     ref.invalidate(currentRoleInfoProvider);
     notify(trainer ? '$center 트레이너로 등록되었습니다.' : '$center 관리자 권한이 연결되었습니다.');
   } catch (_) {
@@ -98,6 +100,7 @@ Future<void> showStaffInvite(
       scrollable: true,
       content: TextField(
         autofocus: true,
+        obscureText: true,
         autocorrect: false,
         enableSuggestions: false,
         textCapitalization: TextCapitalization.characters,

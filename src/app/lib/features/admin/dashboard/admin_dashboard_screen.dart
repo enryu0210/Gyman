@@ -13,6 +13,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:gyman/features/security/security_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -44,7 +45,7 @@ class AdminDashboardScreen extends ConsumerWidget {
           const _SupportInboxButton(),
           IconButton(
             tooltip: '설정',
-            icon: const Icon(Icons.settings_outlined),
+            icon: const SecuritySettingsIcon(Icons.settings_outlined),
             onPressed: () => context.push('/settings'),
           ),
         ],

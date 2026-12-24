@@ -52,6 +52,9 @@ import '../../features/admin/reports/monthly_report_screen.dart';
 import '../../features/admin/settlements/settlement_screen.dart';
 import '../../features/admin/support/support_inbox_screen.dart';
 import '../../features/auth/auth_providers.dart';
+import '../../features/security/account_security.dart';
+import '../../features/security/security_screen.dart';
+import '../../features/security/verification_screen.dart';
 import '../../features/auth/claim_member_screen.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/reset_password_screen.dart';
@@ -95,6 +98,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   var disposed = false;
   final lifecycle = AppLifecycleListener(
     onResume: () async {
+      // 입력 중 탭을 바꿔도 세션이 그대로라면 작성하던 화면을 유지한다.
+      final check = ref.read(accountCheckProvider).asData?.value;
+      if (check?.step != AccessStep.ready) return;
+      AccessStep? latest;
+      try {
+        latest = await ref.read(securityRepositoryProvider).status();
+      } catch (_) {
+        // 확인할 수 없으면 인증 화면에서 재시도하도록 한다.
+      }
+      if (disposed || ref.read(accountCheckProvider).asData?.value != check) {
+        return;
+      }
+      if (latest != AccessStep.ready) {
+        ref.invalidate(accountCheckProvider);
+        return;
+      }
       final info = ref.read(currentRoleInfoProvider).asData?.value;
       if (info == null) return;
       if (info.managementAccess != ManagementAccess.none) {
@@ -125,6 +144,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     refreshListenable: refresh,
     redirect: _redirect(ref),
     routes: [
+      GoRoute(
+        path: '/verify-security',
+        builder: (context, state) => const VerificationScreen(),
+      ),
+      GoRoute(
+        path: '/account-security',
+        builder: (context, state) => const SecurityScreen(),
+      ),
       GoRoute(
         path: '/documents',
         builder: (context, state) => Consumer(
@@ -432,6 +459,13 @@ GoRouterRedirect _redirect(Ref ref) {
     if (user != null &&
         !ref.read(passwordRecoveryProvider) &&
         !path.startsWith('/legal/')) {
+      final status = ref.read(accountCheckProvider);
+      final check = status.asData?.value;
+      // 다른 계정이나 미인증 세션으로 열린 업무 화면을 유지하지 않는다.
+      if (check?.userId != user.id || check?.step != AccessStep.ready) {
+        return path == '/verify-security' ? null : '/verify-security';
+      }
+      if (path == '/verify-security') return '/login';
       final ready = ref.read(requiredDocumentsProvider).asData?.value == true;
       if (!ready) return path == '/documents' ? null : '/documents';
       if (path == '/documents') return '/login';
@@ -471,6 +505,7 @@ class _RouterRefresh extends ChangeNotifier {
     // 비번 재설정 딥링크 복귀 플래그가 바뀌면 redirect 재평가(→ /reset-password).
     ref.listen<bool>(passwordRecoveryProvider, (_, _) => notifyListeners());
     ref.listen(requiredDocumentsProvider, (_, _) => notifyListeners());
+    ref.listen(accountCheckProvider, (_, _) => notifyListeners());
     ref.listen(trainerHoursSetupProvider, (_, _) => notifyListeners());
   }
 }

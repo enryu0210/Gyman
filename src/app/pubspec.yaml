@@ -44,6 +44,8 @@ dependencies:
 
   # Supabase 클라이언트 (Auth + DB + Realtime)
   supabase_flutter: ^2.5.0
+  # 인증 앱 등록 주소를 외부에 전송하지 않고 화면에서만 QR로 그린다.
+  qr: 3.0.2
 
   # 운영자가 초대 메일 수신자와 내용을 직접 확인하고 보내도록 메일 앱을 연다.
   url_launcher: 6.3.2
@@ -84,6 +86,8 @@ dev_dependencies:
 
   # 단위 테스트용 mock (renewal_calculator 등 도메인 로직 테스트에 사용)
   mocktail: ^1.0.0
+  # 가상 계정의 인증 앱 동작을 웹 시험에서만 재현한다.
+  crypto: 3.0.7
   # 문의함 목록·미처리 건수·처리 요청을 실제 서버에 보내지 않고 검사한다.
   http: ^1.6.0
 

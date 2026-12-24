@@ -65,6 +65,7 @@ try {
   $simulation.remote.uri_allow_list = ''
   $report = & $auth -Apply
   if ($simulation.patched -ne 1 -or $simulation.remote.mailer_autoconfirm -ne $false -or
+      !$simulation.remote.mfa_totp_enroll_enabled -or !$simulation.remote.mfa_totp_verify_enabled -or
       $simulation.remote.site_url -ne $settings.GYMAN_CENTER_ORIGIN -or $simulation.remote.uri_allow_list -ne $simulation.remote.site_url -or
       $simulation.remote.smtp_pass -ne $settings.GYMAN_SMTP_PASSWORD -or "$report".Contains($settings.GYMAN_SMTP_PASSWORD)) {
     throw '인증 설정 요청 또는 비밀값 보호 실패'

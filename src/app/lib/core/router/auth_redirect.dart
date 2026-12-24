@@ -57,7 +57,8 @@ String? computeAuthRedirect({
   // 4) 로그인됐는데 역할 미정(프로필 미연결) → 초대 코드 입력으로.
   //    단, 설정/약관/정책은 미연결 상태에서도 닿게 허용(U1: 탈퇴·문의 탈출구).
   if (role == null) {
-    final allowedWhenUnlinked = isClaimPage || path == '/settings' || isLegal;
+    final allowedWhenUnlinked =
+        isClaimPage || path == '/settings' || path == '/account-security' || isLegal;
     return allowedWhenUnlinked ? null : '/member/claim';
   }
 

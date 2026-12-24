@@ -20,6 +20,7 @@ import '../../domain/models/enums.dart';
 import '../auth/auth_providers.dart';
 import '../auth/admin_invite_dialog.dart';
 import '../legal/legal_content.dart';
+import '../security/security_screen.dart';
 import '../member/ai_consent/ai_consent_setting_tile.dart';
 import '../member/notifications/reminder_setting_tile.dart';
 import '../trainer/booking/days_off_screen.dart';
@@ -109,6 +110,9 @@ class SettingsScreen extends ConsumerWidget {
             const Divider(height: 1),
           ],
 
+          const _SectionLabel('계정 보호'),
+          const AccountSecurityTile(),
+          const Divider(height: 1),
           const _SectionLabel('지원'),
           ListTile(
             leading: const Icon(Icons.mail_outline),

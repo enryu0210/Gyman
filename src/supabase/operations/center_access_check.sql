@@ -44,10 +44,10 @@ BEGIN
     RAISE EXCEPTION '이전 버전 재동의가 허용됨';
   EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
   BEGIN
-    PERFORM public.accept_required_documents(actor,'2026-12-17','2026-12-24.center.1',true,true);
+    PERFORM public.accept_required_documents(actor,'2026-12-17','2026-12-24.center.2',true,true);
     RAISE EXCEPTION '이전 센터 시험 문서가 허용됨';
   EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
-  PERFORM public.accept_required_documents(actor,'2026-12-17','2026-12-24.center.2',true,true);
+  PERFORM public.accept_required_documents(actor,'2026-12-17','2026-12-24.center.3',true,true);
   PERFORM center_ops.check_request();
   IF NOT EXISTS(SELECT FROM public.center_member_cards(member) WHERE id=member) THEN
     RAISE EXCEPTION '재동의 후 회원 열람 실패'; END IF;

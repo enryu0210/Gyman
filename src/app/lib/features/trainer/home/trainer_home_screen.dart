@@ -15,6 +15,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:gyman/features/security/security_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
@@ -66,7 +67,7 @@ class TrainerHomeScreen extends ConsumerWidget {
         actions: [
           IconButton(
             tooltip: '설정',
-            icon: const Icon(PhosphorIconsRegular.gear),
+            icon: const SecuritySettingsIcon(PhosphorIconsRegular.gear),
             // 설정(문의·약관·로그아웃)으로 push — 뒤로가기로 홈 복귀.
             onPressed: () => context.push('/settings'),
           ),

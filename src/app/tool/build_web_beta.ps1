@@ -91,7 +91,7 @@ try {
   }
   if ($isCenter) {
     $privacy = [IO.File]::ReadAllText("$stage/build/web/privacy.html")
-    if (!$privacy.Contains('2026-12-24.center.2') -or $privacy.Contains('GitHub Pages')) {
+    if (!$privacy.Contains('2026-12-24.center.3') -or $privacy.Contains('GitHub Pages')) {
       throw '센터용 문서와 앱의 환경이 일치하지 않습니다.'
     }
     Write-Output "센터 웹 출력 $stage/build/web"

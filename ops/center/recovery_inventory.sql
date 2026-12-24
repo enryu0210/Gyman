@@ -7,7 +7,7 @@ SELECT format(
      FROM (SELECT encode(sha256(convert_to(to_jsonb(t)::text,''UTF8'')),''hex'') AS row_hash FROM %I.%I t) AS hashes',
   schemaname||'.'||tablename,schemaname,tablename)
 FROM pg_tables WHERE schemaname IN ('public','private','center_ops')
-   OR (schemaname='auth' AND tablename IN ('users','identities'))
+   OR (schemaname='auth' AND tablename IN ('users','identities','mfa_factors'))
    OR (schemaname='storage' AND tablename IN ('buckets','objects'))
 ORDER BY schemaname,tablename
 \gexec

@@ -3,6 +3,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:gyman/features/security/security_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -93,7 +94,7 @@ class _ClaimMemberScreenState extends ConsumerState<ClaimMemberScreen> {
           // 미연결 상태에서도 설정(문의·약관·탈퇴·로그아웃)에 닿게 — U1.
           IconButton(
             tooltip: '설정',
-            icon: const Icon(Icons.settings_outlined),
+            icon: const SecuritySettingsIcon(Icons.settings_outlined),
             onPressed: () => context.push('/settings'),
           ),
         ],

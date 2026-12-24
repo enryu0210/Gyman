@@ -17,7 +17,7 @@ async function mobilePage(browser) {
   return page;
 }
 
-async function mobileCheck(browser,account) {
+async function mobileLogin(browser,account) {
   const page = await mobilePage(browser);
   await page.goto(host);
   // 시험 앱의 외부 자료 전송 대상에 다른 서버가 섞이면 중단한다.
@@ -45,6 +45,11 @@ async function mobileCheck(browser,account) {
     response.url().includes('/auth/v1/token') && response.request().method()==='POST');
   const [reply] = await Promise.all([login, page.getByRole('button',{name:'로그인',exact:true}).click()]);
   assert.equal(reply.status(),200,'격리 서버 로그인 실패');
+  return { page, enter };
+}
+
+async function mobileCheck(browser,account) {
+  const { page, enter } = await mobileLogin(browser,account);
   console.log('모바일 로그인 응답 확인');
   await page.getByRole('button',{name:'회원',exact:true}).click();
   console.log('모바일 회원 메뉴 열기');
@@ -112,4 +117,4 @@ async function collectWeek(browser,start,rows) {
   assert.match(await page.locator('#verdict').textContent(),/달성/);
   console.log('가상 7일 14칸 합산 · 10회 중 당일 8회 · 입력 시간 예시 10건 중앙값 60초');
 }
-module.exports = {mobileCheck,collectWeek};
+module.exports = {mobileLogin,mobileCheck,collectWeek};

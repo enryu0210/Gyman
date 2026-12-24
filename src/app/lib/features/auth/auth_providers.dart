@@ -23,6 +23,7 @@ import '../../domain/models/enums.dart';
 import '../legal/required_documents.dart';
 import '../settings/settings_repository.dart';
 import '../settings/settings_providers.dart';
+import '../security/account_security.dart';
 import 'auth_repository.dart';
 import 'role_repository.dart';
 
@@ -65,7 +66,13 @@ final currentRoleInfoProvider = FutureProvider<UserRoleInfo>((ref) async {
   if (user == null) return UserRoleInfo.none;
   if (!ref.watch(isSupabaseReadyProvider)) return UserRoleInfo.none;
 
-  return ref.watch(roleRepositoryProvider).getRoleInfo();
+  // 인증 절차가 끝나기 전에 업무 프로필을 요청하면 차단 응답을 미가입 상태로 오인할 수 있다.
+  final repository = ref.watch(roleRepositoryProvider);
+  final check = await ref.watch(accountCheckProvider.future);
+  if (check?.userId != user.id || check?.step != AccessStep.ready) {
+    return UserRoleInfo.none;
+  }
+  return repository.getRoleInfo();
 });
 
 /// 현재 사용자 역할.
@@ -228,6 +235,7 @@ class SignInController extends AutoDisposeAsyncNotifier<void> {
         if (linked == null) {
           throw AuthFailure('가입한 계정으로 로그인 후 초대 코드를 다시 확인해 주세요.');
         }
+        ref.invalidate(accountCheckProvider);
         ref.invalidate(currentRoleInfoProvider);
         completed = true;
       });

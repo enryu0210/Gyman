@@ -23,13 +23,20 @@ BEGIN
        AND (n.created_at<=now()-interval '30 days' OR m.deleted_at IS NOT NULL))
   THEN RAISE EXCEPTION '기한이 지났거나 탈퇴한 회원의 AI 자료가 남았습니다.'; END IF;
   IF (SELECT count(*) FROM pg_trigger WHERE tgname='staff_change' AND tgenabled='O')<>11
+    OR NOT EXISTS(SELECT FROM pg_trigger WHERE tgrelid='auth.sessions'::regclass
+      AND tgname='gyman_login_event' AND tgenabled='O')
+    OR NOT EXISTS(SELECT FROM pg_trigger WHERE tgrelid='center_ops.staff_access'::regclass
+      AND tgname='gyman_watch_activity' AND tgenabled='O')
+    OR has_function_privilege('authenticated','center_ops.export_access(timestamptz)','EXECUTE')
     OR NOT EXISTS(SELECT FROM pg_trigger WHERE tgrelid='center_ops.staff_access'::regclass
       AND tgname='preserve_history' AND tgenabled='O')
     OR EXISTS(SELECT FROM pg_tables t WHERE
       ((t.schemaname='public' AND t.tablename<>'user_consents') OR
        (t.schemaname='storage' AND t.tablename='objects'))
       AND (NOT t.rowsecurity OR NOT EXISTS(SELECT FROM pg_policies p WHERE p.schemaname=t.schemaname
-        AND p.tablename=t.tablename AND p.policyname='center_documents' AND p.permissive='RESTRICTIVE')))
+        AND p.tablename=t.tablename AND p.policyname='center_documents' AND p.permissive='RESTRICTIVE')
+        OR NOT EXISTS(SELECT FROM pg_policies p WHERE p.schemaname=t.schemaname
+        AND p.tablename=t.tablename AND p.policyname='gyman_verified_session' AND p.permissive='RESTRICTIVE')))
     OR EXISTS(SELECT FROM storage.buckets WHERE id IN ('chat-images','body-photos','class-videos') AND public)
     OR NOT EXISTS(SELECT FROM pg_db_role_setting,unnest(setconfig) option
       WHERE setrole='authenticator'::regrole AND option='pgrst.db_pre_request=center_ops.check_request')

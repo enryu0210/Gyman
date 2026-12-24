@@ -82,14 +82,17 @@ try {
   if (!$databaseId -or !$storageId -or $state.API_URL -ne 'http://127.0.0.1:58321' -or !$state.ANON_KEY) {
     throw '이번에 생성한 격리 프로젝트가 아닙니다.'
   }
-  Invoke-GymanRehearsalSql ((& "$PSScriptRoot/prepare_database.ps1" -BaseOnly) -join [Environment]::NewLine)
+  Invoke-GymanRehearsalSql ((& "$PSScriptRoot/prepare_database.ps1" -BaseOnly -BeforeSessionChecks) -join [Environment]::NewLine)
   # 역할별 기본 정책은 추가 동의·세션 검사가 없는 단계에서도 자체적으로 안전해야 한다.
   $checks = Get-ChildItem -LiteralPath "$root/src/supabase/tests" -Filter '*.sql' -File | Sort-Object Name
   if (!$checks -or 'access_boundaries.sql' -notin $checks.Name) { throw '기본 권한 시험 누락' }
   $testBatch = foreach ($check in $checks) { [IO.File]::ReadAllText($check.FullName) }
   Invoke-GymanRehearsalSql ($testBatch -join [Environment]::NewLine)
   Write-Output "기본 정책과 데이터베이스 시험 $($checks.Count)개 통과"
-  Invoke-GymanRehearsalSql ([IO.File]::ReadAllText("$root/src/supabase/operations/center_access.sql"))
+  foreach ($step in 'migrations/0079_account_security.sql','migrations/0080_security_activity.sql',
+      'operations/center_access.sql','operations/center_monitor.sql','operations/security_activity_check.sql') {
+    Invoke-GymanRehearsalSql ([IO.File]::ReadAllText("$root/src/supabase/$step"))
+  }
   Invoke-GymanRehearsalSql ([IO.File]::ReadAllText("$root/src/supabase/operations/center_access_check.sql"))
   Write-Output '빈 서버 설치와 업무 권한 검사 통과'
   $env:GYMAN_CENTER_URL = $state.API_URL
@@ -109,6 +112,9 @@ try {
   if ($LASTEXITCODE -ne 0) { throw '가상 회원 검증 실패' }
   & "$PSScriptRoot/check_restore.ps1" -LocalProject $local -SupabaseCommand $cli
   Invoke-GymanRehearsalSql ([IO.File]::ReadAllText("$root/src/supabase/operations/center_review.sql"))
+  Invoke-GymanRehearsalSql ([IO.File]::ReadAllText("$PSScriptRoot/archive_reader.sql"))
+  node "$PSScriptRoot/check_access_archive.cjs" $databaseId
+  if ($LASTEXITCODE) {throw '격리 접근 이력 보관 검증 실패'}
   node "$PSScriptRoot/check_full_restore.cjs" $databaseId $storageId
   if ($LASTEXITCODE) {throw '격리 전체 복구 대조 실패'}
 } finally {

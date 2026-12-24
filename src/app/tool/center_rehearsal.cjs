@@ -4,6 +4,7 @@ const {execFileSync} = require('node:child_process');
 const {randomUUID} = require('node:crypto');
 const {chromium} = require('playwright-core');
 const {mobileCheck, collectWeek} = require('./center_mobile.cjs');
+const {securityMobile} = require('./security_mobile.cjs');
 
 const api = 'http://127.0.0.1:58321';
 const anon = process.env.LOCAL_ANON_KEY;
@@ -48,7 +49,7 @@ async function account(key) {
   if (!auth.access_token) throw new Error('격리 서버 로그인 실패');
   const call = (path,body,expected) => request('/rest/v1/'+path,auth.access_token,body,expected);
   await call('rpc/accept_required_documents',{
-    p_user:id,p_terms:'2026-12-17',p_privacy:'2026-12-24.center.2',
+    p_user:id,p_terms:'2026-12-17',p_privacy:'2026-12-24.center.3',
     p_terms_accepted:true,p_privacy_accepted:true,
   },204);
   return {call,id,email,password};
@@ -117,8 +118,11 @@ async function main() {
   assert.equal(sql("SELECT count(*) FROM center_ops.staff_access WHERE center_id='"+center+
     "' AND action='INSERT' AND resource='session_records' AND member_id IS NOT NULL;"),'10');
   console.log('가상 센터 1곳, 트레이너 2명, 초대로 가입한 회원 2명, 수업 10회 저장·회원 재조회와 담당자 분리 통과');
+  const manager = await account('manager');
+  sql("INSERT INTO admin_profiles(user_id,name,center_id) VALUES ('"+manager.id+"','가상 센터장','"+center+"');");
   const browser = await chromium.launch({channel:'chrome',headless:true});
   try {
+    await securityMobile(browser,manager);
     await mobileCheck(browser,first.coach);
     await collectWeek(browser,start,rows);
   } finally {

@@ -29,6 +29,9 @@ $config = @{
   site_url = $origin
   uri_allow_list = $origin
   mailer_autoconfirm = $false
+  # 관리 계정의 첫 등록과 이후 인증을 모두 사용할 수 있어야 한다.
+  mfa_totp_enroll_enabled = $true
+  mfa_totp_verify_enabled = $true
   smtp_admin_email = $env:GYMAN_SMTP_FROM
   smtp_host = $env:GYMAN_SMTP_HOST
   smtp_port = $env:GYMAN_SMTP_PORT
@@ -62,7 +65,7 @@ try {
   }
   $null = Invoke-RestMethod $auth -Method Patch -Headers $headers -MaximumRedirection 0 -ContentType 'application/json' -Body ($config | ConvertTo-Json)
   $verified = Invoke-RestMethod $auth -Headers $headers -MaximumRedirection 0
-  foreach ($key in 'site_url','uri_allow_list','mailer_autoconfirm','smtp_host','smtp_port','smtp_admin_email') {
+  foreach ($key in 'site_url','uri_allow_list','mailer_autoconfirm','mfa_totp_enroll_enabled','mfa_totp_verify_enabled','smtp_host','smtp_port','smtp_admin_email') {
     if ($null -eq $verified.$key -or $verified.$key -ne $config[$key]) { throw '적용 결과 불일치' }
   }
   Write-Output '센터 인증 설정 조회 대조 통과 · 허가된 수신 주소로 실수신 시험은 별도 진행'

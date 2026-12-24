@@ -13,6 +13,8 @@ import 'package:gyman/features/trainer/contract/contract_repository.dart';
 import 'package:gyman/features/trainer/member/member_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'security_web_check.dart';
+
 // 인증 메일을 보내지 않는 격리 서버에서만 실제 초대를 발급하고 수락한다.
 Future<void> checkOperations(
   SupabaseClient operator,
@@ -40,6 +42,7 @@ Future<void> checkOperations(
   // 수신 주소가 다른 로그인에는 센터 역할이 추가되지 않으며, 수락한 초대는 재사용할 수 없다.
   expect(await RoleRepository(other).acceptStaffInvite(invite.code), isNull);
   expect(await RoleRepository(admin).acceptStaffInvite(invite.code), center);
+  await verifyLocalAdmin(admin);
   expect(await RoleRepository(admin).acceptStaffInvite(invite.code), isNull);
   expect(
     (await RoleRepository(admin).getRoleInfo()).isServiceOperator,

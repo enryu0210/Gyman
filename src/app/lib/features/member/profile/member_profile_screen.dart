@@ -11,6 +11,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:gyman/features/security/security_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
@@ -32,7 +33,7 @@ class MemberProfileScreen extends ConsumerWidget {
         actions: [
           IconButton(
             tooltip: '설정',
-            icon: const Icon(PhosphorIconsRegular.gear),
+            icon: const SecuritySettingsIcon(PhosphorIconsRegular.gear),
             onPressed: () => context.push('/settings'),
           ),
         ],

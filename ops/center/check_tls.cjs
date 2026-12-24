@@ -57,7 +57,7 @@ async function verify() {
     await page.locator('a[href="privacy.html"]').click();
     const text = await page.locator('main').innerText();
     for (const term of [
-      '2026-12-24.center.2',
+      '2026-12-24.center.3',
       '가상 자료',
       '7일 측정표',
       '회원 초대',

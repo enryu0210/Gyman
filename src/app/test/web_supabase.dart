@@ -24,6 +24,7 @@ import 'features/ai_guidance_web_check.dart';
 import 'features/attachment_web_check.dart';
 import 'features/center_web_check.dart';
 import 'features/operations_web_check.dart';
+import 'features/security_web_check.dart';
 import 'features/condition_web_check.dart';
 import 'features/sensitive_consent_web_check.dart';
 import 'features/handover_web_check.dart';
@@ -111,6 +112,7 @@ Future<SupabaseClient> _login(String role) async {
     email: _email(role),
     password: _password,
   );
+  await verifyLocalAdmin(client);
   if (Env.centerWeb) {
     final account = client.auth.currentUser!.id;
     final docs = RequiredDocuments(client);
@@ -302,6 +304,7 @@ Future<void> _checkBookings(
     ),
   );
   expect((await a.listBookableContracts()).single.remainingSessions, 9);
+  await checkRemoteLogout(coach, again, first);
 }
 
 Future<void> _checkDeletion(

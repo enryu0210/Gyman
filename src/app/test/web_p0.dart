@@ -21,6 +21,7 @@ import 'features/trainer_hours_setup_test.dart' as hours;
 
 import 'features/center_admin_invite_test.dart' as center_admin_invite;
 import 'features/center_trainers_test.dart' as center_trainers;
+import 'features/account_security_test.dart' as security;
 import 'features/member_invitation_test.dart' as member_invitation;
 import 'features/member_payment_test.dart' as member_payment;
 import 'features/monthly_report_test.dart' as monthly_report;
@@ -37,6 +38,7 @@ void main() {
   group('운영 알림', retention.main);
   group('관리자 초대', center_admin_invite.main);
   group('소속 관리', center_trainers.main);
+  group('계정 보안', security.main);
   group('회원 초대 보호', member_invitation.main);
   group('회원 수납', member_payment.main);
   group('월간 리포트', monthly_report.main);

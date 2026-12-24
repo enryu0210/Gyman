@@ -15,9 +15,9 @@ SELECT t.schemaname,t.tablename AS needs_policy_review
   FROM pg_tables t
   WHERE ((t.schemaname='public' AND t.tablename<>'user_consents')
      OR (t.schemaname='storage' AND t.tablename='objects'))
-    AND NOT EXISTS (SELECT FROM pg_policies p WHERE p.tablename=t.tablename
-      AND p.schemaname=t.schemaname AND p.policyname='center_documents'
-      AND p.permissive='RESTRICTIVE');
+    AND (SELECT count(DISTINCT p.policyname) FROM pg_policies p WHERE p.tablename=t.tablename
+      AND p.schemaname=t.schemaname AND p.policyname IN ('center_documents','gyman_verified_session')
+      AND p.permissive='RESTRICTIVE')<>2;
 
 SELECT EXISTS (SELECT FROM pg_db_role_setting,unnest(setconfig) option
     WHERE setrole='authenticator'::regrole AND option='pgrst.db_pre_request=center_ops.check_request') AS hook_configured,
@@ -26,5 +26,9 @@ SELECT EXISTS (SELECT FROM pg_db_role_setting,unnest(setconfig) option
   EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='preserve_history' AND tgenabled='O'
     AND tgrelid='center_ops.staff_access'::regclass) AS history_protected,
   (SELECT count(*) FROM public.user_consents
-    WHERE (terms_version,privacy_version) IS DISTINCT FROM ('2026-12-17','2026-12-24.center.2')) AS needs_confirmation;
+    WHERE (terms_version,privacy_version) IS DISTINCT FROM ('2026-12-17','2026-12-24.center.3')) AS needs_confirmation;
+-- 이상 징후는 발생 횟수만 집계한다. 개인 식별자를 출력하지 않는다.
+SELECT kind, count(*) AS alerts FROM private.security_alerts
+ WHERE created_at>now()-interval '30 days' GROUP BY kind ORDER BY kind;
+SELECT tgname,tgenabled FROM pg_trigger WHERE tgname IN ('gyman_login_event','gyman_watch_activity');
 ROLLBACK;
