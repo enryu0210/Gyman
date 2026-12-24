@@ -3,6 +3,7 @@ BEGIN;
 DO $$
 DECLARE
   actor uuid := gen_random_uuid();
+  login uuid := gen_random_uuid();
   member uuid := gen_random_uuid();
   center uuid := gen_random_uuid();
   count_before bigint;
@@ -18,13 +19,15 @@ BEGIN
         AND p.schemaname=t.schemaname AND p.tablename=t.tablename AND p.permissive='RESTRICTIVE'))
     THEN RAISE EXCEPTION '업무 이력 권한 또는 문서 정책 누락'; END IF;
 
-  INSERT INTO auth.users(id) VALUES(actor);
+  INSERT INTO auth.users(id,email,email_confirmed_at) VALUES(actor,'coach@example.invalid',now());
+  INSERT INTO auth.sessions(id,user_id) VALUES(login,actor);
   INSERT INTO public.centers(id,name) VALUES(center,'가상 센터');
   INSERT INTO public.trainer_profiles(user_id,center_id,name) VALUES(actor,center,'가상 트레이너');
   INSERT INTO public.member_profiles(id,center_id,name,created_by_trainer_id)
     VALUES(member,center,'시험 비공개 이름',actor);
   INSERT INTO public.user_consents(user_id,terms_version,privacy_version)
     VALUES(actor,'2026-12-17','2026-12-23.2');
+  PERFORM set_config('request.jwt.claims',jsonb_build_object('session_id',login,'sub',actor)::text,true);
   PERFORM set_config('request.jwt.claim.sub',actor::text,true);
   PERFORM set_config('request.headers','{"x-gyman-client":"center-1","x-forwarded-for":"192.0.2.7","authorization":"저장 금지"}',true);
   PERFORM set_config('request.path','/member_profiles',true);
@@ -41,10 +44,10 @@ BEGIN
     RAISE EXCEPTION '이전 버전 재동의가 허용됨';
   EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
   BEGIN
-    PERFORM public.accept_required_documents(actor,'2026-12-17','2026-12-23.center.1',true,true);
+    PERFORM public.accept_required_documents(actor,'2026-12-17','2026-12-24.center.1',true,true);
     RAISE EXCEPTION '이전 센터 시험 문서가 허용됨';
   EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
-  PERFORM public.accept_required_documents(actor,'2026-12-17','2026-12-24.center.1',true,true);
+  PERFORM public.accept_required_documents(actor,'2026-12-17','2026-12-24.center.2',true,true);
   PERFORM center_ops.check_request();
   IF NOT EXISTS(SELECT FROM public.center_member_cards(member) WHERE id=member) THEN
     RAISE EXCEPTION '재동의 후 회원 열람 실패'; END IF;
@@ -57,6 +60,18 @@ BEGIN
     PERFORM center_ops.check_request();
     RAISE EXCEPTION '구버전 업무 접근이 허용됨';
   EXCEPTION WHEN SQLSTATE 'PT426' THEN NULL; END;
+  EXECUTE 'RESET ROLE';
+
+  -- 로그인 화면의 상태와 무관하게 서버 세션을 종료한 뒤 권한이 남으면 중단한다.
+  DELETE FROM auth.sessions WHERE id=login;
+  EXECUTE 'SET LOCAL ROLE authenticated';
+  IF center_ops.documents_ready() OR EXISTS(SELECT FROM public.user_consents WHERE user_id=actor)
+     OR EXISTS(SELECT FROM public.member_profiles WHERE id=member)
+    THEN RAISE EXCEPTION '로그아웃 이후 연결된 업무 자료가 남음'; END IF;
+  BEGIN
+    PERFORM center_ops.check_request();
+    RAISE EXCEPTION '종료된 로그인 허용';
+  EXCEPTION WHEN SQLSTATE 'PT401' THEN NULL; END;
   EXECUTE 'RESET ROLE';
 
   BEGIN

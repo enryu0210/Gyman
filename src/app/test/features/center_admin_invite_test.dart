@@ -32,7 +32,10 @@ class _Auth extends Fake implements AuthRepository {
   @override
   User? get currentUser => confirm || created == 0 ? null : user;
   @override
-  Future<String?> signUp({required String email, required String password}) async {
+  Future<String?> signUp({
+    required String email,
+    required String password,
+  }) async {
     created++;
     return currentUser?.id;
   }
@@ -54,7 +57,8 @@ class _Roles extends Fake implements RoleRepository {
   }
 
   @override
-  Future<bool> verifyInviteCode(String code) async => code == '12345678';
+  Future<bool> verifyInviteCode(String code, String email) async =>
+      code == '12345678';
   @override
   Future<String?> claimMemberProfile(String code) async {
     members++;

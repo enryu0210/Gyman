@@ -37,7 +37,14 @@ Future<void> checkOperations(
   expect(await docs.current(userId), isFalse);
   await docs.accept(userId);
   expect(await docs.current(userId), isTrue);
+  // 수신 주소가 다른 로그인에는 센터 역할이 추가되지 않으며, 수락한 초대는 재사용할 수 없다.
+  expect(await RoleRepository(other).acceptStaffInvite(invite.code), isNull);
   expect(await RoleRepository(admin).acceptStaffInvite(invite.code), center);
+  expect(await RoleRepository(admin).acceptStaffInvite(invite.code), isNull);
+  expect(
+    (await RoleRepository(admin).getRoleInfo()).isServiceOperator,
+    isFalse,
+  );
   final scope = (centerId: center, isServiceOperator: false, userId: userId);
   final team = CenterTrainerRepository(admin, userId, center);
   Future<SupabaseClient> joinCoach(String key) async {
@@ -64,12 +71,19 @@ Future<void> checkOperations(
       startDate: month,
     ),
   );
+  final invites = MemberRepository(seller);
+  final retired = await invites.issueInvitation(profile.id, email('pilot'));
+  await invites.cancelInvitation(profile.id);
+  expect(
+    await RoleRepository(seller).verifyInviteCode(retired, email('pilot')),
+    isFalse,
+  );
+  final code = await invites.issueInvitation(profile.id, email('pilot'));
   final member = await create('pilot');
   await RequiredDocuments(member).accept(member.auth.currentUser!.id);
-  expect(
-    await RoleRepository(member).claimMemberProfile(profile.inviteCode!),
-    profile.id,
-  );
+  expect(await RoleRepository(member).claimMemberProfile(code), profile.id);
+  expect(await RoleRepository(member).claimMemberProfile(code), isNull);
+  expect(await member.from('admin_profiles').select('user_id'), isEmpty);
   final handover = HandoverRepository(admin, userId, center);
   final single = (await handover.load()).members.single;
   await handover.schedule(single, coach.auth.currentUser!.id);

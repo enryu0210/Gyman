@@ -180,7 +180,7 @@ class AuthRepository {
   /// Supabase AuthException 메시지를 한국어로 매핑.
   ///
   /// 매핑 키는 Supabase Go-True 응답의 `error_code` 또는 `message` 시그니처를 본다.
-  /// 누락된 케이스는 원본 메시지를 그대로 사용해 디버깅 단서를 남긴다.
+  /// 서버의 예외 원문과 계정의 존재 여부를 로그인 화면에 표시하지 않는다.
   static String _mapAuthMessage(AuthException e) {
     final code = e.code;
     final msg = e.message.toLowerCase();
@@ -192,14 +192,14 @@ class AuthRepository {
       case 'email_not_confirmed':
         return '이메일 인증이 필요합니다. 받은 메일의 인증 링크를 확인해 주세요.';
       case 'user_not_found':
-        return '해당 이메일로 등록된 계정이 없습니다.';
+        return '이메일 또는 비밀번호가 올바르지 않습니다.';
       case 'over_email_send_rate_limit':
       case 'over_request_rate_limit':
         return '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.';
       // 회원가입 관련
       case 'user_already_exists':
       case 'email_exists':
-        return '이미 가입된 이메일입니다. 로그인해 주세요.';
+        return '가입을 완료할 수 없습니다. 이메일을 확인하거나 로그인해 주세요.';
       case 'weak_password':
         return '비밀번호가 너무 약합니다. 더 복잡하게 설정해 주세요.';
       case 'signup_disabled':
@@ -214,7 +214,6 @@ class AuthRepository {
       return '이메일 인증이 필요합니다.';
     }
 
-    // 그 외는 원본 메시지로 폴백 (베타 단계에선 디버깅 단서 노출이 더 유익)
-    return '로그인에 실패했습니다: ${e.message}';
+    return '인증을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.';
   }
 }

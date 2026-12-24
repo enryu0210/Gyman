@@ -2,6 +2,12 @@
 BEGIN READ ONLY;
 DO $$
 BEGIN
+  -- 계정 연결 이력이 회원 명단으로 되돌아가거나 세션 검사가 사라진 복원본은 열지 않는다.
+  IF EXISTS(SELECT FROM public.member_profiles WHERE invite_code IS NOT NULL)
+    OR has_table_privilege('authenticated','private.member_invitations','SELECT,INSERT,UPDATE,DELETE')
+    OR NOT EXISTS(SELECT FROM pg_policies WHERE schemaname='public' AND tablename='user_consents'
+       AND policyname='center_live_session' AND permissive='RESTRICTIVE')
+    THEN RAISE EXCEPTION '초대장 또는 세션 보호를 다시 확인하세요.'; END IF;
   IF EXISTS(SELECT FROM public.account_deletion_logs d WHERE
      EXISTS(SELECT FROM auth.users u WHERE u.id=d.deleted_user_id)
      OR EXISTS(SELECT FROM public.user_consents u WHERE u.user_id=d.deleted_user_id)

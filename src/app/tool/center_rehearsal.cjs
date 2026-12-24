@@ -48,7 +48,7 @@ async function account(key) {
   if (!auth.access_token) throw new Error('격리 서버 로그인 실패');
   const call = (path,body,expected) => request('/rest/v1/'+path,auth.access_token,body,expected);
   await call('rpc/accept_required_documents',{
-    p_user:id,p_terms:'2026-12-17',p_privacy:'2026-12-24.center.1',
+    p_user:id,p_terms:'2026-12-17',p_privacy:'2026-12-24.center.2',
     p_terms_accepted:true,p_privacy_accepted:true,
   },204);
   return {call,id,email,password};
@@ -63,7 +63,9 @@ async function prepare(index) {
   const [profile] = await coach.call('member_profiles',{
     name,center_id:center,offline_consent_confirmed_at:new Date().toISOString(),ai_consent:false,
   },201);
-  const connected = await member.call('rpc/claim_member_profile',{p_code:profile.invite_code});
+  assert.equal(profile.invite_code,null);
+  const code = await coach.call('rpc/issue_member_invite',{p_member:profile.id,p_email:member.email});
+  const connected = await member.call('rpc/claim_member_profile',{p_code:code});
   assert.equal(connected,profile.id);
   const [contract] = await coach.call('pt_contracts',{
     member_id:profile.id,trainer_id:coach.id,center_id:center,total_sessions:10,start_date:start,

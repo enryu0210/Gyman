@@ -138,7 +138,6 @@ class MemberRepository {
       bodyFeatures: row['body_features'] as String?,
       lifestyle: row['lifestyle'] as String?,
       availableTimes: times,
-      inviteCode: row['invite_code'] as String?,
       // NOT NULL DEFAULT false 지만, 구 캐시/부분 SELECT 로 키가 없을 때는
       // "동의 없음"으로 떨어뜨린다 (동의는 fail-closed 가 안전한 방향).
       aiConsent: row['ai_consent'] as bool? ?? false,
@@ -161,6 +160,22 @@ class MemberRepository {
   static DateTime? _parseDate(dynamic v) {
     if (v == null) return null;
     return DateTime.tryParse(v as String);
+  }
+
+  // 초대는 회원 조회 캐시에 넣지 않고 발급한 화면에만 반환한다.
+  Future<String> issueInvitation(String memberId, String email) async {
+    final code = await _client.rpc(
+      'issue_member_invite',
+      params: {'p_member': memberId, 'p_email': email.trim()},
+    );
+    if (code is! String || !code.startsWith('MEM-')) {
+      throw StateError('초대 발급을 확인할 수 없습니다.');
+    }
+    return code;
+  }
+
+  Future<void> cancelInvitation(String memberId) async {
+    await _client.rpc('cancel_member_invite', params: {'p_member': memberId});
   }
 
   /// 현재 로그인된 트레이너가 볼 수 있는 회원 목록.

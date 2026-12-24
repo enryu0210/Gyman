@@ -56,7 +56,6 @@ final people = [
       name: name,
       createdAt: DateTime(2026, 11, 2 + i),
       userId: i == 4 ? null : 'user-$i',
-      inviteCode: i == 4 ? 'DEMO26' : null,
       goal: ['하체 근력 향상', '체력 향상', '자세 개선', '러닝 보강', '규칙적인 운동', '기초 근력'][i],
       experience: '웨이트 트레이닝 6개월',
       aiConsent: i == 0,

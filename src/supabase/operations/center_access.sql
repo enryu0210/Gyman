@@ -1,4 +1,4 @@
--- 별도 운영 프로젝트에서 0076 이후 한 번만 적용한다. 기존 베타의 자동 마이그레이션에 넣지 않는다.
+-- 별도 운영 프로젝트에서 0078 이후 한 번만 적용한다. 기존 베타의 자동 마이그레이션에 넣지 않는다.
 BEGIN;
 SET LOCAL lock_timeout='5s';
 
@@ -9,7 +9,7 @@ BEGIN
     SELECT FROM pg_db_role_setting s, unnest(s.setconfig) AS setting
     WHERE setrole IN (0, 'authenticator'::regrole)
       AND setting LIKE 'pgrst.db_pre_request=_%'
-      AND setting <> 'pgrst.db_pre_request=center_ops.check_request'
+      AND setting NOT IN ('pgrst.db_pre_request=center_ops.check_request','pgrst.db_pre_request=gyman_guard.check_session')
   ) THEN RAISE EXCEPTION '기존 요청 전 검사가 있습니다. 먼저 통합 여부를 확인하세요.'; END IF;
 END;
 $$;
@@ -48,7 +48,7 @@ BEGIN
   IF auth.uid() IS NULL OR auth.uid() IS DISTINCT FROM p_user THEN
     RAISE SQLSTATE '42501' USING MESSAGE='계정을 다시 확인해 주세요.';
   END IF;
-  IF p_terms IS DISTINCT FROM '2026-12-17' OR p_privacy IS DISTINCT FROM '2026-12-24.center.1'
+  IF p_terms IS DISTINCT FROM '2026-12-17' OR p_privacy IS DISTINCT FROM '2026-12-24.center.2'
     OR p_terms_accepted IS NOT TRUE OR p_privacy_accepted IS NOT TRUE THEN
     RAISE SQLSTATE 'PT409' USING MESSAGE='최신 문서 두 건을 모두 확인해 주세요.';
   END IF;
@@ -63,14 +63,18 @@ GRANT EXECUTE ON FUNCTION public.accept_required_documents(uuid,text,text,boolea
 
 CREATE OR REPLACE FUNCTION center_ops.documents_ready() RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
-  SELECT EXISTS (SELECT FROM public.user_consents WHERE user_id=auth.uid()
-    AND terms_version='2026-12-17' AND privacy_version='2026-12-24.center.1');
+  -- 파일 저장소와 실시간 수신에는 HTTP 요청 전 검사가 적용되지 않아 여기서도 세션을 검사한다.
+  SELECT private.session_active() AND EXISTS (SELECT FROM public.user_consents WHERE user_id=auth.uid()
+    AND terms_version='2026-12-17' AND privacy_version='2026-12-24.center.2');
 $$;
 
 -- 최초 가입의 직접 INSERT도 필수 문서 버전을 검사한다. 기존 동의와 선택 항목은 그대로 둔다.
+DROP POLICY IF EXISTS center_live_session ON public.user_consents;
+CREATE POLICY center_live_session ON public.user_consents AS RESTRICTIVE TO authenticated
+  USING ((SELECT private.session_active())) WITH CHECK ((SELECT private.session_active()));
 DROP POLICY IF EXISTS center_registration ON public.user_consents;
 CREATE POLICY center_registration ON public.user_consents AS RESTRICTIVE FOR INSERT TO authenticated
-  WITH CHECK (terms_version='2026-12-17' AND privacy_version='2026-12-24.center.1');
+  WITH CHECK (terms_version='2026-12-17' AND privacy_version='2026-12-24.center.2');
 
 -- 신뢰할 수 있는 프록시가 주소를 대체하는지 운영 전에 별도로 확인한다.
 -- 잘못된 주소를 원문 그대로 저장하거나 인증·권한 판단에 이용하지 않는다.
@@ -99,7 +103,9 @@ BEGIN
   IF current_setting('role',true) <> 'authenticated' THEN RETURN; END IF;
   IF actor IS NULL THEN RAISE SQLSTATE '42501' USING MESSAGE='로그인이 필요합니다.'; END IF;
   -- 서버가 보관하는 동의 버전과 행 권한이 기준이다. 호환성 표시는 권한을 부여하지 않는다.
-  IF headers->>'x-gyman-client' IS DISTINCT FROM 'center-1' THEN
+  IF NOT private.session_active() THEN
+    reason := 'session';
+  ELSIF headers->>'x-gyman-client' IS DISTINCT FROM 'center-1' THEN
     reason := 'update';
   ELSIF NOT (
       (path='/user_consents' AND method IN ('GET','HEAD','POST'))
@@ -115,6 +121,7 @@ BEGIN
       CASE WHEN path ~ '^/(rpc/)?[a-z_][a-z_0-9]{0,62}$' THEN path ELSE 'other' END,
       'decision',coalesce(reason,'continue'));
   END IF;
+  IF reason='session' THEN RAISE SQLSTATE 'PT401' USING MESSAGE='로그인이 만료되었습니다. 다시 로그인해 주세요.'; END IF;
   IF reason='update' THEN RAISE SQLSTATE 'PT426' USING MESSAGE='최신 센터 앱으로 다시 접속해 주세요.'; END IF;
   IF reason='documents' THEN RAISE SQLSTATE 'PT403' USING MESSAGE='이용약관과 개인정보 처리방침을 확인해 주세요.'; END IF;
 END;

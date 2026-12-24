@@ -62,7 +62,7 @@ class _ClaimMemberScreenState extends ConsumerState<ClaimMemberScreen> {
           .claimMemberProfile(code);
       if (memberId == null) {
         if (!mounted) return;
-        setState(() => _error = '코드가 올바르지 않거나 이미 사용된 코드입니다.');
+        setState(() => _error = '초대받은 이메일로 로그인했는지 확인하고 새 코드를 요청해 주세요.');
         return;
       }
       // 연결 성공 → 역할 재판정 → 라우터가 /member/home 으로 redirect.
@@ -157,6 +157,8 @@ class _ClaimMemberScreenState extends ConsumerState<ClaimMemberScreen> {
                         TextField(
                           controller: _codeCtrl,
                           enabled: !_busy,
+                          obscureText: true,
+                          enableSuggestions: false,
                           autocorrect: false,
                           textCapitalization: TextCapitalization.characters,
                           textInputAction: TextInputAction.done,

@@ -256,6 +256,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           TextFormField(
                             controller: _codeCtrl,
                             enabled: isReady && !signInState.isLoading,
+                            obscureText: true,
+                            enableSuggestions: false,
                             autocorrect: false,
                             textCapitalization: TextCapitalization.characters,
                             textInputAction: TextInputAction.done,

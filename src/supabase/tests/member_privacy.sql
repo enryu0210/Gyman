@@ -16,6 +16,7 @@ BEGIN
     RAISE EXCEPTION '클라이언트 탈퇴 처리 권한이 과도함';
   END IF;
   INSERT INTO auth.users(id) VALUES (coach),(customer),(replacement);
+  UPDATE auth.users SET email='member@example.invalid',email_confirmed_at=now() WHERE id=customer;
   INSERT INTO public.trainer_profiles(user_id,name) VALUES (coach,'담당');
   INSERT INTO public.member_profiles(id,name,created_by_trainer_id) VALUES(old_profile,'기존',coach);
 
@@ -40,6 +41,8 @@ BEGIN
   INSERT INTO public.member_profiles(name,phone,offline_consent_confirmed_at,offline_consent_confirmed_by)
     VALUES ('신규','000',now(),replacement)
     RETURNING id,invite_code,offline_consent_confirmed_at INTO member,old_code,first_confirmation;
+  IF old_code IS NOT NULL THEN RAISE EXCEPTION '회원 명단에 초대 코드가 남음'; END IF;
+  old_code := public.issue_member_invite(member,'member@example.invalid');
   IF first_confirmation IS NULL OR NOT EXISTS (SELECT 1 FROM public.member_profiles
       WHERE id=member AND offline_consent_confirmed_by=coach) THEN
     RAISE EXCEPTION '신규 회원 확인자 위조 가능';

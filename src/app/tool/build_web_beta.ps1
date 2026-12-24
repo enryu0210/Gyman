@@ -65,19 +65,33 @@ try {
       [IO.File]::WriteAllText($file,[IO.File]::ReadAllText($file).Replace('웹 베타','센터 전용 시험'))
     }
   }
+  # 앱과 지정한 프로젝트에만 연결한다. Flutter는 로컬 CanvasKit과 작업 스레드를 사용한다.
+  $socket = $url -replace '^https:', 'wss:' -replace '^http:', 'ws:'
+  $policy = "default-src 'none'; base-uri 'self'; object-src 'none'; form-action 'none'; " +
+    "script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; " +
+    "img-src 'self' data: blob: $url; font-src 'self' data:; manifest-src 'self'; " +
+    "media-src 'self' blob: $url; connect-src 'self' blob: data: $url $socket"
+  $index = Join-Path $stage 'web/index.html'
+  $html = [IO.File]::ReadAllText($index)
+  if (!$html.Contains('<head>')) { throw '웹 보안 정책을 넣을 위치를 확인하세요.' }
+  $meta = '<meta http-equiv="Content-Security-Policy" content="' + $policy + '">'
+  [IO.File]::WriteAllText($index,$html.Replace('<head>',"<head>`n  $meta"))
   flutter build web --release --no-pub --no-web-resources-cdn --base-href $BaseHref `
     "--dart-define=$profile" "--dart-define=SUPABASE_URL=$url" "--dart-define=SUPABASE_ANON_KEY=$key"
   if ($LASTEXITCODE -ne 0) { throw '웹 빌드 실패' }
   dart run "-D$profile" tool/web_documents.dart
   if ($LASTEXITCODE -ne 0) { throw '공개 문서 생성 실패' }
-  if (Test-Path -LiteralPath 'build/web/assets/.env') { throw '설정 파일 혼입' }
+  & "$PSScriptRoot/check_web_assets.ps1" -WebRoot "$stage/build/web" -PublicKey $key
+  if (![IO.File]::ReadAllText("$stage/build/web/index.html").Contains($policy)) {
+    throw '웹 보안 정책이 빌드에서 누락됐습니다.'
+  }
   $bundle = [IO.File]::ReadAllText("$stage/build/web/main.dart.js")
   if (!$bundle.Contains($url) -or !$bundle.Contains($key) -or $bundle -match 'sb_secret_|sbp_[a-f0-9]{40}') {
     throw '빌드 설정 검증 실패'
   }
   if ($isCenter) {
     $privacy = [IO.File]::ReadAllText("$stage/build/web/privacy.html")
-    if (!$privacy.Contains('2026-12-24.center.1') -or $privacy.Contains('GitHub Pages')) {
+    if (!$privacy.Contains('2026-12-24.center.2') -or $privacy.Contains('GitHub Pages')) {
       throw '센터용 문서와 앱의 환경이 일치하지 않습니다.'
     }
     Write-Output "센터 웹 출력 $stage/build/web"

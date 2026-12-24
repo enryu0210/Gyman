@@ -20,6 +20,11 @@ async function mobilePage(browser) {
 async function mobileCheck(browser,account) {
   const page = await mobilePage(browser);
   await page.goto(host);
+  // 시험 앱의 외부 자료 전송 대상에 다른 서버가 섞이면 중단한다.
+  const policy = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
+  assert.ok(policy.includes("default-src 'none'"));
+  assert.equal(policy.split(';').map(rule=>rule.trim()).find(rule=>rule.startsWith('connect-src')),
+    "connect-src 'self' blob: data: http://127.0.0.1:58321 ws://127.0.0.1:58321");
   const semantic = page.locator('flt-semantics-placeholder');
   await semantic.waitFor({state:'attached'});
   await semantic.evaluate(node=>node.click());

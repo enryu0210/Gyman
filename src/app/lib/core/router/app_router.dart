@@ -91,13 +91,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   // Provider가 폐기될 때 listener도 같이 해제 — 메모리 누수 방지.
   ref.onDispose(refresh.dispose);
 
-  // 백그라운드에서 센터가 활동 상태를 바꿨을 때만 역할을 다시 읽어 작성 중인 화면을 보존한다.
+  // 다른 탭에 있는 동안 권한이 회수될 수 있어 관리자 화면은 복귀할 때 소속까지 다시 확인한다.
   var disposed = false;
   final lifecycle = AppLifecycleListener(
     onResume: () async {
       final info = ref.read(currentRoleInfoProvider).asData?.value;
-      if (info == null ||
-          (info.role != UserRole.trainer && !info.isTrainerPaused)) {
+      if (info == null) return;
+      if (info.managementAccess != ManagementAccess.none) {
+        ref.invalidate(currentRoleInfoProvider);
+        return;
+      }
+      if (info.role != UserRole.trainer && !info.isTrainerPaused) {
         return;
       }
       final paused = await ref.read(roleRepositoryProvider).trainerPaused();
@@ -116,7 +120,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
   return GoRouter(
     initialLocation: '/login',
-    debugLogDiagnostics: true,
+    // 회원·수업 식별자가 포함된 이동 경로가 진단 로그에 남지 않게 한다.
+    debugLogDiagnostics: false,
     refreshListenable: refresh,
     redirect: _redirect(ref),
     routes: [

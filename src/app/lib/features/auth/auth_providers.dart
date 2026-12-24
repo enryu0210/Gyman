@@ -88,8 +88,11 @@ typedef ManagementScope = ({
 
 final managementScopeProvider = Provider<ManagementScope?>((ref) {
   final id = ref.watch(authStateProvider).asData?.value?.id;
-  final info = ref.watch(currentRoleInfoProvider).asData?.value;
-  if (id == null ||
+  final role = ref.watch(currentRoleInfoProvider);
+  // 강제 새로고침 도중에는 이전 관리자 정보가 남아 있어도 업무 화면을 숨긴다.
+  final info = role.asData?.value;
+  if (role.isLoading ||
+      id == null ||
       info == null ||
       info.resolvedForUserId != id ||
       info.managementAccess == ManagementAccess.none) {
@@ -196,8 +199,8 @@ class SignInController extends AutoDisposeAsyncNotifier<void> {
             throw AuthFailure('초대 코드와 수신 이메일, 유효기간을 확인해 주세요.');
           }
           if (confirmStaff == null || !await confirmStaff(center)) return;
-        } else if (!await role.verifyInviteCode(inviteCode)) {
-          throw AuthFailure('초대 코드가 올바르지 않거나 이미 사용되었습니다.');
+        } else if (!await role.verifyInviteCode(inviteCode, email)) {
+          throw AuthFailure('초대 코드와 수신 이메일, 유효기간을 확인해 주세요.');
         }
         final signedUpId = await auth.signUp(email: email, password: password);
         if (signedUpId == null) {

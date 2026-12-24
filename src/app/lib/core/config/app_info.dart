@@ -29,7 +29,7 @@ const String kTermsVersion = '2026-12-17';
 /// 같은 날 채팅 사진 처리와 웹 제공 범위가 달라져 동의 기록을 분리한다.
 // 같은 날 작성했더라도 웹 베타와 센터의 제공 환경이 달라 동의 이력을 구분한다.
 const String kPrivacyVersion = bool.fromEnvironment('GYMAN_CENTER_WEB')
-    ? '2026-12-24.center.1'
+    ? '2026-12-24.center.2'
     : '2026-12-23.2';
 
 /// 민감정보(건강정보) 처리 동의 버전(개정일).

@@ -172,21 +172,18 @@ class RoleRepository {
     return result as String?;
   }
 
-  /// 가입 전 초대 코드 유효성 검증 (미사용 코드가 존재하는가).
-  ///
-  /// `verify_invite_code` RPC(0020) 호출 — anon 도 호출 가능(로그인 전).
-  /// 유효한 코드 없이 계정이 만들어지지 않게, 회원가입 직전에 먼저 확인한다.
-  Future<bool> verifyInviteCode(String code) async {
+  // 수신자를 확인하되 가입 전에는 대상 회원의 이름과 센터를 받지 않는다.
+  Future<bool> verifyInviteCode(String code, String email) async {
     final result = await _client.rpc(
       'verify_invite_code',
-      params: {'p_code': code.trim()},
+      params: {'p_code': code.trim(), 'p_email': email.trim()},
     );
     return result == true;
   }
 
   /// 초대 코드로 현재 로그인 계정에 회원 프로필을 연결.
   ///
-  /// DB의 SECURITY DEFINER 함수 `claim_member_profile` 를 호출(0019).
+  /// DB의 SECURITY DEFINER 함수 `claim_member_profile` 를 호출(0078).
   /// 반환: 연결된 member_profiles.id, 코드가 틀리거나 이미 사용된 경우 null.
   ///
   /// 가입 직후 회원은 아직 어떤 프로필과도 연결돼 있지 않아 RLS로 직접 UPDATE 할 수

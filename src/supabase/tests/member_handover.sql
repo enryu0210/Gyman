@@ -42,7 +42,7 @@ BEGIN
   INSERT INTO public.member_profiles(id,user_id,center_id,name,created_by_trainer_id)
     VALUES (member,customer,home,'회원',previous_id),(guest,NULL,home,'미가입',previous_id),
            (other_member,NULL,home,'다른 회원',next_id);
-  SELECT invite_code INTO old_code FROM public.member_profiles WHERE id=guest;
+  UPDATE public.member_profiles SET offline_consent_confirmed_at=now() WHERE id=guest;
   INSERT INTO public.pt_contracts(id,member_id,trainer_id,total_sessions,start_date,memo)
     VALUES (contract,member,previous_id,10,current_date,'계약 비고'),
            (another,member,previous_id,5,current_date,NULL),
@@ -72,6 +72,7 @@ BEGIN
   THEN RAISE EXCEPTION '인계 권한 범위 오류'; END IF;
   SET LOCAL ROLE authenticated;
   PERFORM set_config('request.jwt.claim.sub',previous_id::text,true);
+  old_code := public.issue_member_invite(guest,'guest@example.invalid');
   BEGIN
     PERFORM public.admin_handover_overview();
     RAISE EXCEPTION '일반 트레이너의 관리자 조회';
@@ -146,7 +147,8 @@ BEGIN
 
   PERFORM set_config('request.jwt.claim.sub',next_id::text,true);
   IF (SELECT count(*) FROM public.v_trainer_members WHERE id IN (member,guest)) <> 2
-    OR NOT EXISTS (SELECT 1 FROM public.member_profiles WHERE id=guest AND invite_code<>old_code)
+    OR public.verify_invite_code(old_code,'guest@example.invalid')
+    OR NOT EXISTS (SELECT 1 FROM public.member_profiles WHERE id=guest AND invite_code IS NULL)
     OR (SELECT sum(remaining_sessions) FROM public.v_contract_status WHERE member_id=member) <> 15
     OR NOT EXISTS (SELECT 1 FROM public.session_records WHERE session_id=lesson AND condition='good' AND next_memo IS NULL)
     OR NOT EXISTS (SELECT 1 FROM public.sessions WHERE id=lesson AND recorded_by_trainer_id=previous_id)

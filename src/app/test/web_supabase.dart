@@ -469,16 +469,22 @@ void main() {
           ),
         );
       }
-      final first = await _join(
-        'one',
-        profiles.first.inviteCode!,
-        sensitive: true,
+      final firstCode = await members.issueInvitation(
+        profiles.first.id,
+        _email('one'),
       );
-      final second = await _join(
-        'two',
-        profiles.last.inviteCode!,
-        sensitive: false,
+      final secondCode = await members.issueInvitation(
+        profiles.last.id,
+        _email('two'),
       );
+      expect(
+        await RoleRepository(
+          _client(),
+        ).verifyInviteCode(firstCode, _email('two')),
+        isFalse,
+      );
+      final first = await _join('one', firstCode, sensitive: true);
+      final second = await _join('two', secondCode, sensitive: false);
       await checkCenterAccess(
         member: first,
         coach: coach,
@@ -522,14 +528,10 @@ void main() {
         successor: await _login('successor'),
         otherTrainer: other,
         otherMember: second,
+        email: _email,
         join: _join,
       );
-      await _checkDeletion(
-        coach,
-        first,
-        profiles.first.id,
-        profiles.first.inviteCode!,
-      );
+      await _checkDeletion(coach, first, profiles.first.id, firstCode);
       // 트레이너 본인 권한으로도 탈퇴한 회원에게 보냈던 사진이 사라졌는지 확인한다.
       await expectLater(
         coach.storage.from('chat-images').download(attachment),

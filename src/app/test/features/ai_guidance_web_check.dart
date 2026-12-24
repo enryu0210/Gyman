@@ -312,6 +312,7 @@ Future<void> _reviewAndSend(
 }
 
 Future<void> checkAiGuidance({
+  required String Function(String) email,
   required SupabaseClient coach,
   required SupabaseClient successor,
   required SupabaseClient otherTrainer,
@@ -347,7 +348,9 @@ Future<void> checkAiGuidance({
     );
     final member = await join(
       sensitive ? 'guide' : 'basic',
-      profile.inviteCode!,
+      await MemberRepository(
+        coach,
+      ).issueInvitation(id, email(sensitive ? 'guide' : 'basic')),
       sensitive: true,
     );
     await _expectBlocked(coach, id, 'consent_required');

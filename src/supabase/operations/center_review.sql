@@ -26,5 +26,5 @@ SELECT EXISTS (SELECT FROM pg_db_role_setting,unnest(setconfig) option
   EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='preserve_history' AND tgenabled='O'
     AND tgrelid='center_ops.staff_access'::regclass) AS history_protected,
   (SELECT count(*) FROM public.user_consents
-    WHERE (terms_version,privacy_version) IS DISTINCT FROM ('2026-12-17','2026-12-24.center.1')) AS needs_confirmation;
+    WHERE (terms_version,privacy_version) IS DISTINCT FROM ('2026-12-17','2026-12-24.center.2')) AS needs_confirmation;
 ROLLBACK;

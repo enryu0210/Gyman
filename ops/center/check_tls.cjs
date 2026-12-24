@@ -35,6 +35,11 @@ async function verify() {
     assert.equal(page.headers['cache-control'], 'no-store');
     assert.equal(page.headers['referrer-policy'], 'no-referrer');
     assert.equal(page.headers['x-frame-options'], 'DENY');
+    assert.equal(page.headers['cross-origin-resource-policy'], 'same-origin');
+    assert.equal(page.headers['x-content-type-options'], 'nosniff');
+    const policy = page.headers['content-security-policy'];
+    assert.ok(policy.includes("script-src 'self' 'wasm-unsafe-eval'"));
+    assert.ok(policy.includes("frame-ancestors 'none'") && policy.includes("form-action 'none'"));
   }
   for (const path of ['.hidden', 'setup.sql', 'test.key', 'main.dart.js.map']) {
     assert.equal((await request(path)).statusCode, 404);
@@ -52,9 +57,11 @@ async function verify() {
     await page.locator('a[href="privacy.html"]').click();
     const text = await page.locator('main').innerText();
     for (const term of [
-      '2026-12-24.center.1',
+      '2026-12-24.center.2',
       '가상 자료',
       '7일 측정표',
+      '회원 초대',
+      '72시간',
       '접근 이력',
       '복구용 자료',
       '장일호',
