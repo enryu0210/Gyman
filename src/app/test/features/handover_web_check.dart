@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gyman/core/config/env.dart';
 import 'package:gyman/domain/booking_hours.dart';
 import 'package:gyman/features/admin/handover/handover_repository.dart';
 import 'package:gyman/features/member/booking/member_booking_repository.dart';
@@ -8,6 +9,8 @@ import 'package:gyman/features/trainer/contract/contract_repository.dart';
 import 'package:gyman/features/trainer/member/member_repository.dart';
 import 'package:gyman/features/trainer/session_log/session_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'center_media_web_check.dart';
 
 // 겸직 관리자의 센터 조회 권한이 개인 수업 목록에 섞이지 않는지도 확인한다.
 Future<void> checkHandover({
@@ -19,6 +22,8 @@ Future<void> checkHandover({
   final previousId = coach.auth.currentUser!.id;
   final nextId = successor.auth.currentUser!.id;
   final account = member.auth.currentUser!.id;
+  final previous = Env.centerWeb ? await LiveChatCheck.open(coach) : null;
+  final next = Env.centerWeb ? await LiveChatCheck.open(successor) : null;
   final chatFile = '$account/prior.jpg';
   final photo = '$profileId/prior.jpg';
   final bytes = Uint8List.fromList([255, 216, 255, 217]);
@@ -40,6 +45,7 @@ Future<void> checkHandover({
     'receiver_id': previousId,
     'image_path': chatFile,
   });
+  await previous?.expectOnly(previousId);
   expect(await coach.storage.from('chat-images').download(chatFile), bytes);
   expect(await coach.storage.from('body-photos').download(photo), bytes);
   // 파일 경로를 아는 회원에게도 검수 전 분석과 원본은 공개하지 않는다.
@@ -175,6 +181,8 @@ Future<void> checkHandover({
     'receiver_id': nextId,
     'content': '새 대화',
   });
+  await next?.expectOnly(nextId);
+  await previous?.expectOnly(previousId);
   expect((await successor.from('messages').select()).single['content'], '새 대화');
   expect((await student.listBookableContracts()).single.remainingSessions, 9);
   expect(

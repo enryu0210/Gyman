@@ -12,6 +12,7 @@ library;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/media/private_link.dart';
 import '../../../domain/models/class_video.dart';
 
 class MemberVideosRepository {
@@ -20,7 +21,6 @@ class MemberVideosRepository {
 
   static const _table = 'class_videos';
   static const _bucket = 'class-videos';
-  static const _signedUrlTtl = 3600;
 
   /// 본인 영상 목록 — 업로드 최신순. RLS 가 본인 것만 노출.
   Future<List<ClassVideo>> listMyVideos() async {
@@ -37,8 +37,8 @@ class MemberVideosRepository {
         .toList(growable: false);
   }
 
-  /// object key → 재생용 단기 서명 URL(유효 [_signedUrlTtl]초).
+  /// object key → 재생용 단기 서명 URL.
   Future<String> signedVideoUrl(String storagePath) {
-    return _client.storage.from(_bucket).createSignedUrl(storagePath, _signedUrlTtl);
+    return privateMediaLink(_client, _bucket, storagePath);
   }
 }

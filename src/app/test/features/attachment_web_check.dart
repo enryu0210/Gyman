@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gyman/core/config/env.dart';
 import 'package:gyman/core/media/attachment.dart';
 import 'package:gyman/domain/models/class_video_mark.dart';
 import 'package:gyman/features/chat/chat_repository.dart';
@@ -9,6 +10,8 @@ import 'package:gyman/features/videos/video_mark_repository.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:web/web.dart' as web;
+
+import 'center_media_web_check.dart';
 
 // 가상 회원의 사진과 무음 단색 영상만 격리 서버에 보낸다.
 Future<String> checkAttachments(
@@ -37,6 +40,10 @@ Future<String> checkAttachments(
               .single())['image_path']
           as String;
   expect(await member.storage.from('chat-images').download(key), bytes);
+  if (Env.centerWeb) {
+    await ChatRepository(coach).signedImageUrl(key);
+    await checkExpiry(coach, key);
+  }
   await expectLater(
     other.storage.from('chat-images').download(key),
     throwsA(isA<StorageException>()),
@@ -71,6 +78,7 @@ Future<String> checkAttachments(
     releaseSelection(clip);
   }
   final saved = (await videos.listForMember(memberId)).single;
+  if (Env.centerWeb) await videos.signedVideoUrl(saved.storagePath);
   final link = await ClassVideoRepository(
     member,
   ).signedVideoUrl(saved.storagePath);

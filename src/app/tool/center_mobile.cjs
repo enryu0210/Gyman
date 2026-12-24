@@ -24,9 +24,18 @@ async function mobileCheck(browser,account) {
   await semantic.waitFor({state:'attached'});
   await semantic.evaluate(node=>node.click());
   const field = name => page.getByRole('textbox',{name,exact:true});
-  await field('이메일').fill(account.email);
-  await field('비밀번호').fill(account.password);
-  // 실패한 단계를 알리되 로그인 정보나 응답 본문은 출력하지 않는다.
+  // 초점이 잡히기 전에 다음 칸으로 이동하면 Flutter의 입력 내용이 늦게 반영될 수 있다.
+  async function enter(input,value){
+    await input.click();
+    await input.evaluate(el=>new Promise(resolve=>{
+      requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()));
+    }));
+    await input.fill(value);
+    await input.evaluate(el=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
+    if(await input.inputValue()!==value) throw new Error('시험 입력값 확인 필요');
+  }
+  await enter(field('이메일'),account.email);
+  await enter(field('비밀번호'),account.password);
   const login = page.waitForResponse(response =>
     response.url().includes('/auth/v1/token') && response.request().method()==='POST');
   const [reply] = await Promise.all([login, page.getByRole('button',{name:'로그인',exact:true}).click()]);
@@ -44,9 +53,8 @@ async function mobileCheck(browser,account) {
   for (const [label,value] of [['이름 *','가상한글등록'],['운동 목적','연습 수업']]) {
     // 포커스가 생기면 접근성 이름에 예시 문구가 덧붙는다. 선택한 입력란에 직접 입력한다.
     const input = page.getByRole('textbox',{name:label});
-    await input.click({timeout:5000});
-    await page.keyboard.insertText(value);
-    await page.keyboard.press('Tab');
+    await enter(input,value);
+    await input.press('Tab');
     assert.equal(await input.inputValue({timeout:5000}),value,label+' 입력값 확인');
   }
   assert.equal(await submit.isDisabled(),true,'동의 확인 전에 등록 버튼이 활성화됨');

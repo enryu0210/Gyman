@@ -26,12 +26,16 @@ CREATE TABLE IF NOT EXISTS center_ops.staff_access (
   actor_id uuid NOT NULL,
   center_id uuid,
   source_ip inet,
-  action text NOT NULL CHECK (action IN ('목록','상세','내보내기 요청','INSERT','UPDATE','DELETE')),
+  action text NOT NULL,
   resource text NOT NULL,
   member_id uuid,
   record_id uuid,
   report_start date
 );
+-- 앞선 시험본의 이력을 남긴 채 파일 링크 항목을 추가할 수 있게 제약도 함께 갱신한다.
+ALTER TABLE center_ops.staff_access DROP CONSTRAINT IF EXISTS staff_access_action_check;
+ALTER TABLE center_ops.staff_access ADD CONSTRAINT staff_access_action_check
+  CHECK (action IN ('목록','상세','내보내기 요청','파일 링크','INSERT','UPDATE','DELETE'));
 CREATE INDEX IF NOT EXISTS staff_access_time ON center_ops.staff_access(recorded_at);
 ALTER TABLE center_ops.staff_access ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON center_ops.staff_access FROM PUBLIC,anon,authenticated,service_role;
@@ -44,7 +48,7 @@ BEGIN
   IF auth.uid() IS NULL OR auth.uid() IS DISTINCT FROM p_user THEN
     RAISE SQLSTATE '42501' USING MESSAGE='계정을 다시 확인해 주세요.';
   END IF;
-  IF p_terms IS DISTINCT FROM '2026-12-17' OR p_privacy IS DISTINCT FROM '2026-12-23.center.1'
+  IF p_terms IS DISTINCT FROM '2026-12-17' OR p_privacy IS DISTINCT FROM '2026-12-24.center.1'
     OR p_terms_accepted IS NOT TRUE OR p_privacy_accepted IS NOT TRUE THEN
     RAISE SQLSTATE 'PT409' USING MESSAGE='최신 문서 두 건을 모두 확인해 주세요.';
   END IF;
@@ -60,8 +64,13 @@ GRANT EXECUTE ON FUNCTION public.accept_required_documents(uuid,text,text,boolea
 CREATE OR REPLACE FUNCTION center_ops.documents_ready() RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
   SELECT EXISTS (SELECT FROM public.user_consents WHERE user_id=auth.uid()
-    AND terms_version='2026-12-17' AND privacy_version='2026-12-23.center.1');
+    AND terms_version='2026-12-17' AND privacy_version='2026-12-24.center.1');
 $$;
+
+-- 최초 가입의 직접 INSERT도 필수 문서 버전을 검사한다. 기존 동의와 선택 항목은 그대로 둔다.
+DROP POLICY IF EXISTS center_registration ON public.user_consents;
+CREATE POLICY center_registration ON public.user_consents AS RESTRICTIVE FOR INSERT TO authenticated
+  WITH CHECK (terms_version='2026-12-17' AND privacy_version='2026-12-24.center.1');
 
 -- 신뢰할 수 있는 프록시가 주소를 대체하는지 운영 전에 별도로 확인한다.
 -- 잘못된 주소를 원문 그대로 저장하거나 인증·권한 판단에 이용하지 않는다.
@@ -173,7 +182,13 @@ BEGIN
     UNION ALL SELECT center_id FROM public.admin_profiles WHERE user_id=actor AND deleted_at IS NULL
   ) AS roles LIMIT 1;
   IF NOT FOUND THEN RETURN NULL; END IF;
-  IF TG_TABLE_NAME='session_records' THEN
+  IF TG_TABLE_NAME='messages' THEN
+    record_key := CASE WHEN TG_OP='DELETE' THEN OLD.id ELSE NEW.id END;
+    SELECT id INTO subject FROM public.member_profiles
+      WHERE user_id = CASE WHEN TG_OP='DELETE'
+        THEN CASE WHEN OLD.sender_id=actor THEN OLD.receiver_id ELSE OLD.sender_id END
+        ELSE CASE WHEN NEW.sender_id=actor THEN NEW.receiver_id ELSE NEW.sender_id END END;
+  ELSIF TG_TABLE_NAME='session_records' THEN
     lesson := CASE WHEN TG_OP='DELETE' THEN OLD.session_id ELSE NEW.session_id END;
     record_key := lesson;
     SELECT contract_id INTO contract FROM public.sessions WHERE id=lesson;
@@ -199,7 +214,7 @@ DECLARE
   item text;
 BEGIN
   FOREACH item IN ARRAY ARRAY['member_profiles','pt_contracts','sessions','session_records',
-    'member_notes','member_conditions','body_measurements','body_assessments','class_videos','outgoing_notifications']
+    'member_notes','member_conditions','body_measurements','body_assessments','class_videos','outgoing_notifications','messages']
   LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS staff_change ON public.%I',item);
     EXECUTE format('CREATE TRIGGER staff_change AFTER INSERT OR UPDATE OR DELETE ON public.%I
@@ -207,6 +222,57 @@ BEGIN
   END LOOP;
 END;
 $$;
+
+-- 파일이 실제로 재생되었는지는 추정하지 않는다. 링크를 받은 앱이 본인에게 보이는
+-- 대화나 영상 번호를 찾은 경우만 기록한다. 서명 주소나 파일 이름은 저장하지 않는다.
+CREATE OR REPLACE FUNCTION center_ops.record_media(p_kind text,p_id uuid,p_member uuid,p_peer uuid)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE
+  staff_center uuid;
+  subject uuid := p_member;
+BEGIN
+  SELECT center_id INTO staff_center FROM public.trainer_profiles
+    WHERE user_id=auth.uid() AND deleted_at IS NULL;
+  IF NOT FOUND THEN RETURN; END IF;
+  IF p_kind='chat-images' THEN
+    SELECT id INTO subject FROM public.member_profiles WHERE user_id=p_peer;
+  END IF;
+  INSERT INTO center_ops.staff_access(actor_id,center_id,source_ip,action,resource,member_id,record_id)
+    VALUES(auth.uid(),staff_center,center_ops.request_ip(),'파일 링크',p_kind,subject,p_id);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.record_center_media(p_bucket text,p_path text)
+-- 채팅·영상의 기존 행 권한 함수가 public 안의 표를 스키마 없이 참조한다.
+RETURNS void LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE
+  item uuid;
+  subject uuid;
+  peer uuid;
+BEGIN
+  IF NOT center_ops.documents_ready() THEN RAISE insufficient_privilege; END IF;
+  IF p_bucket='chat-images' THEN
+    SELECT id,CASE WHEN sender_id=auth.uid() THEN receiver_id ELSE sender_id END INTO item,peer
+      FROM public.messages WHERE image_path=p_path AND auth.uid() IN (sender_id,receiver_id)
+      ORDER BY sent_at DESC,id LIMIT 1;
+  ELSIF p_bucket='class-videos' THEN
+    SELECT id,member_id INTO item,subject FROM public.class_videos WHERE storage_path=p_path LIMIT 1;
+  END IF;
+  IF item IS NULL THEN RAISE insufficient_privilege; END IF;
+  PERFORM center_ops.record_media(p_bucket,item,subject,peer);
+END;
+$$;
+
+-- 일반 작업 중 이력이 수정되거나 비워지면 이전 백업과 대조할 수 없어 변경 자체를 거부한다.
+CREATE OR REPLACE FUNCTION center_ops.protect_history() RETURNS trigger
+LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+  RAISE insufficient_privilege USING MESSAGE='업무 이력은 추가만 허용합니다.';
+END;
+$$;
+DROP TRIGGER IF EXISTS preserve_history ON center_ops.staff_access;
+CREATE TRIGGER preserve_history BEFORE UPDATE OR DELETE OR TRUNCATE ON center_ops.staff_access
+  FOR EACH STATEMENT EXECUTE FUNCTION center_ops.protect_history();
 
 -- 엑셀 저장창은 사용자가 취소할 수 있으므로 요청 시점까지만 증명한다.
 CREATE OR REPLACE FUNCTION public.record_center_export(p_center uuid,p_report text,p_start date)
@@ -225,6 +291,9 @@ REVOKE ALL ON FUNCTION public.record_center_export(uuid,text,date) FROM PUBLIC,a
 GRANT EXECUTE ON FUNCTION public.record_center_export(uuid,text,date) TO authenticated;
 
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA center_ops FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON FUNCTION public.record_center_media(text,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.record_center_media(text,text) TO authenticated;
+GRANT EXECUTE ON FUNCTION center_ops.record_media(text,uuid,uuid,uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION center_ops.documents_ready(),center_ops.record_card(uuid,boolean) TO authenticated;
 -- PostgREST는 익명·서비스 요청도 같은 진입점을 통과한다. 내부에서 역할을 다시 검사한다.
 GRANT USAGE ON SCHEMA center_ops TO anon,service_role;

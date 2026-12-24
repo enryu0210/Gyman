@@ -19,6 +19,7 @@ library;
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/media/private_link.dart';
 import '../../../core/media/attachment.dart';
 import '../../../domain/models/class_video.dart';
 
@@ -30,9 +31,6 @@ class ClassVideoRepository {
 
   /// 수업 영상 비공개 버킷(0027). 재생은 서명 URL 로만.
   static const _bucket = 'class-videos';
-
-  /// 서명 URL 유효 시간(초). 1시간이면 영상 한 편 시청에 충분.
-  static const _signedUrlTtl = 3600;
 
   /// 회원 1명의 영상 목록 — 업로드 최신순.
   /// RLS 가 트레이너 본인 담당 회원만 노출.
@@ -119,10 +117,10 @@ class ClassVideoRepository {
     }
   }
 
-  /// object key → 재생용 단기 서명 URL(유효 [_signedUrlTtl]초).
+  /// object key → 재생용 단기 서명 URL.
   /// 비공개 버킷이라 공개 URL 이 없으므로 매번 서명해서 재생기에 넘긴다.
   Future<String> signedVideoUrl(String storagePath) {
-    return _client.storage.from(_bucket).createSignedUrl(storagePath, _signedUrlTtl);
+    return privateMediaLink(_client, _bucket, storagePath);
   }
 
   /// 파일명 충돌 방지용 짧은 난수 토큰(시각 + 이 값으로 사실상 유일).

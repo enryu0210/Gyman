@@ -48,7 +48,7 @@ async function account(key) {
   if (!auth.access_token) throw new Error('격리 서버 로그인 실패');
   const call = (path,body,expected) => request('/rest/v1/'+path,auth.access_token,body,expected);
   await call('rpc/accept_required_documents',{
-    p_user:id,p_terms:'2026-12-17',p_privacy:'2026-12-23.center.1',
+    p_user:id,p_terms:'2026-12-17',p_privacy:'2026-12-24.center.1',
     p_terms_accepted:true,p_privacy_accepted:true,
   },204);
   return {call,id,email,password};

@@ -42,7 +42,8 @@ function Test-GymanBrowserIntegration {
   foreach ($item in 'pubspec.yaml','pubspec.lock','lib','test','web','tool','assets','analysis_options.yaml') {
     Copy-Item -LiteralPath "$root/src/app/$item" -Destination "$app/" -Recurse
   }
-  [IO.File]::WriteAllText("$app/.env",'')
+  $manifest = Join-Path $app 'pubspec.yaml'
+  [IO.File]::WriteAllText($manifest,([IO.File]::ReadAllText($manifest) -replace '(?m)^    - \.env\r?$',''))
   $bin = Split-Path -Parent (Get-Command flutter).Source
   Copy-Item -LiteralPath "$bin/cache/flutter_web_sdk/canvaskit" -Destination "$app/test/" -Recurse
   Push-Location $app
@@ -54,16 +55,31 @@ function Test-GymanBrowserIntegration {
   } finally { Pop-Location }
 }
 
+# CLI 버전에 따라 작업 경로 레이블이 빠진다. 새로 만든 내부망과 컨테이너 ID를 함께 대조한다.
+. "$PSScriptRoot/rehearsal_network.ps1"
+$network=$null
+$databaseId=$null
+$storageId=$null
+$previous.COMPOSE_DISABLE_ENV_FILE=$env:COMPOSE_DISABLE_ENV_FILE
+$env:COMPOSE_DISABLE_ENV_FILE='1'
 $webStarted = $false
 Push-Location $root
 try {
   Write-Output '격리 서비스 시작'
   # 상태 출력에는 관리 키가 포함되므로 화면과 로그 파일로 보내지 않는다.
-  & $cli start --workdir $local --exclude studio,postgres-meta,imgproxy,logflare,vector,supavisor *> $null
+  $network=New-GymanLoopback
+  & $cli start --workdir $local --network-id $network.Name --exclude studio,postgres-meta,imgproxy,logflare,vector,supavisor *> $null
   if ($LASTEXITCODE -ne 0) { throw '격리 서버를 시작하지 못했습니다. 포트와 Docker 상태를 확인하세요.' }
+  # 주소 검사에서 중단돼도 이번에 만든 서버를 찾아 종료할 수 있도록 식별자를 먼저 보관한다.
+  $databaseId=docker inspect --format '{{.Id}}' $db
+  $storageId=docker inspect --format '{{.Id}}' supabase_storage_gyman-webcheck
+  Test-GymanLoopback $network
   $state = & $cli status --workdir $local -o json 2>$null | ConvertFrom-Json
-  $owner = docker inspect --format '{{index .Config.Labels "com.supabase.cli.workdir"}}' $db
-  if ($owner -ne $local -or $state.API_URL -ne 'http://127.0.0.1:58321' -or !$state.ANON_KEY) {
+  # 시험용 함수의 공개 라이브러리 설치에만 외부 연결이 필요하다. 호스트 포트를 추가하지 않는다.
+  docker network connect bridge supabase_edge_runtime_gyman-webcheck
+  if ($LASTEXITCODE) {throw '함수 의존성 연결 실패'}
+  Test-GymanLoopback $network
+  if (!$databaseId -or !$storageId -or $state.API_URL -ne 'http://127.0.0.1:58321' -or !$state.ANON_KEY) {
     throw '이번에 생성한 격리 프로젝트가 아닙니다.'
   }
   Invoke-GymanRehearsalSql ((& "$PSScriptRoot/prepare_database.ps1") -join [Environment]::NewLine)
@@ -78,6 +94,7 @@ try {
   $webStarted = $true
   docker @compose up -d --wait
   if ($LASTEXITCODE -ne 0) { throw '격리 웹 시작 실패' }
+  & "$PSScriptRoot/check_tls.ps1" -Project $compose[2]
   Test-GymanBrowserIntegration
   node src/app/tool/pilot_browser_check.cjs http://127.0.0.1:58300/
   if ($LASTEXITCODE -ne 0) { throw '측정표 검증 실패' }
@@ -85,6 +102,8 @@ try {
   if ($LASTEXITCODE -ne 0) { throw '가상 회원 검증 실패' }
   & "$PSScriptRoot/check_restore.ps1" -LocalProject $local -SupabaseCommand $cli
   Invoke-GymanRehearsalSql ([IO.File]::ReadAllText("$root/src/supabase/operations/center_review.sql"))
+  node "$PSScriptRoot/check_full_restore.cjs" $databaseId $storageId
+  if ($LASTEXITCODE) {throw '격리 전체 복구 대조 실패'}
 } finally {
   $clean = $true
   if ($webStarted) {
@@ -95,11 +114,14 @@ try {
     [Environment]::SetEnvironmentVariable($name,$previous[$name],'Process')
   }
   # 실행 중 실패해도 이전 실행이나 다른 작업자가 만든 DB에는 손대지 않는다.
-  $owner = docker inspect --format '{{index .Config.Labels "com.supabase.cli.workdir"}}' $db 2>$null
-  if ($owner -eq $local) {
-    & $cli stop --workdir $local --project-id gyman-webcheck --no-backup *> $null
-    if ($LASTEXITCODE -ne 0) { $clean = $false }
-  } else { $clean = $false }
+  if ($network) {
+    $owners=@(docker network inspect --format '{{range $id,$v := .Containers}}{{println $id}}{{end}}' $network.Network)
+    if ($databaseId -and $storageId -and $databaseId -in $owners -and $storageId -in $owners) {
+      & $cli stop --workdir $local --project-id gyman-webcheck --no-backup *> $null
+      if ($LASTEXITCODE -ne 0) { $clean = $false }
+    } else { $clean = $false }
+    try { Remove-GymanLoopback $network } catch { $clean=$false }
+  }
   Pop-Location
   if (!$clean) { Write-Warning "격리 서비스 종료 상태를 확인하세요. 임시 프로젝트 $local" }
 }

@@ -39,7 +39,7 @@ try {
     [Environment]::SetEnvironmentVariable($key,$config[$key],'Process')
     $options += @('--env',$key)
   }
-  $container = docker run -d --rm --name $name --network $network -p 127.0.0.1:28399:9999 @options $state.Image
+  $container = docker run -d --rm --name $name --network name=bridge --network "name=$network" -p 127.0.0.1:28399:9999 @options $state.Image
   if ($LASTEXITCODE -ne 0 -or !$container) { throw '시험용 인증 서버를 시작하지 못했습니다.' }
   $created = $true
   foreach ($key in $original.Keys) { [Environment]::SetEnvironmentVariable($key,$original[$key],'Process') }

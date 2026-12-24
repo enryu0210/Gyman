@@ -1,0 +1,33 @@
+-- 복원본은 격리한 채 검증한다. 탈퇴 및 AI 파기 내역이 남은 상태에서는 서비스 재개를 허용하지 않는다.
+BEGIN READ ONLY;
+DO $$
+BEGIN
+  IF EXISTS(SELECT FROM public.account_deletion_logs d WHERE
+     EXISTS(SELECT FROM auth.users u WHERE u.id=d.deleted_user_id)
+     OR EXISTS(SELECT FROM public.user_consents u WHERE u.user_id=d.deleted_user_id)
+     OR EXISTS(SELECT FROM public.messages m WHERE d.deleted_user_id IN (m.sender_id,m.receiver_id))
+     OR EXISTS(SELECT FROM public.member_profiles m WHERE m.user_id=d.deleted_user_id)
+     OR EXISTS(SELECT FROM storage.objects o WHERE o.bucket_id='chat-images'
+          AND split_part(o.name,'/',1)=d.deleted_user_id::text))
+  THEN RAISE EXCEPTION '탈퇴 계정 또는 삭제 대상 자료가 남았습니다.'; END IF;
+  IF EXISTS(SELECT FROM public.ai_call_logs l LEFT JOIN public.member_profiles m ON l.member_id=m.id
+       WHERE l.created_at<=now()-interval '30 days' OR m.deleted_at IS NOT NULL)
+    OR EXISTS(SELECT FROM public.outgoing_notifications n LEFT JOIN public.member_profiles m
+       ON n.target_member_id=m.id WHERE n.ai_original_content IS NOT NULL
+       AND (n.created_at<=now()-interval '30 days' OR m.deleted_at IS NOT NULL))
+  THEN RAISE EXCEPTION '기한이 지났거나 탈퇴한 회원의 AI 자료가 남았습니다.'; END IF;
+  IF (SELECT count(*) FROM pg_trigger WHERE tgname='staff_change' AND tgenabled='O')<>11
+    OR NOT EXISTS(SELECT FROM pg_trigger WHERE tgrelid='center_ops.staff_access'::regclass
+      AND tgname='preserve_history' AND tgenabled='O')
+    OR EXISTS(SELECT FROM pg_tables t WHERE
+      ((t.schemaname='public' AND t.tablename<>'user_consents') OR
+       (t.schemaname='storage' AND t.tablename='objects'))
+      AND (NOT t.rowsecurity OR NOT EXISTS(SELECT FROM pg_policies p WHERE p.schemaname=t.schemaname
+        AND p.tablename=t.tablename AND p.policyname='center_documents' AND p.permissive='RESTRICTIVE')))
+    OR EXISTS(SELECT FROM storage.buckets WHERE id IN ('chat-images','body-photos','class-videos') AND public)
+    OR NOT EXISTS(SELECT FROM pg_db_role_setting,unnest(setconfig) option
+      WHERE setrole='authenticator'::regrole AND option='pgrst.db_pre_request=center_ops.check_request')
+  THEN RAISE EXCEPTION '업무 이력 또는 자료 보호 정책을 확인하세요.'; END IF;
+END;
+$$;
+ROLLBACK;

@@ -77,7 +77,7 @@ final sendMessageControllerProvider =
 /// 이미지 object key → 서명 URL. key 별로 캐시 분리(.family) — 같은 사진은 한 번만 서명.
 ///
 /// autoDispose 라 화면을 떠나면 캐시가 비워진다(서명 URL 은 만료가 있어 오래 들고 있을
-/// 이유가 없음). 만료(1h)보다 오래 보는 대화는 위젯 재빌드 시 자연히 재발급된다.
+/// 이유가 없음). 다시 열 때마다 현재 권한을 확인해 새 주소를 요청한다.
 final chatImageUrlProvider =
     FutureProvider.autoDispose.family<String, String>((ref, objectKey) {
   return ref.watch(chatRepositoryProvider).signedImageUrl(objectKey);

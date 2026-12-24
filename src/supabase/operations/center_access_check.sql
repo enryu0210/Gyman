@@ -40,7 +40,11 @@ BEGIN
     PERFORM public.accept_required_documents(actor,'2026-12-17','2026-12-23.2',true,true);
     RAISE EXCEPTION '이전 버전 재동의가 허용됨';
   EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
-  PERFORM public.accept_required_documents(actor,'2026-12-17','2026-12-23.center.1',true,true);
+  BEGIN
+    PERFORM public.accept_required_documents(actor,'2026-12-17','2026-12-23.center.1',true,true);
+    RAISE EXCEPTION '이전 센터 시험 문서가 허용됨';
+  EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
+  PERFORM public.accept_required_documents(actor,'2026-12-17','2026-12-24.center.1',true,true);
   PERFORM center_ops.check_request();
   IF NOT EXISTS(SELECT FROM public.center_member_cards(member) WHERE id=member) THEN
     RAISE EXCEPTION '재동의 후 회원 열람 실패'; END IF;
@@ -55,6 +59,14 @@ BEGIN
   EXCEPTION WHEN SQLSTATE 'PT426' THEN NULL; END;
   EXECUTE 'RESET ROLE';
 
+  BEGIN
+    UPDATE center_ops.staff_access SET resource='시험' WHERE actor_id=actor;
+    RAISE EXCEPTION '접근 기록 덮어쓰기 허용';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    DELETE FROM center_ops.staff_access WHERE actor_id=actor;
+    RAISE EXCEPTION '접근 기록 삭제 허용';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   SELECT count(*) INTO count_before FROM center_ops.staff_access WHERE actor_id=actor;
   IF count_before<>1 OR NOT EXISTS (
     SELECT FROM center_ops.staff_access a WHERE actor_id=actor AND member_id=member AND center_id=center

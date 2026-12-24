@@ -20,9 +20,11 @@ if ($isCenter) {
     if ($env:GYMAN_DEV_URL -cnotmatch '^https://[a-z0-9]+\.supabase\.co$' -or $env:GYMAN_DEV_URL -eq $url) {
       throw '개발 서버와 분리된 프로젝트를 지정하세요.'
     }
-    if (Test-Path -LiteralPath "$app/.env") {
-      $dev = Get-Content -LiteralPath "$app/.env" | Where-Object { $_ -match '^SUPABASE_URL=' }
-      if ($dev -and ($dev -split '=',2)[1].TrimEnd('/') -eq $url) { throw '개발 서버로 센터 웹을 빌드할 수 없습니다.' }
+    # 프로젝트에 연결된 개발 주소와 외부에서 넘긴 개발 주소를 따로 대조한다.
+    $linked = Join-Path $root 'src/supabase/.temp/project-ref'
+    if (Test-Path -LiteralPath $linked) {
+      $linkedRef = [IO.File]::ReadAllText($linked).Trim()
+      if ("https://$linkedRef.supabase.co" -eq $url) { throw '기존 연결 프로젝트와 다른 센터 서버를 지정하세요.' }
     }
   }
 } else {
@@ -49,7 +51,9 @@ foreach ($entry in 'lib','assets','web','pubspec.yaml','pubspec.lock') {
   Copy-Item -LiteralPath "$app/$entry" -Destination $stage -Recurse
 }
 Copy-Item -LiteralPath "$app/tool/web_documents.dart" -Destination "$stage/tool"
-[IO.File]::WriteAllText("$stage/.env",'')
+# 임시 웹 사본에는 모바일 전용 환경 파일 자체가 필요 없다.
+$manifest = Join-Path $stage 'pubspec.yaml'
+[IO.File]::WriteAllText($manifest,([IO.File]::ReadAllText($manifest) -replace '(?m)^    - \.env\r?$',''))
 Push-Location $stage
 try {
   flutter pub get --enforce-lockfile
@@ -66,17 +70,14 @@ try {
   if ($LASTEXITCODE -ne 0) { throw '웹 빌드 실패' }
   dart run "-D$profile" tool/web_documents.dart
   if ($LASTEXITCODE -ne 0) { throw '공개 문서 생성 실패' }
-  if (Test-Path -LiteralPath 'build/web/assets/.env') {
-    if ((Get-Item -LiteralPath 'build/web/assets/.env' -Force).Length -ne 0) { throw '설정 파일 혼입' }
-    Remove-Item -LiteralPath 'build/web/assets/.env' -Force
-  }
+  if (Test-Path -LiteralPath 'build/web/assets/.env') { throw '설정 파일 혼입' }
   $bundle = [IO.File]::ReadAllText("$stage/build/web/main.dart.js")
   if (!$bundle.Contains($url) -or !$bundle.Contains($key) -or $bundle -match 'sb_secret_|sbp_[a-f0-9]{40}') {
     throw '빌드 설정 검증 실패'
   }
   if ($isCenter) {
     $privacy = [IO.File]::ReadAllText("$stage/build/web/privacy.html")
-    if (!$privacy.Contains('2026-12-23.center.1') -or $privacy.Contains('GitHub Pages')) {
+    if (!$privacy.Contains('2026-12-24.center.1') -or $privacy.Contains('GitHub Pages')) {
       throw '센터용 문서와 앱의 환경이 일치하지 않습니다.'
     }
     Write-Output "센터 웹 출력 $stage/build/web"

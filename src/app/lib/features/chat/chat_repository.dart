@@ -16,6 +16,7 @@ library;
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/media/private_link.dart';
 import '../../core/media/attachment.dart';
 import '../../domain/models/chat_message.dart';
 
@@ -27,9 +28,6 @@ class ChatRepository {
 
   /// 채팅 이미지 비공개 버킷(0026). 표시는 서명 URL 로만.
   static const _imageBucket = 'chat-images';
-
-  /// 서명 URL 유효 시간(초). 1시간이면 대화 한 세션 동안 충분.
-  static const _signedUrlTtl = 3600;
 
   /// 나([myUserId])와 상대([peerUserId]) 사이 메시지를 실시간 스트림으로.
   /// 전송 시각 오름차순(오래된 것 위 → 최신 아래, 일반 채팅 순서).
@@ -122,12 +120,10 @@ class ChatRepository {
     }
   }
 
-  /// 이미지 object key → 표시용 서명 URL(유효 [_signedUrlTtl]초).
+  /// 이미지 object key → 표시용 서명 URL.
   /// 비공개 버킷이라 공개 URL 이 없으므로 매번 서명해서 보여준다.
   Future<String> signedImageUrl(String objectKey) {
-    return _client.storage
-        .from(_imageBucket)
-        .createSignedUrl(objectKey, _signedUrlTtl);
+    return privateMediaLink(_client, _imageBucket, objectKey);
   }
 
   /// 파일명 충돌 방지용 짧은 난수 토큰(시각 + 이 값으로 사실상 유일).
