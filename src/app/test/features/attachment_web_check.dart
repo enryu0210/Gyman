@@ -78,10 +78,11 @@ Future<String> checkAttachments(
     releaseSelection(clip);
   }
   final saved = (await videos.listForMember(memberId)).single;
-  if (Env.centerWeb) await videos.signedVideoUrl(saved.storagePath);
-  final link = await ClassVideoRepository(
-    member,
-  ).signedVideoUrl(saved.storagePath);
+  final link = await videos.signedVideoUrl(saved.storagePath);
+  await expectLater(
+    member.storage.from('class-videos').download(saved.storagePath),
+    throwsA(isA<StorageException>()),
+  );
   final player = web.HTMLVideoElement()..muted = true;
   try {
     final ready = player.onLoadedData.first;
@@ -107,10 +108,7 @@ Future<String> checkAttachments(
     ),
     createdBy: trainer,
   );
-  expect(
-    (await VideoMarkRepository(member).listForVideo(saved.id)).single.tMs,
-    1500,
-  );
+  expect(await VideoMarkRepository(member).listForVideo(saved.id), isEmpty);
   await expectLater(
     other.storage.from('class-videos').download(saved.storagePath),
     throwsA(isA<StorageException>()),

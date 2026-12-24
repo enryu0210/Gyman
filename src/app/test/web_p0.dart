@@ -3,6 +3,8 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'features/attachment_test.dart' as attachments;
+import 'features/class_review_test.dart' as scenes;
+import 'domain/class_video_mark_test.dart' as marks;
 import 'features/retention_status_test.dart' as retention;
 import 'features/center_ai_usage_test.dart' as usage;
 import 'features/ai_quota_test.dart' as quota;
@@ -35,6 +37,8 @@ import 'features/required_documents_test.dart' as required_documents;
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   group('브라우저 첨부',attachments.main);
+  group('수업 장면 공개',scenes.main);
+  group('시점 피드백',marks.main);
   group('운영 알림', retention.main);
   group('관리자 초대', center_admin_invite.main);
   group('소속 관리', center_trainers.main);

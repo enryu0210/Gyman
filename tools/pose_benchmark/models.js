@@ -65,10 +65,11 @@ async function moveNet(name) {
 }
 
 async function rtmPose(name, threads) {
-  const ort = await import('/ort/ort.wasm.min.mjs');
-  ort.env.wasm.wasmPaths = '/ort/';
+  // 앱과 독립 시제품의 루트가 달라도 같은 출처의 파일만 사용한다.
+  const ort = await import('./ort/ort.wasm.min.mjs');
+  ort.env.wasm.wasmPaths = new URL('./ort/', import.meta.url).href;
   ort.env.wasm.numThreads = threads;
-  const session = await ort.InferenceSession.create('/assets/' + name + '.onnx', {
+  const session = await ort.InferenceSession.create(new URL('./assets/' + name + '.onnx', import.meta.url).href, {
     executionProviders: ['wasm'],
   });
   // 벤치마크가 이미지로 입력할 때만 캔버스를 만든다. 워커에서는 작은 RGBA 배열만 받는다.

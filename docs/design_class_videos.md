@@ -1,5 +1,7 @@
 # 수업 영상 보관·열람 설계 (Class Videos)
 
+> **2026년 12월 24일 변경**  0081 이후에는 [장면 승인 방식](class_video_review.md)이 아래의 회원 원본 재생 정책을 대체한다. 기존 영상과 코멘트도 자동 공개하지 않는다.
+
 > 상태: **A단계(MVP) 완료 + B-1(수업 연결)·B-2(보관 개수 상한) 완료** · 작성일 2026-05-30 · 갱신 2026-06-01
 > 구현 범위: 마이그레이션 0027(`class_videos`+버킷+RLS), 트레이너 업로드(촬영/갤러리·검증·보상 트랜잭션), 회원 열람·재생(서명URL+`video_player`). 의존성 `video_player` 추가(develop_plan §0). analyze/test(141)/build(apk debug) 통과.
 > 출처/상위: `docs/develop_plan.md` (Phase 2~4 후보, S 시리즈). 결정 변경 시 develop_plan 먼저 갱신.

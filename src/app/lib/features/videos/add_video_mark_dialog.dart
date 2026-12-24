@@ -21,16 +21,34 @@ Future<bool?> showAddVideoMarkDialog(
   BuildContext context, {
   required String videoId,
   required Duration position,
+  ClassVideoMark? original,
+  String? suggestion,
+  String? part,
 }) {
   return showDialog<bool>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => _AddVideoMarkDialog(videoId: videoId, position: position),
+    builder: (_) => _AddVideoMarkDialog(
+      videoId: videoId,
+      position: position,
+      original: original,
+      suggestion: suggestion,
+      part: part,
+    ),
   );
 }
 
 class _AddVideoMarkDialog extends ConsumerStatefulWidget {
-  const _AddVideoMarkDialog({required this.videoId, required this.position});
+  const _AddVideoMarkDialog({
+    required this.videoId,
+    required this.position,
+    this.original,
+    this.suggestion,
+    this.part,
+  });
+  final ClassVideoMark? original;
+  final String? suggestion;
+  final String? part;
 
   final String videoId;
   final Duration position;
@@ -41,10 +59,12 @@ class _AddVideoMarkDialog extends ConsumerStatefulWidget {
 }
 
 class _AddVideoMarkDialogState extends ConsumerState<_AddVideoMarkDialog> {
-  final _commentCtrl = TextEditingController();
+  late final _commentCtrl = TextEditingController(
+    text: widget.original?.comment ?? widget.suggestion,
+  );
 
   /// 선택된 부위 태그. null = 태그 없음(선택 항목이라 기본값 없음).
-  String? _bodyPart;
+  late String? _bodyPart = widget.original?.bodyPart ?? widget.part;
 
   @override
   void dispose() {
@@ -60,7 +80,7 @@ class _AddVideoMarkDialogState extends ConsumerState<_AddVideoMarkDialog> {
     }
 
     final mark = ClassVideoMark(
-      id: 'new', // DB 기본값으로 덮어씀
+      id: widget.original?.id ?? 'new',
       videoId: widget.videoId,
       tMs: widget.position.inMilliseconds,
       bodyPart: _bodyPart,
@@ -68,7 +88,7 @@ class _AddVideoMarkDialogState extends ConsumerState<_AddVideoMarkDialog> {
       createdAt: DateTime.now(),
     );
 
-    await ref.read(videoMarkControllerProvider.notifier).add(mark: mark);
+    await ref.read(videoMarkControllerProvider.notifier).save(mark: mark);
 
     if (!mounted) return;
     final state = ref.read(videoMarkControllerProvider);
@@ -91,11 +111,10 @@ class _AddVideoMarkDialogState extends ConsumerState<_AddVideoMarkDialog> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final saving = ref.watch(videoMarkControllerProvider).isLoading;
-    final timeLabel =
-        ClassVideoMark.formatMs(widget.position.inMilliseconds);
+    final timeLabel = ClassVideoMark.formatMs(widget.position.inMilliseconds);
 
     return AlertDialog(
-      title: Text('$timeLabel 지점에 코멘트'),
+      title: Text('$timeLabel 장면 피드백'),
       content: SizedBox(
         width: 440,
         child: SingleChildScrollView(
@@ -117,7 +136,8 @@ class _AddVideoMarkDialogState extends ConsumerState<_AddVideoMarkDialog> {
                           ? null
                           // 같은 칩을 다시 누르면 해제 — 태그는 선택 항목이다.
                           : (sel) => setState(
-                              () => _bodyPart = sel ? part.code : null),
+                              () => _bodyPart = sel ? part.code : null,
+                            ),
                     ),
                 ],
               ),
@@ -125,20 +145,22 @@ class _AddVideoMarkDialogState extends ConsumerState<_AddVideoMarkDialog> {
               TextField(
                 controller: _commentCtrl,
                 enabled: !saving,
-                autofocus: true,
+                maxLength: 1000,
                 maxLines: 3,
                 decoration: const InputDecoration(
                   border: OutlineInputBorder(),
-                  labelText: '지적 내용 *',
+                  labelText: '회원에게 전할 피드백',
                   hintText: '예: 여기서 무릎이 안쪽으로 말려요. 발끝 방향으로 밀어주세요',
                 ),
               ),
               const SizedBox(height: 8),
               Text(
-                '회원이 이 영상을 볼 때 $timeLabel 지점에서 그대로 표시됩니다. '
-                '무엇이 잘못됐는지보다 어떻게 하면 되는지를 적어주세요.',
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: colors.onSurfaceVariant),
+                widget.original?.published == true
+                    ? '수정하면 지금 공개한 장면도 내려갑니다. 다시 승인해야 회원에게 보여요.'
+                    : '저장한 초안은 본인만 볼 수 있어요. 장면과 문구를 확인한 후 공개해 주세요.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
               ),
             ],
           ),
@@ -157,7 +179,7 @@ class _AddVideoMarkDialogState extends ConsumerState<_AddVideoMarkDialog> {
                   height: 18,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Text('저장'),
+              : const Text('초안 저장'),
         ),
       ],
     );

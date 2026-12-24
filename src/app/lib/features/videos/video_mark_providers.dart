@@ -20,28 +20,31 @@ final videoMarkRepositoryProvider = Provider<VideoMarkRepository>((ref) {
 });
 
 /// 영상 1개의 마킹(시점 오름차순).
-final marksForVideoProvider =
-    FutureProvider.family<List<ClassVideoMark>, String>((ref, videoId) async {
-  if (!ref.watch(isSupabaseReadyProvider)) return const [];
-  if (ref.watch(authStateProvider).value == null) return const [];
-  return ref.watch(videoMarkRepositoryProvider).listForVideo(videoId);
-});
+final marksForVideoProvider = FutureProvider.autoDispose
+    .family<List<ClassVideoMark>, String>((ref, videoId) async {
+      if (!ref.watch(isSupabaseReadyProvider)) return const [];
+      if (ref.watch(authStateProvider).value == null) return const [];
+      return ref.watch(videoMarkRepositoryProvider).listForVideo(videoId);
+    });
 
 /// 마킹 추가/삭제 컨트롤러. state = `AsyncValue<void>`.
 class VideoMarkController extends AutoDisposeAsyncNotifier<void> {
   @override
   Future<void> build() async {}
 
-  Future<void> add({required ClassVideoMark mark}) async {
+  Future<void> save({required ClassVideoMark mark}) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
       final user = ref.read(authStateProvider).value;
       if (user == null) {
         throw StateError('로그인이 필요합니다.');
       }
-      await ref
-          .read(videoMarkRepositoryProvider)
-          .add(mark: mark, createdBy: user.id);
+      final repo = ref.read(videoMarkRepositoryProvider);
+      if (mark.id == 'new') {
+        await repo.add(mark: mark, createdBy: user.id);
+      } else {
+        await repo.edit(mark);
+      }
       ref.invalidate(marksForVideoProvider(mark.videoId));
     });
   }
@@ -57,5 +60,5 @@ class VideoMarkController extends AutoDisposeAsyncNotifier<void> {
 
 final videoMarkControllerProvider =
     AutoDisposeAsyncNotifierProvider<VideoMarkController, void>(
-  VideoMarkController.new,
-);
+      VideoMarkController.new,
+    );

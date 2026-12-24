@@ -1,7 +1,7 @@
-/// 수업 영상 재생 화면 — 트레이너/회원 공용 (S 시리즈 + L2 시점 지적).
+/// 담당 트레이너만 원본을 재생한다. 회원 화면에는 승인된 정지 장면만 내려간다.
 ///
-/// **순수 재생기:** Supabase/Riverpod 에 의존하지 않는다. 호출 측(트레이너 카드 ·
-///   회원 화면)이 각자 provider 로 *서명 URL* 과 *마킹 목록* 을 먼저 해석해 넘긴다.
+/// **순수 재생기:** Supabase/Riverpod 에 의존하지 않는다. 트레이너 화면에서
+///   서명 URL과 마킹 목록을 먼저 해석해 넘긴다.
 ///   덕분에 권한·조회 책임은 각 feature 에 남고, 본 위젯은 재생·표시만 책임진다
 ///   (채팅의 공용 ChatScreen 과 같은 역할 분리).
 ///   → provider 배선은 [ClassVideoPlayerPage](class_video_player_page.dart)가 담당.
@@ -12,7 +12,7 @@
 ///   현재 지점에 코멘트를 남기는 버튼이 뜬다.
 ///
 /// **자원 정리:** VideoPlayerController 는 네이티브 리소스라 반드시 dispose.
-///   서명 URL 은 단기(1시간)라 화면을 닫으면 컨트롤러도 해제한다.
+///   서명 URL은 짧게 유지하고 화면을 닫으면 컨트롤러도 해제한다.
 library;
 
 import 'package:flutter/material.dart';
@@ -28,6 +28,12 @@ class ClassVideoPlayer extends StatefulWidget {
     this.marks = const [],
     this.onAddMarkAt,
     this.onDeleteMark,
+    this.onEdit,
+    this.onPublish,
+    this.canPublish = false,
+    this.onAnalyze,
+    this.loadFailed = false,
+    this.onRetry,
   });
 
   /// 재생할 영상의 단기 서명 URL(호출 측이 해석해 전달).
@@ -38,6 +44,10 @@ class ClassVideoPlayer extends StatefulWidget {
 
   /// 시점 지적 목록(시점 오름차순 가정 — 아니어도 내부에서 정렬한다).
   final List<ClassVideoMark> marks;
+  final ValueChanged<ClassVideoMark>? onEdit, onPublish;
+  final VoidCallback? onAnalyze, onRetry;
+  final bool loadFailed;
+  final bool canPublish;
 
   /// 현재 지점에 코멘트 추가. null 이면 마킹 UI 를 숨긴다(회원 화면).
   /// 저장에 성공하면 true 를 돌려주는 계약 — 재생 재개 여부 판단에 쓴다.
@@ -79,8 +89,8 @@ class _ClassVideoPlayerState extends State<ClassVideoPlayer> {
         return;
       }
       controller.addListener(_onTick);
+      // 모바일 자동 재생 제한과 소리 노출을 피하기 위해 사용자가 눌렀을 때만 재생한다.
       setState(() => _controller = controller);
-      await controller.play(); // 진입 즉시 재생
     } catch (e) {
       await controller.dispose();
       if (!mounted) return;
@@ -149,7 +159,7 @@ class _ClassVideoPlayerState extends State<ClassVideoPlayer> {
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
-        title: Text(widget.title),
+        title: Text(widget.title, style: const TextStyle(color: Colors.white)),
       ),
       body: SafeArea(child: _buildBody()),
     );
@@ -178,7 +188,9 @@ class _ClassVideoPlayerState extends State<ClassVideoPlayer> {
 
     final c = _controller;
     if (c == null || !c.value.isInitialized) {
-      return const Center(child: CircularProgressIndicator(color: Colors.white));
+      return const Center(
+        child: CircularProgressIndicator(color: Colors.white),
+      );
     }
 
     final marks = VideoMarkTimeline.sorted(widget.marks);
@@ -188,35 +200,43 @@ class _ClassVideoPlayerState extends State<ClassVideoPlayer> {
     return Column(
       children: [
         // ── 영상 + 코멘트 오버레이 ──
-        AspectRatio(
-          aspectRatio: c.value.aspectRatio,
-          child: GestureDetector(
-            onTap: _togglePlay,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                VideoPlayer(c),
-                if (!c.value.isPlaying)
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: Colors.black38,
-                      shape: BoxShape.circle,
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * .37,
+          ),
+          child: AspectRatio(
+            aspectRatio: c.value.aspectRatio,
+            child: GestureDetector(
+              onTap: _togglePlay,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  VideoPlayer(c),
+                  if (!c.value.isPlaying)
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Colors.black38,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Padding(
+                        padding: EdgeInsets.all(12),
+                        child: Icon(
+                          Icons.play_arrow,
+                          size: 48,
+                          color: Colors.white,
+                        ),
+                      ),
                     ),
-                    child: Padding(
-                      padding: EdgeInsets.all(12),
-                      child:
-                          Icon(Icons.play_arrow, size: 48, color: Colors.white),
+                  // 지금 지점에 지적이 있으면 영상 위에 띄운다 — 눈이 영상에 있으니까.
+                  if (activeMark != null)
+                    Positioned(
+                      left: 12,
+                      right: 12,
+                      bottom: 12,
+                      child: _MarkOverlay(mark: activeMark),
                     ),
-                  ),
-                // 지금 지점에 지적이 있으면 영상 위에 띄운다 — 눈이 영상에 있으니까.
-                if (activeMark != null)
-                  Positioned(
-                    left: 12,
-                    right: 12,
-                    bottom: 12,
-                    child: _MarkOverlay(mark: activeMark),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -242,11 +262,27 @@ class _ClassVideoPlayerState extends State<ClassVideoPlayer> {
         ),
         const SizedBox(height: 4),
         _TimeRow(
+          onToggle: _togglePlay,
+          playing: c.value.isPlaying,
           positionMs: _positionMs,
           durationMs: durationMs,
           onAddMark: widget.onAddMarkAt == null ? null : _addMarkHere,
         ),
 
+        if (widget.onAnalyze != null)
+          FilledButton.tonalIcon(
+            icon: const Icon(Icons.auto_awesome_outlined),
+            label: const Text('스쿼트 장면 찾기'),
+            onPressed: () async {
+              await c.pause();
+              if (mounted) widget.onAnalyze?.call();
+            },
+          ),
+        if (widget.loadFailed)
+          TextButton(
+            onPressed: widget.onRetry,
+            child: const Text('피드백을 다시 불러오기'),
+          ),
         // ── 마킹 목록 ──
         Expanded(
           child: _MarkList(
@@ -254,6 +290,12 @@ class _ClassVideoPlayerState extends State<ClassVideoPlayer> {
             activeMarkId: activeMark?.id,
             onTap: _seekToMark,
             onDelete: widget.onDeleteMark,
+            onEdit: widget.onEdit,
+            onPublish: (mark) async {
+              await c.pause();
+              if (mounted) widget.onPublish?.call(mark);
+            },
+            canPublish: widget.canPublish,
           ),
         ),
       ],
@@ -279,11 +321,17 @@ class _MarkOverlay extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(Icons.campaign_outlined, size: 16, color: Colors.white70),
+            const Icon(
+              Icons.campaign_outlined,
+              size: 16,
+              color: Colors.white70,
+            ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 part == null ? mark.comment : '[$part] ${mark.comment}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: Colors.white, fontSize: 13),
               ),
             ),
@@ -329,6 +377,8 @@ class _MarkTicks extends StatelessWidget {
 /// 현재 시간 / 전체 시간 + (트레이너) 이 지점에 코멘트 버튼.
 class _TimeRow extends StatelessWidget {
   const _TimeRow({
+    required this.onToggle,
+    required this.playing,
     required this.positionMs,
     required this.durationMs,
     this.onAddMark,
@@ -337,13 +387,23 @@ class _TimeRow extends StatelessWidget {
   final int positionMs;
   final int durationMs;
   final VoidCallback? onAddMark;
+  final VoidCallback onToggle;
+  final bool playing;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
       child: Row(
         children: [
+          IconButton(
+            tooltip: playing ? '일시 정지' : '재생',
+            onPressed: onToggle,
+            icon: Icon(
+              playing ? Icons.pause : Icons.play_arrow,
+              color: Colors.white,
+            ),
+          ),
           Text(
             '${ClassVideoMark.formatMs(positionMs)} / '
             '${ClassVideoMark.formatMs(durationMs)}',
@@ -354,7 +414,7 @@ class _TimeRow extends StatelessWidget {
             TextButton.icon(
               onPressed: onAddMark,
               icon: const Icon(Icons.add_comment_outlined, size: 18),
-              label: const Text('이 지점에 코멘트'),
+              label: const Text('피드백 작성'),
               style: TextButton.styleFrom(foregroundColor: Colors.white),
             ),
         ],
@@ -370,12 +430,18 @@ class _MarkList extends StatelessWidget {
     required this.activeMarkId,
     required this.onTap,
     this.onDelete,
+    this.onEdit,
+    required this.onPublish,
+    required this.canPublish,
   });
 
   final List<ClassVideoMark> marks;
   final String? activeMarkId;
   final void Function(ClassVideoMark) onTap;
   final Future<void> Function(ClassVideoMark)? onDelete;
+  final ValueChanged<ClassVideoMark>? onEdit;
+  final ValueChanged<ClassVideoMark> onPublish;
+  final bool canPublish;
 
   @override
   Widget build(BuildContext context) {
@@ -385,11 +451,8 @@ class _MarkList extends StatelessWidget {
           padding: const EdgeInsets.all(24),
           child: Text(
             onDelete == null
-                // 회원: 아직 지적이 없다는 사실만 담담하게.
-                ? '트레이너가 남긴 지적이 아직 없습니다.'
-                // 트레이너: 무엇을 하면 되는지 알려준다.
-                : '재생하다가 고칠 지점에서 [이 지점에 코멘트]를 눌러 남겨보세요.\n'
-                    '회원이 이 영상을 볼 때 같은 지점에서 표시됩니다.',
+                ? '저장된 피드백이 없습니다.'
+                : '원본 영상과 초안은 비공개예요.\n피드백을 작성한 후 한 장면씩 승인해 주세요.',
             textAlign: TextAlign.center,
             style: const TextStyle(color: Colors.white54, fontSize: 13),
           ),
@@ -405,39 +468,74 @@ class _MarkList extends StatelessWidget {
         final isActive = mark.id == activeMarkId;
         final part = mark.bodyPartLabel;
 
-        return ListTile(
-          dense: true,
-          selected: isActive,
-          selectedTileColor: Colors.white10,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-          ),
-          leading: Text(
-            mark.timeLabel,
-            style: TextStyle(
-              color: isActive ? Colors.white : Colors.white70,
-              fontWeight: FontWeight.w600,
-              fontSize: 13,
-            ),
-          ),
-          title: Text(
-            mark.comment,
-            style: const TextStyle(color: Colors.white, fontSize: 13),
-          ),
-          subtitle: part == null
-              ? null
-              : Text(part,
-                  style: const TextStyle(color: Colors.white54, fontSize: 11)),
-          trailing: onDelete == null
-              ? null
-              : IconButton(
-                  tooltip: '삭제',
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.delete_outline,
-                      size: 18, color: Colors.white54),
-                  onPressed: () => onDelete!(mark),
+        return Column(
+          children: [
+            ListTile(
+              dense: true,
+              selected: isActive,
+              selectedTileColor: Colors.white10,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+              leading: Text(
+                mark.timeLabel,
+                style: TextStyle(
+                  color: isActive ? Colors.white : Colors.white70,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
                 ),
-          onTap: () => onTap(mark),
+              ),
+              title: Text(
+                mark.comment,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontSize: 13),
+              ),
+              subtitle: Text(
+                [mark.published ? '회원에게 공개 중' : '비공개 초안', ?part].join(' · '),
+                style: TextStyle(
+                  color: mark.published
+                      ? const Color(0xffc6ff00)
+                      : Colors.white70,
+                ),
+              ),
+              trailing: onDelete == null
+                  ? null
+                  : IconButton(
+                      tooltip: '삭제',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(
+                        Icons.delete_outline,
+                        size: 18,
+                        color: Colors.white54,
+                      ),
+                      onPressed: () => onDelete!(mark),
+                    ),
+              onTap: () => onTap(mark),
+            ),
+            Wrap(
+              spacing: 8,
+              children: [
+                if (onEdit != null)
+                  TextButton(
+                    onPressed: () => onEdit!(mark),
+                    child: const Text(
+                      '수정',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  ),
+                if (mark.published || canPublish)
+                  OutlinedButton(
+                    onPressed: () => onPublish(mark),
+                    child: Text(
+                      mark.published ? '공개 취소' : '검토 후 공개',
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                  ),
+              ],
+            ),
+            const Divider(color: Colors.white24),
+          ],
         );
       },
     );

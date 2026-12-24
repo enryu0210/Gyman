@@ -151,7 +151,7 @@ Deno.serve(async (req: Request) => {
   }
   // 영상의 지적 내용에도 신체 상태가 들어가므로 영상과 같은 기준을 적용한다.
   const marksResult = sensitiveConsent ? await supabase.from("class_video_marks")
-    .select("comment, class_videos!inner(member_id)")
+    .select("comment, class_videos!inner(member_id), class_video_publications!inner(mark_id)")
     .eq("class_videos.member_id", memberId)
     .order("created_at", { ascending: false }).limit(10) : { data: [], error: null };
   const sessionsResult = await supabase.from("sessions")

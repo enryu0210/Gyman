@@ -42,7 +42,7 @@
 | [공개한 체형 설명](member_condition_notes.md) — 내 PT 홈에서 펼쳐 보기와 개인 운동 기록의 관련 동작 안내 | `features/member/home/`, `features/coaching/` |
 | 셀프 운동 기록 (컨디션 1~10) **+ 체형 특이사항 큐** | `features/member/self_log/` |
 | 출석 달력 + 스트릭 | `features/member/attendance/` |
-| 내 수업 영상 **+ 트레이너 시점 지적 표시** | `features/member/videos/` |
+| 내 수업 영상 · [승인한 장면 사진과 피드백](class_video_review.md) | `features/member/videos/` |
 | PT 시작 전 로컬 알림 | `features/member/notifications/` |
 | **고정 하단 탭 셸** (홈·일정·기록·채팅·내 정보) | `features/member/shell/`, `features/member/profile/` |
 | FAQ (운동 상식 + 센터 PT 규정) | `features/faq/` |
@@ -68,7 +68,7 @@
   | 버킷 | 용도 | object key 첫 세그먼트(=권한 키) |
   |---|---|---|
   | `chat-images` | 채팅 사진 | 업로더 `user_id` |
-  | `class-videos` | 수업 영상 | 대상 회원 `member_id` |
+  | `class-videos` | 담당 트레이너 전용 원본 · 회원은 승인된 사진만 별도 조회 | 대상 회원 `member_id` |
   | `body-photos` | 체형 사진 | 대상 회원 `member_id` |
 - **LLM**은 [Gemini Helium](gemini_helium.md)을 사용한다. 키는 서버에서만 관리하고 무료 등급 테스트에는 가상 자료를 사용한다.
 
@@ -210,7 +210,7 @@
 
 ### 동작 습관·체형 제약 코칭 (4.8 L1·L2)
 - 트레이너가 등록한 체형 제약이 **동작 패턴 8종**과 매칭돼, 회원이 그 운동을 만나는 지점에서 큐로 뜬다.
-- 트레이너가 영상 특정 시점에 남긴 지적이 **회원 재생 시 같은 지점에** 뜬다.
+- [0081 적용 환경](class_video_review.md)에서는 원본과 코멘트를 비공개로 보관하고 승인한 순간의 정지 사진과 문구만 회원에게 전달한다.
 - 앱은 판단하지 않는다 — 트레이너의 판단을 구조화해 나를 뿐.
 - **AI 코칭 가이드**는 서버에서 최근 종목과 공개한 영상 코멘트, 동의한 경우의 체형 공개 설명과 규칙을 바탕으로 작성한다. AI는 공통 격려 문장을 제공한다. [코칭 가이드 조립](../src/supabase/functions/generate-coaching-draft/coaching_guide.ts)
 

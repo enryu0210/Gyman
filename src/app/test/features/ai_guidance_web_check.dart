@@ -1,4 +1,6 @@
 import 'ai_quota_web_check.dart';
+import 'package:web/web.dart' as web;
+import 'package:gyman/features/member/videos/member_videos_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gyman/features/videos/video_mark_repository.dart';
 import 'package:gyman/domain/models/class_video_mark.dart';
@@ -92,11 +94,21 @@ Future<void> _recordEvidence(
     createdAt: DateTime.now(),
   );
   await VideoMarkRepository(coach).add(mark: mark, createdBy: trainer);
-  final visible = (await VideoMarkRepository(
-    member,
+  expect(await VideoMarkRepository(member).listForVideo(mark.videoId), isEmpty);
+  final draft = (await VideoMarkRepository(
+    coach,
   ).listForVideo(mark.videoId)).single;
-  expect(visible.tMs, 1500);
-  expect(visible.comment, mark.comment);
+  final blank = web.HTMLCanvasElement()
+    ..width = 32
+    ..height = 32;
+  await VideoMarkRepository(
+    coach,
+  ).approve(draft, blank.toDataURL('image/jpeg').split(',').last);
+  final visible = (await MemberVideosRepository(
+    member,
+  ).page(0)).firstWhere((scene) => scene.id == draft.id);
+  expect(visible.time, 1500);
+  expect(visible.feedback, mark.comment);
   await expectLater(
     VideoMarkRepository(
       member,

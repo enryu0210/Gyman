@@ -1,9 +1,6 @@
 /// 수업 영상 read/write wrapper — 트레이너용 (S 시리즈).
 ///
-/// **가시성:** 영상은 트레이너가 의도적으로 올린 자료라 검수 게이트 없이 회원에게 노출.
-///   RLS(0027): 트레이너는 담당 회원 rw(class_videos_trainer_rw),
-///   회원은 본인 read(class_videos_member_read). 회원 측 조회는
-///   features/member/videos 의 별도 repository 가 본인 시점으로 수행.
+/// 원본은 담당 트레이너 전용이다. 회원은 승인한 정지 장면과 피드백만 조회한다.
 ///
 /// **업로드 = 보상 트랜잭션(CLAUDE.md 패턴):** Supabase Dart 는 멀티테이블 트랜잭션
 ///   미지원. 1단계(Storage 업로드) 성공 + 2단계(class_videos INSERT) 실패 시 업로드한

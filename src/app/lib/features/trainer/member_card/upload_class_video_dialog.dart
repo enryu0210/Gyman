@@ -142,7 +142,7 @@ class _UploadClassVideoDialogState
                   style: theme.textTheme.bodyMedium,
                 ),
                 subtitle: Text(
-                  '업로드한 영상은 해당 회원만 앱에서 볼 수 있습니다.',
+                  '원본은 비공개입니다. 승인한 장면 사진과 피드백만 회원에게 보입니다.',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),

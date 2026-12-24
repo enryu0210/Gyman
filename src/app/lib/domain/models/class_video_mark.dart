@@ -6,8 +6,7 @@
 ///   되는 건 무릎 모임 하나뿐). 반면 트레이너의 눈은 이미 그걸 보고 있다.
 ///   그 관찰을 **영상의 그 순간에 붙여** 두면, 회원이 재생할 때 같은 지점에서 다시 뜬다.
 ///
-/// **검수 게이트 없음:** 트레이너가 의도적으로 쓰는 코멘트라 AI 초안과 성격이 다르다
-///   (영상 시스템 0027 과 같은 논리).
+/// 코멘트는 트레이너 전용이다. 승인본이 있을 때만 그 장면과 함께 회원에게 보인다.
 library;
 
 /// 부위 태그 1개 — 코드와 표시명.
@@ -68,6 +67,7 @@ class ClassVideoMark {
   final String? createdBy;
 
   final DateTime createdAt;
+  final bool published;
 
   const ClassVideoMark({
     required this.id,
@@ -77,6 +77,7 @@ class ClassVideoMark {
     required this.createdAt,
     this.bodyPart,
     this.createdBy,
+    this.published = false,
   });
 
   /// 재생 위치로 쓰기 좋은 [Duration].
@@ -108,16 +109,19 @@ class ClassVideoMark {
       comment: row['comment'] as String,
       createdBy: row['created_by'] as String?,
       createdAt: DateTime.parse(row['created_at'] as String),
+      published:
+          row['class_video_publications'] is Map &&
+          row['class_video_publications']['mark_id'] == row['id'],
     );
   }
 
   /// INSERT payload. id/created_at 은 DB 기본값, created_by 는 호출 측이 주입.
   Map<String, dynamic> toInsertPayload() => {
-        'video_id': videoId,
-        't_ms': tMs,
-        'body_part': _blankToNull(bodyPart),
-        'comment': comment.trim(),
-      };
+    'video_id': videoId,
+    't_ms': tMs,
+    'body_part': _blankToNull(bodyPart),
+    'comment': comment.trim(),
+  };
 
   static String? _blankToNull(String? v) {
     final t = v?.trim() ?? '';
@@ -125,7 +129,7 @@ class ClassVideoMark {
   }
 
   @override
-  String toString() => 'ClassVideoMark($timeLabel, $bodyPart, $comment)';
+  String toString() => 'ClassVideoMark($timeLabel)';
 }
 
 /// 재생 위치에 해당하는 마킹을 고르는 순수 로직.

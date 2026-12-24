@@ -1,4 +1,4 @@
-import { createModel } from '/models.js';
+import { createModel } from './models.js';
 
 // 모델과 큰 연산 버퍼는 이 영상의 워커에만 두고 분석이 끝나면 함께 해제한다.
 let model;

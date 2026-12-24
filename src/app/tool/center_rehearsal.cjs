@@ -131,4 +131,6 @@ async function main() {
   // 가상 계정과 자료는 다른 연계 검증에 활용한 뒤 격리 프로젝트 종료 시 전부 폐기한다.
 }
 
-main().catch(error => {console.error(error.message.split('\n')[0].slice(0,150));process.exitCode=1;});
+// 장면 공개 시험에서도 같은 격리 서버와 가상 가입 절차를 사용한다.
+module.exports = {prepare, sql, center};
+if (require.main === module) main().catch(error => {console.error(error.message.split('\n')[0].slice(0,150));process.exitCode=1;});

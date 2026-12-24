@@ -72,7 +72,7 @@ export async function seek(video, t, signal) {
 }
 
 export async function analyze(video, signal, update, referenceTime) {
-  const startWorker = () => new Worker('/inference.js', { type: 'module' });
+  const startWorker = () => new Worker(new URL('./inference.js', import.meta.url), { type: 'module' });
   let worker = startWorker();
   const call = (data, transfer = []) =>
     waitFor(worker, 'message', signal, () => worker.postMessage(data, transfer));

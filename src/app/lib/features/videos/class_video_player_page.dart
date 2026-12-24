@@ -1,23 +1,15 @@
-/// 재생기 + 시점 지적 배선 (L2) — 트레이너/회원 공용 진입점.
-///
-/// **왜 별도 래퍼인가:**
-///   [ClassVideoPlayer] 는 Supabase/Riverpod 을 모르는 순수 재생기라는 계약을 지킨다
-///   (그 파일 상단 주석). 마킹 조회·추가·삭제라는 *데이터* 책임은 여기로 모아,
-///   트레이너 화면과 회원 화면이 같은 배선을 재사용하게 한다.
-///
-/// **역할 차이는 [canAnnotate] 하나:**
-///   true(트레이너) → 코멘트 추가·삭제 가능. false(회원) → 읽기 전용.
-///   실제 권한은 앱이 아니라 RLS(0038)가 강제한다 — 이 플래그는 UI 표시용일 뿐이다.
-///
-/// 진입: `Navigator.push(MaterialPageRoute(... ClassVideoPlayerPage(...)))`.
+/// 담당 트레이너가 원본에서 초안을 만들고 승인한다. 회원은 별도 조회 화면에서 사진만 본다.
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/models/class_video_mark.dart';
 import 'add_video_mark_dialog.dart';
 import 'class_video_player.dart';
+import 'scene_review.dart';
+import 'scene_source.dart';
 import 'video_mark_providers.dart';
 
 class ClassVideoPlayerPage extends ConsumerWidget {
@@ -42,29 +34,100 @@ class ClassVideoPlayerPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // 재생 화면에서 삭제해도 요청이 끝날 때까지 제어기의 상태를 유지한다.
+    ref.watch(videoMarkControllerProvider);
     // 마킹은 부가 정보라 로딩·에러로 재생을 막지 않는다 — 실패해도 영상은 나온다.
-    final marks = ref.watch(marksForVideoProvider(videoId)).value ?? const [];
+    final result = ref.watch(marksForVideoProvider(videoId));
+    final marks = result.asData?.value ?? const [];
 
     return ClassVideoPlayer(
       url: url,
       title: title,
       marks: marks,
+      loadFailed: result.hasError,
+      onRetry: () => ref.invalidate(marksForVideoProvider(videoId)),
+      onAnalyze: canAnnotate && hasPoseAnalysis
+          ? () => _analyze(context)
+          : null,
+      onEdit: canAnnotate
+          ? (mark) => _addMark(context, mark.position, original: mark)
+          : null,
+      onPublish: (mark) => _publish(context, ref, mark),
+      canPublish: canAnnotate && kIsWeb,
       onAddMarkAt: canAnnotate ? (pos) => _addMark(context, pos) : null,
-      onDeleteMark: canAnnotate ? (mark) => _deleteMark(context, ref, mark) : null,
+      onDeleteMark: canAnnotate
+          ? (mark) => _deleteMark(context, ref, mark)
+          : null,
     );
   }
 
-  /// 현재 지점에 코멘트 추가. 저장했으면 true — 재생기가 그 지점에 머무를지 판단한다.
-  Future<bool> _addMark(BuildContext context, Duration position) async {
+  /// 선택을 취소하면 자동 분석 결과를 저장하지 않는다.
+  Future<void> _analyze(BuildContext context) async {
+    final choice = await Navigator.push<SceneCandidate>(
+      context,
+      MaterialPageRoute(builder: (_) => SceneReview(url: url)),
+    );
+    if (choice == null || !context.mounted) return;
+    await _addMark(
+      context,
+      Duration(milliseconds: choice.time),
+      candidate: choice,
+    );
+  }
+
+  Future<void> _publish(
+    BuildContext context,
+    WidgetRef ref,
+    ClassVideoMark mark,
+  ) async {
+    if (!mark.published && (!canAnnotate || !kIsWeb)) return;
+    // 이전 저장 안내가 미리보기의 승인 버튼과 겹치지 않게 한다.
+    ScaffoldMessenger.of(context).removeCurrentSnackBar();
+    final repo = ref.read(videoMarkRepositoryProvider);
+    String message;
+    try {
+      if (mark.published) {
+        await repo.withdraw(mark.id);
+        message = '공개를 취소했어요. 초안은 남아 있습니다.';
+      } else {
+        final frame = await Navigator.push<String>(
+          context,
+          MaterialPageRoute(
+            builder: (_) => SceneReview(url: url, mark: mark),
+          ),
+        );
+        if (frame == null || !context.mounted) return;
+        await repo.approve(mark, frame);
+        message = '회원에게 이 장면과 피드백을 공개했어요.';
+      }
+    } catch (_) {
+      message = '변경하지 못했어요. 회원 가입과 동의 상태, 최신 초안을 확인해 주세요.';
+    }
+    if (!context.mounted) return;
+    ref.invalidate(marksForVideoProvider(videoId));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<bool> _addMark(
+    BuildContext context,
+    Duration position, {
+    ClassVideoMark? original,
+    SceneCandidate? candidate,
+  }) async {
     final ok = await showAddVideoMarkDialog(
       context,
       videoId: videoId,
       position: position,
+      original: original,
+      suggestion: candidate?.suggestion,
+      part: candidate?.part,
     );
     if (ok == true && context.mounted) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('코멘트를 남겼습니다.')));
+        ..showSnackBar(const SnackBar(content: Text('비공개 초안을 저장했어요.')));
     }
     return ok == true;
   }

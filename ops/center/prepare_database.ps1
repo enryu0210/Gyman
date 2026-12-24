@@ -8,9 +8,9 @@ $source = Join-Path $root 'src/supabase'
 $files = Get-ChildItem -LiteralPath "$source/migrations" -File -Filter '*.sql' |
   Where-Object { $_.Name -ne '0012_seed_dev.sql' } | Sort-Object Name
 # 다음 변경이 생기면 현재 정책과의 호환성 검토 없이 자동으로 대상에 추가하지 않는다.
-$expected = (1..80 | Where-Object { $_ -ne 12 }) -join ','
+$expected = (1..81 | Where-Object { $_ -ne 12 }) -join ','
 $found = ($files | ForEach-Object { [int]$_.Name.Substring(0,4) }) -join ','
-if ($found -ne $expected) { throw '검토한 0001~0080 사이의 스키마와 일치하지 않습니다.' }
+if ($found -ne $expected) { throw '검토한 0001~0081 사이의 스키마와 일치하지 않습니다.' }
 Write-Output '\set ON_ERROR_STOP on'
 Write-Output 'DO $$'
 Write-Output "BEGIN

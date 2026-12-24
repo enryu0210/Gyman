@@ -79,6 +79,11 @@ try {
   flutter build web --release --no-pub --no-web-resources-cdn --base-href $BaseHref `
     "--dart-define=$profile" "--dart-define=SUPABASE_URL=$url" "--dart-define=SUPABASE_ANON_KEY=$key"
   if ($LASTEXITCODE -ne 0) { throw '웹 빌드 실패' }
+  # 검증용 모델은 로컬 리허설에만 넣는다. 외부 웹은 수동 장면 승인만 지원한다.
+  if ($Target -eq 'Rehearsal' -and (Test-Path "$app/../../tools/pose_benchmark/assets/rtm-s.onnx")) {
+    node "$app/../../tools/pose_benchmark/stage-review.mjs" "$stage/build/web"
+    if ($LASTEXITCODE) { throw '자세 분석 파일 검증 실패' }
+  }
   dart run "-D$profile" tool/web_documents.dart
   if ($LASTEXITCODE -ne 0) { throw '공개 문서 생성 실패' }
   & "$PSScriptRoot/check_web_assets.ps1" -WebRoot "$stage/build/web" -PublicKey $key

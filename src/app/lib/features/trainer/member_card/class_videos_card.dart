@@ -4,8 +4,7 @@
 ///   - 상단: [영상 올리기] 버튼(촬영/갤러리 선택)
 ///   - 본문: 업로드한 영상 목록(제목/길이/날짜). 탭하면 재생, 행에서 삭제 가능.
 ///
-/// **회원에게도 보이는 데이터:** 영상은 트레이너가 의도적으로 올린 자료라 검수 게이트
-///   없이 회원 본인이 본다(0027 RLS). 그래서 인바디 카드와 같은 "회원도 볼 수 있음" 톤.
+/// 초안은 저장해도 공개되지 않는다. 원본은 담당 트레이너만 재생한다.
 ///
 /// **업로드 흐름(설계 §4):** 선택(촬영/갤러리) → 길이·용량 검증(120초·250MB 상한) →
 ///   제목·동의 다이얼로그 → 업로드(보상 트랜잭션). 상한은 비용 방어선(설계 §0.2/§10).
@@ -91,12 +90,15 @@ class _ClassVideosCardState extends ConsumerState<ClassVideosCard> {
                   ),
                 ),
                 Tooltip(
-                  message: '회원도 앱에서 볼 수 있습니다',
+                  message: '직접 승인한 장면과 피드백만 회원에게 보입니다',
                   child: Icon(Icons.visibility_outlined,
                       size: 16, color: colors.onSurfaceVariant),
                 ),
               ],
             ),
+            const SizedBox(height: 8),
+            Text('원본은 비공개예요. 승인한 장면 사진과 피드백만 회원에게 보여요.',
+              style:theme.textTheme.bodySmall?.copyWith(color:colors.onSurfaceVariant)),
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
@@ -313,7 +315,7 @@ class _VideoTile extends ConsumerWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('영상 삭제'),
-        content: Text('"${video.displayTitle}" 영상을 삭제하시겠습니까?\n회원도 더 이상 볼 수 없게 됩니다.'),
+        content: Text('"${video.displayTitle}" 영상과 연결된 초안, 공개 장면을 모두 삭제할까요?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),

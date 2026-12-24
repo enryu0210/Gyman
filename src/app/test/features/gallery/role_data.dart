@@ -123,7 +123,8 @@ List<Override> memberData({bool withdrawn = false}) => [
     ],
   ),
   mySelfLogsProvider.overrideWith((_) async => workouts),
-  myVideosProvider.overrideWith((_) async => videos),
+  // 공개에 동의한 사진이 없는 갤러리에서 원본 영상을 회원 자료로 대체하지 않는다.
+  myVideosProvider.overrideWith((_, _) async => const []),
   myAiConsentProvider.overrideWith(
     (_) async => const MemberAiConsentState(
       trainerRecorded: true,
