@@ -173,16 +173,24 @@ export function drawChart(frames, scenes, t, duration) {
   }
 }
 
-export function showFrame(video, points, frames, scenes, ready, t = video.currentTime) {
+export function showFrame(
+  video,
+  points,
+  frames,
+  scenes,
+  ready,
+  t = video.currentTime,
+  blind = false,
+) {
   if (video.readyState < 2) return;
   const duration = video.duration;
   byId('ambient').getContext('2d').drawImage(video, 0, 0, 64, 64);
-  const overlay = byId('overlay').checked;
+  const overlay = !blind && byId('overlay').checked;
   renderFrame(
     byId('screen'),
     video,
     overlay ? points : null,
-    Math.max(1280, byId('stage').clientWidth),
+    ready ? Math.max(1280, byId('stage').clientWidth) : 640,
   );
   byId('weak').hidden = !ready || !!points || !overlay;
   for (const id of ['scrub', 'graphTime']) {
@@ -193,6 +201,7 @@ export function showFrame(video, points, frames, scenes, ready, t = video.curren
   byId('scrub').style.setProperty('--played', (100 * t) / duration + '%');
   byId('now').textContent = timeText(t);
   byId('current').textContent = timeText(t);
+  if (blind) return;
   drawChart(frames, scenes, t, duration);
   const marks = byId('marks').children;
   byId('list')

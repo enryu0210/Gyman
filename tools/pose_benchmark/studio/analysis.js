@@ -71,8 +71,9 @@ export async function seek(video, t, signal) {
   });
 }
 
-export async function analyze(video, signal, update) {
-  const worker = new Worker('/inference.js', { type: 'module' });
+export async function analyze(video, signal, update, referenceTime) {
+  const startWorker = () => new Worker('/inference.js', { type: 'module' });
+  let worker = startWorker();
   const call = (data, transfer = []) =>
     waitFor(worker, 'message', signal, () => worker.postMessage(data, transfer));
   const frames = [];
@@ -85,22 +86,49 @@ export async function analyze(video, signal, update) {
       signal.throwIfAborted();
       return track(t, anchor);
     };
-    await call({});
+    const longClip = video.duration >= 60;
+    const parallel =
+      longClip &&
+      self.crossOriginIsolated &&
+      typeof SharedArrayBuffer !== 'undefined' &&
+      navigator.hardwareConcurrency >= 4;
+    try {
+      await call({ parallel });
+    } catch (error) {
+      // 공유 메모리를 지원해도 중첩 워커가 제한될 수 있다. 초기화 실패 시에만 한 번 다시 시작한다.
+      if (!parallel || signal.aborted) throw error;
+      worker.terminate();
+      worker = startWorker();
+      await call({ parallel: false });
+    }
+    // 긴 영상에서도 같은 간격을 유지해야 짧은 움직임과 서기 기준을 놓치지 않는다.
     const count = Math.max(1, Math.ceil((video.duration - 0.05) * 5));
+    let pair = false;
     for (let i = 0; i < count; i++) {
       const time = Math.max(0, Math.min((i * 4 + 1) / 20, video.duration - 0.001));
       const pose = await sample(time);
+      // 매 프레임 인물 탐색을 하지 않고 두 번 연속 두 전신이 확인될 때만 중지한다.
+      if (i % 10 === 0 || pair) {
+        const next = await track.hasPair();
+        if (pair && next)
+          throw new Error(
+            '두 사람이 함께 보이는 장면이 있어요. 한 사람만 보이게 다시 촬영하거나 영상을 잘라 주세요.',
+          );
+        pair = next;
+      }
       frames.push(pose);
       update({ frames, pose, progress: (0.85 * (i + 1)) / count });
     }
 
-    // 1차 탐색은 0.2초 간격, 최저점 근처만 0.05초 간격으로 재검사한다.
+    // 최저점 근처만 0.05초 간격으로 재검사한다.
     // 분석에 실패한 프레임을 최저점으로 교체하지 않는다.
     const candidates = findBottoms(frames);
     const refined = [];
     for (const [i, candidate] of candidates.entries()) {
       const nearby = [];
-      for (let offset = -3; offset <= 3; offset++) {
+      // 긴 파일에서는 1차 표본 사이의 절반까지만 다시 읽어 휴대폰의 탐색 비용을 줄인다.
+      const radius = longClip ? 2 : 3;
+      for (let offset = -radius; offset <= radius; offset++) {
         const t = Math.round(candidate.t * 20 + offset) / 20;
         if (t < 0 || t >= video.duration) continue;
         const pose = offset === 0 ? candidate : await sample(t, candidate);
@@ -109,7 +137,8 @@ export async function analyze(video, signal, update) {
         update({
           frames,
           pose,
-          progress: 0.85 + (0.15 * (i + (offset + 4) / 7)) / candidates.length,
+          progress:
+            0.85 + (0.15 * (i + (offset + radius + 1) / (2 * radius + 1))) / candidates.length,
           refining: true,
         });
       }
@@ -118,7 +147,16 @@ export async function analyze(video, signal, update) {
       scenes.push(best && best.leg <= candidate.leg * 1.1 ? best : candidate);
     }
     const samples = [...frames, ...refined].sort((a, b) => a.t - b.t);
-    return { frames, samples, scenes };
+    // 사람이 고른 한 장은 같은 시각에서 대조한다. 추가 표본이 자동 구간을 바꾸지 않게 분리한다.
+    let reference;
+    if (Number.isFinite(referenceTime)) {
+      const near = samples.reduce((a, b) =>
+        Math.abs(a.t - referenceTime) < Math.abs(b.t - referenceTime) ? a : b,
+      );
+      reference =
+        Math.abs(near.t - referenceTime) < 0.00001 ? near : await sample(referenceTime, near);
+    }
+    return { frames, samples, scenes, reference };
   } finally {
     worker.terminate();
   }

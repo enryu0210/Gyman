@@ -64,10 +64,10 @@ async function moveNet(name) {
   };
 }
 
-async function rtmPose(name) {
+async function rtmPose(name, threads) {
   const ort = await import('/ort/ort.wasm.min.mjs');
   ort.env.wasm.wasmPaths = '/ort/';
-  ort.env.wasm.numThreads = 1;
+  ort.env.wasm.numThreads = threads;
   const session = await ort.InferenceSession.create('/assets/' + name + '.onnx', {
     executionProviders: ['wasm'],
   });
@@ -112,8 +112,8 @@ async function rtmPose(name) {
   };
 }
 
-export async function createModel(name) {
-  if (name.startsWith('rtm-')) return rtmPose(name);
+export async function createModel(name, threads = 1) {
+  if (name.startsWith('rtm-')) return rtmPose(name, threads);
   if (['lightning', 'thunder'].includes(name)) return moveNet(name);
   return mediaPipe(name);
 }

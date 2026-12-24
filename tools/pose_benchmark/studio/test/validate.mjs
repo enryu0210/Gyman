@@ -111,7 +111,20 @@ try {
     assert.deepEqual(errors, []);
     if (!name.startsWith('front')) assert.equal(reviewed, 0, name + ' 정면 구분 오류');
     const angle = knee ? await compareAngle(page, times[0], knee) : undefined;
-    const result = { name, angle, observed, ...match(times, observed), reviewed, flags, seconds };
+    const withheld = await page
+      .locator('#reasonList button')
+      .evaluateAll((nodes) => nodes.map((node) => node.dataset.reason));
+    assert.equal(reviewed + withheld.length, observed.length);
+    const result = {
+      name,
+      angle,
+      observed,
+      ...match(times, observed),
+      reviewed,
+      withheld,
+      flags,
+      seconds,
+    };
     results.push(result);
     console.log(JSON.stringify(result));
     await writeFile(directory + '/scores.json', JSON.stringify(results, null, 2) + '\n');

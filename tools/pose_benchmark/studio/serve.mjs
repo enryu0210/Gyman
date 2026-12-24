@@ -23,6 +23,11 @@ for (const name of [
   'intervals.js',
   'flags.js',
   'review.js',
+  'scoring.js',
+  'coach.js',
+  'landmarks.js',
+  'comparison.js',
+  'coach.css',
   'guides.js',
   'review.css',
   'analysis.js',
@@ -82,6 +87,8 @@ export async function openStudio(port = 0) {
       res.setHeader('Content-Type', types[extname(file)]);
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+      res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+      res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
       res.setHeader('Referrer-Policy', 'no-referrer');
       res.setHeader('Cache-Control', 'no-store');
       res.setHeader(

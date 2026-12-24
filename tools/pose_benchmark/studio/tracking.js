@@ -1,5 +1,17 @@
 import { measurePose, visible } from './motion.js';
 
+// 측면에서는 양쪽 다리가 겹쳐 좌우 반전에 따라 위치가 흔들린다.
+// 같은 관절로 확인되는 가까운 점만 평균내고 가려진 점은 복원하지 않는다.
+export function combineMirrored(points, mirrored, aspect) {
+  return points.map((p, index) => {
+    if (index < 11) return p;
+    const q = mirrored[index % 2 ? index + 1 : index - 1];
+    if (!visible(p) || !visible(q) || Math.hypot((p[0] - q[0]) * aspect, p[1] - q[1]) > 0.055)
+      return p;
+    return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, Math.min(p[2], q[2])];
+  });
+}
+
 // 휴대폰 브라우저 중에는 워커에서 캔버스를 만들지 못하는 경우가 있다.
 // 화면에서 192×256으로 줄인 뒤 픽셀 버퍼의 소유권만 워커에 넘긴다.
 export function createTracker(video, inferPixels) {
@@ -15,19 +27,31 @@ export function createTracker(video, inferPixels) {
   const original = { x: w / 2, y: h / 2, width: w, height: h };
   let previous;
 
-  async function infer(t, region) {
+  async function predict(region, mirror = false) {
     const scale = Math.min(width / region.width, height / region.height);
     const left = width / 2 - region.x * scale,
       top = height / 2 - region.y * scale;
     ctx.fillRect(0, 0, width, height);
+    if (mirror) ctx.setTransform(-1, 0, 0, 1, width, 0);
     ctx.drawImage(video, left, top, w * scale, h * scale);
+    if (mirror) ctx.resetTransform();
     const points = await inferPixels(ctx.getImageData(0, 0, width, height).data);
-    const mapped = points.map(([x, y, s]) => [
-      (x * width - left) / scale / w,
+    return points.map(([x, y, s]) => [
+      ((mirror ? 1 - x : x) * width - left) / scale / w,
       (y * height - top) / scale / h,
       s,
     ]);
-    return measurePose(t, mapped, w / h);
+  }
+  async function infer(t, region, refine = false) {
+    const points = await predict(region);
+    const pose = measurePose(t, points, w / h);
+    const sideView =
+      (Math.abs(points[15][0] - points[16][0]) * w) / h < 0.08 &&
+      (Math.abs(points[5][0] - points[6][0]) * w) / h < 0.095;
+    if (!refine || !sideView || !(pose.bend < 135)) return pose;
+    const combined = combineMirrored(points, await predict(region, true), w / h);
+    const corrected = measurePose(t, combined, w / h);
+    return corrected.points ? corrected : pose;
   }
 
   function follow(pose) {
@@ -51,11 +75,12 @@ export function createTracker(video, inferPixels) {
     };
   }
 
-  return async (t, anchor) => {
+  async function track(t, anchor) {
     // 재탐색은 직전 영상 끝의 좌표 대신 이 장면의 1차 측정 위치에서 시작한다.
     const last = anchor ?? previous;
     let result;
-    if (last?.points && Math.abs(t - last.t) < 0.31) result = await infer(t, follow(last));
+    if (last?.points && Math.abs(t - last.t) < 0.31)
+      result = await infer(t, follow(last), !!anchor);
     if (!result?.points) {
       result = await infer(t, original);
       if (result.points) {
@@ -65,5 +90,25 @@ export function createTracker(video, inferPixels) {
     }
     previous = result;
     return result;
+  }
+  // 단일 인물 모델은 여러 명이 있어도 한 벌의 관절을 반환한다. 좌우를 따로
+  // 관측해 서로 떨어진 두 전신이 보이는 경우에만 복수 인물 후보로 취급한다.
+  track.hasPair = async () => {
+    const centers = [];
+    for (const x of [0.25, 0.75]) {
+      const p = await predict({ ...original, x: w * x, width: w * 0.54 });
+      const fixed = [5, 6, 11, 12, 13, 14, 15, 16];
+      const center = (p[11][0] + p[12][0]) / 2;
+      if (
+        !fixed.every((i) => visible(p[i]) && p[i][2] >= 0.48) ||
+        Math.abs(center - x) > 0.15 ||
+        p[11][1] - p[5][1] < 0.08 ||
+        p[15][1] - p[11][1] < 0.1
+      )
+        return false;
+      centers.push(center);
+    }
+    return centers[1] - centers[0] > 0.26;
   };
+  return track;
 }

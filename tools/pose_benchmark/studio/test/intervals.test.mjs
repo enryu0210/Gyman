@@ -80,6 +80,18 @@ test('가림, 발 이동, 좌우 뒤바뀜, 측면과 서기 기준이 없는 �
   assert.equal(missing.scenes.length, 1);
 });
 
+test('어깨·발목 가림, 사선처럼 좁은 구도와 발 이동의 재촬영 안내를 구분한다', () => {
+  for (const [change, reason] of [
+    [{ hide: 5 }, 'hidden'],
+    [{ hide: 15 }, 'hidden'],
+    [{ scale: 0.3 }, 'view'],
+    [{ foot: 0.04 }, 'feet'],
+  ]) {
+    const { decisions } = trace({ move: (_, active) => (active ? change : {}) });
+    assert.deepEqual(decisions, [{ t: 0.8, issue: reason, windows: [] }]);
+  }
+});
+
 test('한 프레임의 가림도 연결하지 않고 평행 이동과 고정 기울기에 반응하지 않는다', () => {
   assert.deepEqual(
     trace({ move: (t, active) => (active ? { hide: t === 0.8 ? 13 : null, inward: 0.04 } : {}) })

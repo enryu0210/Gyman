@@ -8,6 +8,7 @@
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/review.css" />
+    <link rel="stylesheet" href="/coach.css" />
     <script type="module" src="/app.js"></script>
   </head>
   <body>
@@ -72,6 +73,17 @@
           <input type="file" id="file" accept="video/*" aria-label="스쿼트 영상 선택" hidden />
         </div>
       </div>
+      <div class="workflow" role="group" aria-label="분석 방식">
+        <button id="autoMode" aria-pressed="true">바로 분석</button>
+        <button id="coachMode" aria-pressed="false">트레이너 먼저 표시</button>
+      </div>
+      <section class="card" id="coachIntro" hidden>
+        <h2>한 사람의 영상을 준비해 주세요</h2>
+        <p>처음 보는 영상에서 무릎과 골반의 변화를 먼저 표시해요. 두 항목을 확정한 뒤에만 자동 분석을 시작해요.</p>
+        <p>양발을 고정하고 서 있는 모습부터 어깨와 발목까지 담아 주세요. 두 구간은 정면에서, 무릎 각도는 측면에서 비교하기 좋아요.</p>
+        <button id="openBlind">내 영상 선택</button>
+        <button id="practice">예시로 표시 연습</button>
+      </section>
       <div id="workspace">
         <section id="player" aria-label="자세 분석 영상">
           <div id="stage">
@@ -135,6 +147,69 @@
             </div>
           </fieldset>
         </section>
+        <section id="coach" class="card" aria-label="트레이너 판정" hidden>
+          <div id="labelEditor">
+            <h2>직접 본 구간 <span id="labelCount"></span></h2>
+            <p>원하는 위치에서 시작과 끝을 눌러요. 구간이 없거나 전체를 판단하기 어렵다면 아래에서 선택해 주세요.</p>
+            <div id="labelTabs" role="group" aria-label="표시할 항목">
+              <button data-label="knees">무릎 모임</button>
+              <button data-label="balance">좌우 불균형</button>
+              <button data-label="excluded">구간 제외</button>
+            </div>
+            <div class="markPair">
+              <button id="beginMark">시작</button>
+              <button id="finishMark">끝</button>
+            </div>
+            <div id="wholeChoices" class="markPair">
+              <button id="noMark">해당 없음</button>
+              <button id="unknownMark">판단 불가</button>
+            </div>
+            <p id="markMessage" role="status"></p>
+            <div id="markedRanges"></div>
+            <details id="landmarks">
+              <summary>두 사람이 무릎 각도 비교하기 · 선택</summary>
+              <p>장면을 고르고 같은 다리의 세 곳을 한 사람씩 짚어 주세요. 측면에서 정면 구간을 볼 수 없으면 위 두 항목은 판단 불가를 선택해 주세요.</p>
+              <div id="pickFrame">
+                <label>촬영 방향
+                  <select id="viewName">
+                    <option value="side">측면</option>
+                    <option value="front">정면</option>
+                    <option value="oblique">사선</option>
+                  </select>
+                </label>
+                <label>영상 속 사람 기준
+                  <select id="legName">
+                    <option value="">다리 선택</option>
+                    <option value="left">왼쪽</option>
+                    <option value="right">오른쪽</option>
+                  </select>
+                </label>
+                <button id="freeze">현재 장면 고정</button>
+              </div>
+              <p id="landmarkHint" role="status"></p>
+              <canvas id="still" aria-label="고관절, 무릎, 발목을 짚을 정지 화면" hidden></canvas>
+              <div id="pointActions" class="markPair" hidden>
+                <button id="undoPoint">한 점 취소</button>
+                <button id="confirmPoints">첫 표시 확정</button>
+              </div>
+              <button id="dropFrame" hidden>각도 표시 지우기</button>
+            </details>
+            <button id="evaluate" disabled>확정하고 AI와 비교</button>
+          </div>
+          <div id="comparison" hidden>
+            <h2>트레이너와 AI 비교</h2>
+            <p id="coverage"></p>
+            <p id="angleResult" hidden></p>
+            <div id="scoreRows"></div>
+            <details><summary>일치 기준과 제외 방법</summary>
+              <p>두 구간이 합쳐진 시간의 절반 이상 겹치면 한 쌍으로 세요. 겹침률은 전체 표시 시간을 합쳐 비교해요. 판단 불가 항목과 제외 시간은 집계에서 빼요.</p>
+              <p>검출률은 트레이너가 표시한 구간 중 AI가 찾은 비율이에요. 정밀도는 AI가 표시한 구간 중 트레이너와 일치한 비율이에요.</p>
+              <p>트레이너만 표시한 구간은 놓친 수에 포함해요. 그중 AI가 전혀 관측하지 못한 구간은 따로 알려 드려요. 비교할 표시가 없으면 비율은 — 로 보여요.</p>
+            </details>
+          </div>
+          <button id="saveLabels">기록 저장</button>
+          <p id="saveHelp" role="status"></p>
+        </section>
         <div class="review">
           <section id="inspector" class="card" hidden aria-label="현재 장면 분석">
             <div class="modes" role="group" aria-label="분석 항목">
@@ -168,6 +243,10 @@
               <h2 id="flagsTitle">다시 볼 구간 <span id="flagCount"></span></h2>
               <p id="flagNote"></p>
               <div id="flagList"></div>
+              <details id="reasonBox" hidden>
+                <summary>판단을 보류한 장면과 촬영 방법</summary>
+                <div id="reasonList"></div>
+              </details>
             </section>
             <details>
               <summary>측정 기준과 촬영 방법</summary>

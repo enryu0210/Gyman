@@ -3,9 +3,9 @@ import { createModel } from '/models.js';
 // 모델과 큰 연산 버퍼는 이 영상의 워커에만 두고 분석이 끝나면 함께 해제한다.
 let model;
 
-self.onmessage = async ({ data: { pixels } }) => {
+self.onmessage = async ({ data: { pixels, parallel } }) => {
   try {
-    if (!model) model = await createModel('rtm-s');
+    if (!model) model = await createModel('rtm-s', parallel ? 2 : 1);
     self.postMessage(pixels ? await model.inferPixels(pixels) : { ready: true });
   } catch {
     self.postMessage({

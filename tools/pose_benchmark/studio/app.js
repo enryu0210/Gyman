@@ -1,6 +1,7 @@
 import { analyze, loadVideo, seek } from './analysis.js';
 import { poseAt } from './motion.js';
 import { createReview } from './review.js';
+import { createCoach } from './coach.js';
 import { displayGuides, drawGuides } from './guides.js';
 import { showFrame, thumbnail, timeText, showMarkerTimes, renderFrame } from './player.js';
 
@@ -17,6 +18,24 @@ let samples = [],
 let preview = null;
 let pausedTime = null;
 const review = createReview(jump, paint);
+let coachMode = false,
+  blind = false,
+  comparing = false;
+const coach = createCoach({
+  jump,
+  pauseAt: () => {
+    const time = pausedTime ?? video.currentTime;
+    jump(time);
+    return time;
+  },
+  submit: () => runAnalysis(job.signal, true),
+});
+
+function setBlind(value) {
+  blind = value;
+  el('workspace').classList.toggle('blind', value);
+  document.querySelector('.switch').hidden = value;
+}
 
 function updatePlayback() {
   const play = video.paused || video.ended;
@@ -31,6 +50,10 @@ function paint() {
   // 일부 디코더는 같은 장면으로 이동해도 수 ms 다른 시각을 보고한다.
   // 직접 선택한 장면은 분석에 쓴 표본 시각으로 수치와 비교 기준을 맞춘다.
   const time = pausedTime ?? video.currentTime;
+  if (blind) {
+    showFrame(video, null, [], [], true, time, true);
+    return;
+  }
   const points = poseAt(samples, time);
   const guide = review.update(points, time);
   showFrame(video, points, samples, scenes, true, time);
@@ -45,6 +68,9 @@ function refresh() {
 function release() {
   // 파일을 바꾸면 이전 워커와 프레임, 로컬 영상 주소가 다음 분석까지 남지 않게 한다.
   ready = false;
+  comparing = false;
+  coach.reset();
+  setBlind(false);
   job?.abort();
   video.pause();
   cancelAnimationFrame(animation);
@@ -190,6 +216,8 @@ function progress(value, label) {
 
 async function openClip(file) {
   release();
+  el('workspace').hidden = false;
+  el('coachIntro').hidden = true;
   job = new AbortController();
   const { signal } = job;
   el('demo').hidden = !file;
@@ -207,30 +235,17 @@ async function openClip(file) {
     for (const id of ['scrub', 'graphTime']) el(id).max = video.duration;
     el('rate').value = '1';
     video.playbackRate = 1;
-    showFrame(video, null, [], [], false);
-    progress(0, '자세 인식 모델을 준비하고 있어요');
-    const result = await analyze(video, signal, (state) => {
-      signal.throwIfAborted();
-      samples = state.frames;
-      preview = state.pose.points;
-      showFrame(video, preview, samples, [], false);
-      progress(
-        state.progress,
-        state.refining ? '최저점을 자세히 찾고 있어요' : '관절의 움직임을 분석하고 있어요',
-      );
-    });
-    signal.throwIfAborted();
-    samples = result.samples;
-    scenes = result.scenes;
-    progress(1, '장면을 정리하고 있어요');
-    await fillList(signal);
-    signal.throwIfAborted();
-    review.setData(samples, scenes, video.videoWidth / video.videoHeight);
-    ready = true;
-    el('progress').hidden = true;
-    controls.disabled = false;
-    el('graphTime').disabled = false;
-    paint();
+    if (coachMode) {
+      // 판정을 확정하기 전에는 모델을 불러오지도, 이전 영상의 결과를 보여 주지도 않는다.
+      setBlind(true);
+      el('progress').hidden = true;
+      controls.disabled = false;
+      ready = true;
+      coach.edit(video.duration, !file);
+      paint();
+      return;
+    }
+    await runAnalysis(signal, false);
   } catch (error) {
     if (!signal.aborted)
       problem(
@@ -239,6 +254,85 @@ async function openClip(file) {
           : error.message,
       );
   }
+}
+
+async function runAnalysis(signal, fromCoach) {
+  comparing = fromCoach;
+  ready = false;
+  video.pause();
+  cancelAnimationFrame(animation);
+  controls.disabled = true;
+  el('progress').hidden = false;
+  setBlind(false);
+  document.querySelector('.switch').hidden = fromCoach;
+  let lastPreview = -Infinity;
+  try {
+    showFrame(video, null, [], [], false);
+    progress(0, '자세 인식 모델을 준비하고 있어요');
+    const result = await analyze(
+      video,
+      signal,
+      (state) => {
+        signal.throwIfAborted();
+        samples = state.frames;
+        preview = state.pose.points;
+        // 긴 영상에서는 진행률은 유지하고 무거운 미리보기만 초당 최대 여섯 번 그린다.
+        const now = performance.now();
+        if (!fromCoach && now - lastPreview >= 165) {
+          showFrame(video, preview, samples, [], false);
+          lastPreview = now;
+        }
+        progress(
+          state.progress,
+          state.refining ? '최저점을 자세히 찾고 있어요' : '관절의 움직임을 분석하고 있어요',
+        );
+      },
+      fromCoach ? coach.referenceTime() : undefined,
+    );
+    signal.throwIfAborted();
+    samples = result.samples;
+    scenes = result.scenes;
+    progress(1, '장면을 정리하고 있어요');
+    await fillList(signal);
+    signal.throwIfAborted();
+    const findings = review.setData(samples, scenes, video.videoWidth / video.videoHeight);
+    if (fromCoach) coach.compare(findings, result.reference);
+    comparing = false;
+    document.querySelector('.switch').hidden = false;
+    ready = true;
+    el('progress').hidden = true;
+    controls.disabled = false;
+    el('graphTime').disabled = false;
+    paint();
+  } catch (error) {
+    if (!signal.aborted && fromCoach) {
+      restoreLabels(error.message);
+      return;
+    }
+    if (!signal.aborted)
+      problem(
+        error instanceof DOMException
+          ? '영상을 열 수 없습니다. 다른 영상을 선택해 주세요.'
+          : error.message,
+      );
+  }
+}
+
+function restoreLabels(reason) {
+  // 느린 기기에서 중단하거나 촬영 문제가 생겨도 이미 표시한 기준을 저장할 수 있게 한다.
+  job.abort();
+  job = new AbortController();
+  comparing = false;
+  controls.disabled = false;
+  samples = [];
+  scenes = [];
+  preview = null;
+  el('progress').hidden = true;
+  el('coach').hidden = false;
+  el('markMessage').textContent = reason;
+  setBlind(true);
+  ready = true;
+  jump(pausedTime ?? 0);
 }
 
 function toggle() {
@@ -263,6 +357,21 @@ video.addEventListener('pause', () => {
   paint();
 });
 video.addEventListener('seeked', paint);
+function chooseMode(next) {
+  if (coachMode === next) return;
+  coachMode = next;
+  el('autoMode').setAttribute('aria-pressed', String(!next));
+  el('coachMode').setAttribute('aria-pressed', String(next));
+  if (!next) return openClip();
+  release();
+  el('demo').hidden = true;
+  el('workspace').hidden = true;
+  el('coachIntro').hidden = false;
+}
+el('coachMode').onclick = () => chooseMode(true);
+el('autoMode').onclick = () => chooseMode(false);
+el('openBlind').onclick = () => el('file').click();
+el('practice').onclick = () => openClip();
 el('choose').onclick = () => el('file').click();
 el('file').onchange = (event) => {
   const file = event.target.files[0];
@@ -270,7 +379,10 @@ el('file').onchange = (event) => {
   if (file) openClip(file);
 };
 el('demo').onclick = el('reset').onclick = () => openClip();
-el('stop').onclick = () => problem('분석을 중지했습니다.');
+el('stop').onclick = () =>
+  comparing
+    ? restoreLabels('분석을 중지했어요. 표시한 구간은 그대로예요.')
+    : problem('분석을 중지했습니다.');
 el('toggle').onclick = el('screen').onclick = toggle;
 el('prev').onclick = () => jump((pausedTime ?? video.currentTime) - 0.2);
 el('next').onclick = () => jump((pausedTime ?? video.currentTime) + 0.2);
@@ -300,6 +412,13 @@ new ResizeObserver(paint).observe(el('stage'));
 window.addEventListener('resize', paint);
 window.addEventListener('pagehide', release);
 window.addEventListener('pageshow', (event) => {
-  if (event.persisted) openClip();
+  if (event.persisted) {
+    if (coachMode) {
+      el('workspace').hidden = true;
+      el('coachIntro').hidden = false;
+    } else openClip();
+  }
 });
-openClip();
+// 전용 주소로 들어온 트레이너에게는 예시 분석 결과도 먼저 노출하지 않는다.
+if (location.hash === '#coach') chooseMode(true);
+else openClip();

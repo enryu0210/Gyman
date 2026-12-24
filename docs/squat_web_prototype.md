@@ -4,6 +4,8 @@
 
 [이 PC에서 시제품 열기](http://127.0.0.1:4173/) · [소스 코드](../tools/pose_benchmark/studio/)
 
+**트레이너가 먼저 검토할 때**는 [표시 전용 화면](http://127.0.0.1:4173/#coach)에서 시작한다. 두 항목의 시간을 표시한 뒤 AI와 비교할 수 있다. 같은 장면의 각도를 두 사람이 따로 짚어 볼 수도 있다. [표시 방법과 2분 영상 시험 결과](squat_coach_validation.md)에 사용 예를 정리했다.
+
 ## 휴대폰 화면에서 자세 비교하기
 
 1. 정면이나 측면에서 카메라를 수평으로 고정한다. 한 사람이 다리를 펴고 잠깐 서 있는 모습부터 발목까지 담는다.
@@ -112,4 +114,4 @@ $env:STUDIO_WEBKIT = '1'
 try { node --test studio/test/mobile.test.mjs } finally { $env:STUDIO_WEBKIT = $null }
 ```
 
-이후 [여러 사람의 짧은 영상 검증](squat_validation.md)을 진행했다. 다음에는 트레이너가 두 변화의 시작과 종료를 직접 표시한 정면 영상, 다양한 현장 배경과 실제 2분 연속 영상에서 비교한다.
+[짧은 영상 검증](squat_validation.md) 이후 [트레이너 표시와 비교, 각도 보완, 2분 파일 시험](squat_coach_validation.md)을 진행했다. 현장에서 한 번에 촬영한 2분 원본과 트레이너의 독립 판정으로 추가 검증할 예정이다.

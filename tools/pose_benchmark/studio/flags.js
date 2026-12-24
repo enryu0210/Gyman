@@ -1,4 +1,4 @@
-import { findIntervals } from './intervals.js';
+import { advice, findIntervals } from './intervals.js';
 import { timeText } from './player.js';
 
 const el = (id) => document.getElementById(id);
@@ -17,24 +17,40 @@ export function createFlags(jump) {
     for (const id of ['bands', 'flagList', 'flagNote', 'flagCount', 'activeFlag'])
       el(id).replaceChildren();
     el('activeFlag').hidden = true;
+    el('reasonList').replaceChildren();
+    el('reasonBox').hidden = true;
     el('flags').hidden = !samples.length;
-    if (!samples.length) return;
-    const { reviewed, intervals } = findIntervals(samples, references, scenes, aspect);
+    const result = findIntervals(samples, references, scenes, aspect);
+    if (!samples.length) return result;
+    const { reviewed, intervals, decisions } = result;
+    const skipped = decisions.filter((d) => d.issue);
+    const reason = advice[skipped[0]?.issue] ?? advice.standing;
+    if (skipped.length) {
+      for (const { t, issue } of skipped) {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.dataset.reason = issue;
+        row.textContent = timeText(t) + ' · ' + advice[issue];
+        row.onclick = () => jump('angles', t);
+        el('reasonList').append(row);
+      }
+      el('reasonBox').hidden = false;
+    }
     const duration = el('video').duration;
     el('flagCount').textContent = reviewed ? intervals.length + '곳' : '판단 보류';
     if (!reviewed) {
-      el('flagNote').textContent = '정면에서 어깨와 양발이 보이게 서 있는 자세부터 찍어 주세요.';
-      return;
+      el('flagNote').textContent = reason;
+      return result;
     }
-    const skipped = scenes.length - reviewed;
     el('flagNote').textContent =
       '최저점 ' +
       reviewed +
       '개 확인' +
-      (skipped ? ' · ' + skipped + '개 판단 보류' : '') +
+      (skipped.length ? ' · ' + skipped.length + '개 판단 보류' : '') +
       (intervals.length
         ? ' · 누르면 변화가 가장 큰 순간에 멈춰요.'
-        : ' · 확인한 장면에서 지속적인 변화가 감지되지 않았어요.');
+        : ' · 확인한 장면에서 지속적인 변화가 감지되지 않았어요.') +
+      (skipped.length ? ' ' + reason : '');
     for (const interval of intervals) {
       const { mode, start, end, peak } = interval;
       const band = document.createElement('i');
@@ -57,6 +73,7 @@ export function createFlags(jump) {
       el('flagList').append(button);
       rows.push({ button, interval, active: false });
     }
+    return result;
   }
   function update(t) {
     // 재생 중에는 경계를 지날 때만 화면을 갱신한다. 겹친 두 표시도 함께 읽을 수 있다.

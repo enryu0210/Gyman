@@ -159,9 +159,9 @@ test(
     await choose('angles').tap();
     assert.deepEqual(await read(), firstKnees);
     assert.equal(await id('earlier').isDisabled(), true);
-    await page.locator('#inspector summary').tap();
+    await page.locator('#inspector > details summary').tap();
     assert.equal(await id('method').isVisible(), true);
-    await page.locator('#inspector summary').tap();
+    await page.locator('#inspector > details summary').tap();
     for (const [width, height] of [
       [320, 640],
       [360, 740],

@@ -1,0 +1,64 @@
+/* 화면을 옆으로 돌려도 재생과 구간 표시를 함께 사용할 수 있게 한다. */
+.workflow, #labelTabs, .markPair {display:flex;gap:6px}
+.workflow, #labelTabs {background:#090b0e;padding:4px;border-radius:14px}
+.workflow {margin:0 0 12px;max-width:460px}
+.workflow button, #coach button, #coachIntro button, #coach summary {min-height:44px;font-size:14px}
+.workflow button, #labelTabs button, .markPair button {flex:1;white-space:nowrap}
+.workflow button, #labelTabs button {color:#c6cad0}
+.workflow [aria-pressed=true],#labelTabs [aria-pressed=true] {background:#32373d;color:#fff}
+.workflow [aria-pressed=true] {box-shadow:inset 0 -2px var(--volt)}
+#workspace.blind .review {display:none}
+#workspace.blind #player {grid-row:1}
+#coach, #coachIntro {word-break:keep-all;padding:16px}
+#coach {grid-column:1/-1;min-width:0}
+#coachIntro {max-width:620px;margin:20px auto}
+#coachIntro button {width:100%}
+#coach h2 {font-size:18px;justify-content:space-between}
+#coach p,#coachIntro p {font-size:14px;line-height:1.55;margin:8px 0 12px;color:#c9cfd6}
+#coach #labelCount {color:var(--volt);font-size:13px}
+#coach #labelTabs button {font-size:14px;letter-spacing:-.045em}
+#coach .done::after {content:'✓';color:var(--volt);font-size:12px}
+#labelTabs .done {gap:3px}
+.markPair {margin-top:8px}
+.markPair button,#markedRanges button,#saveLabels,#scoreRows button {background:#272b32}
+#beginMark,#finishMark:not(:disabled),.markPair [aria-pressed=true] {box-shadow:inset 0 0 0 1px var(--volt);color:var(--volt)}
+#evaluate,#openBlind {background:var(--volt);color:#15191b;font-weight:770}
+#coach button:disabled {opacity:.46}
+#saveLabels,#evaluate {width:100%;margin-top:8px}
+#coach #markMessage {color:#f5d590;margin:10px 0 6px}
+#coach #saveHelp {color:#b1b9c2;font-size:13px;margin-bottom:0}
+#markedRanges div {display:flex;gap:6px;margin:6px 0}
+#markedRanges button:first-child {flex:1}
+#markedRanges button+button {min-width:60px}
+#markedRanges {max-height:180px;overflow:auto}
+#scoreRows {display:grid;gap:10px;margin:12px 0}
+#scoreRows section {background:#0f1116;padding:13px;border-radius:14px}
+#scoreRows h3 {margin:0 0 8px;font-size:15px}
+#scoreRows strong {color:var(--volt);font-size:19px}
+#scoreRows button {width:100%;margin-top:6px;font-variant-numeric:tabular-nums}
+#coach summary {cursor:pointer;color:#c9cfd6;line-height:44px}
+#landmarks label {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+#landmarks select {font:inherit;font-size:16px;background:#272b32;color:white;min-height:44px;padding:0 12px;border:0;border-radius:12px}
+#still {display:block;width:auto;height:auto;max-width:100%;max-height:60svh;margin:auto;cursor:crosshair;touch-action:manipulation}
+#landmarks button {background:#272b32}
+#landmarks #confirmPoints {color:var(--volt)}
+#freeze,#dropFrame {width:100%;margin:6px 0}
+#coach #angleResult {padding:12px;background:#101216;border-radius:12px;white-space:pre-line}
+@media(min-width:861px),(min-width:680px) and (max-height:510px){
+  .blind #coach {grid-column:2;grid-row:1}
+  #scoreRows {grid-template-columns:1fr 1fr}
+}
+@media(max-width:860px){
+  #coach {padding:12px}
+  #workspace.blind #stage {min-height:clamp(190px,34svh,360px)}
+  .workflow {max-width:none;margin-bottom:10px}
+}
+@media(max-width:360px){
+  #coach #labelTabs button {font-size:12.5px}
+  #coach {padding:10px}
+  #labelTabs {gap:2px}
+}
+@media(min-width:680px) and (max-width:860px) and (max-height:510px){
+  #workspace.blind #stage {min-height:calc(100svh - 105px)}
+  #coach #labelTabs button {font-size:12.5px}
+}

@@ -123,15 +123,18 @@ export function createReview(jump, repaint) {
     aspect = ratio;
     selected = 0;
     references = standingSeries(samples, aspect);
-    flags.setData(samples, references, bottoms, aspect);
+    const result = flags.setData(samples, references, bottoms, aspect);
     scenes = bottoms.map(({ t }) => ({ t, start: referenceAt(t)?.t }));
     el('inspector').hidden = !frames.some((f) => f.points);
     plot();
     el('compare').hidden = !scenes.length;
-    el('inspector').querySelector('details').open = false;
+    el('inspector')
+      .querySelectorAll('details')
+      .forEach((node) => (node.open = false));
     if (el('inspector').hidden) {
       for (const id of ['valueA', 'valueB', 'subA', 'subB', 'reading', 'bottom']) text(id, '');
     }
+    return result;
   }
 
   function syncScene(t) {
