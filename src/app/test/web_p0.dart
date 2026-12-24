@@ -6,6 +6,7 @@ import 'features/attachment_test.dart' as attachments;
 import 'features/class_review_test.dart' as scenes;
 import 'domain/class_video_mark_test.dart' as marks;
 import 'domain/photo_comparison_test.dart' as photos;
+import 'domain/front_photo_pose_test.dart' as pose;
 import 'features/retention_status_test.dart' as retention;
 import 'features/center_ai_usage_test.dart' as usage;
 import 'features/ai_quota_test.dart' as quota;
@@ -41,6 +42,7 @@ void main() {
   group('수업 장면 공개',scenes.main);
   group('시점 피드백',marks.main);
   group('체형 사진 비교', photos.main);
+  group('정면 사진 참고선', pose.main);
   group('운영 알림', retention.main);
   group('관리자 초대', center_admin_invite.main);
   group('소속 관리', center_trainers.main);

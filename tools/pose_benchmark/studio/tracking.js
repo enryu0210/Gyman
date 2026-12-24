@@ -22,8 +22,9 @@ export function createTracker(video, inferPixels) {
   input.height = height;
   const ctx = input.getContext('2d', { willReadFrequently: true });
   if (!ctx) throw new Error('영상 처리 공간이 부족해요. 다른 창을 닫고 다시 시도해 주세요.');
-  const w = video.videoWidth,
-    h = video.videoHeight;
+  // 사진도 영상과 같은 축척·여백을 써야 화면에 표시할 때 원본 좌표가 맞는다.
+  const w = video.videoWidth ?? video.naturalWidth,
+    h = video.videoHeight ?? video.naturalHeight;
   const original = { x: w / 2, y: h / 2, width: w, height: h };
   let previous;
 
@@ -109,6 +110,13 @@ export function createTracker(video, inferPixels) {
       centers.push(center);
     }
     return centers[1] - centers[0] > 0.26;
+  };
+  // 정지 사진은 시간축 정보가 없다. 좌우 반전본을 한 번 더 보고 같은 위치를 찾는지 확인한다.
+  track.photo = async () => {
+    const first = await infer(0, original);
+    if (!first.points) return null;
+    const region = follow(first);
+    return [await predict(region), await predict(region, true)];
   };
   return track;
 }

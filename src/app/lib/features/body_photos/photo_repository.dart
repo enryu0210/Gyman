@@ -22,13 +22,14 @@ final photoBytes = FutureProvider.autoDispose.family<Uint8List, String>(
 
 class PhotoAlbum {
   final String memberId;
-  final bool consent, canAdd;
+  final bool consent, canAdd, canAnalyze;
   final String? revision;
   final List<BodyAssessment> rows;
   const PhotoAlbum(
     this.memberId,
     this.consent,
     this.canAdd,
+    this.canAnalyze,
     this.revision,
     this.rows,
   );
@@ -43,7 +44,9 @@ class PhotoRepository {
   Future<PhotoAlbum?> album(String? memberId) async {
     final profile = await _client
         .from('member_profiles')
-        .select('id,body_photo_consent,photo_consent_changed_at')
+        .select(
+          'id,body_photo_consent,photo_consent_changed_at,ai_consent_effective',
+        )
         .eq(
           memberId == null ? 'user_id' : 'id',
           memberId ?? _client.auth.currentUser!.id,
@@ -65,6 +68,7 @@ class PhotoRepository {
       id,
       agreed,
       allowed,
+      allowed && profile['ai_consent_effective'] == true,
       revision,
       rows
           .map(BodyAssessment.fromRow)
@@ -75,6 +79,28 @@ class PhotoRepository {
 
   Future<bool> canAdd(String id) async =>
       await _client.rpc('can_add_body_photo', params: {'p_member': id}) == true;
+
+  // 이미 열어 둔 비교 화면에서 시작하더라도 철회·인계 전 사진을 분석하지 않는다.
+  Future<bool> mayAnalyze(PhotoAlbum album, String recordId) async {
+    if (!album.canAnalyze || !await canAdd(album.memberId)) return false;
+    final profile = await _client
+        .from('member_profiles')
+        .select('photo_consent_changed_at,ai_consent_effective')
+        .eq('id', album.memberId)
+        .maybeSingle();
+    if (profile == null ||
+        profile['ai_consent_effective'] != true ||
+        profile['photo_consent_changed_at'] != album.revision) {
+      return false;
+    }
+    return await _client
+            .from(_table)
+            .select('id')
+            .eq('member_id', album.memberId)
+            .eq('id', recordId)
+            .maybeSingle() !=
+        null;
+  }
 
   Future<void> consent(PhotoAlbum album) async {
     await _client.rpc(

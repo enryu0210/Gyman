@@ -8,6 +8,7 @@
     "studio": "node studio/serve.mjs",
     "test:studio": "node --test studio/test/*.test.mjs",
     "validate:studio": "node studio/test/validate.mjs",
+    "validate:photo": "node studio/test/validate-photo.mjs",
     "validate:long": "node studio/test/long.mjs",
     "validate:coach": "node studio/test/validate-coach.mjs"
   },

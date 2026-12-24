@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/widgets/async_state_views.dart';
 import '../../domain/models/body_assessment.dart';
 import '../../domain/photo_comparison.dart';
+import '../videos/scene_source.dart' show hasPoseAnalysis;
+import 'photo_analysis.dart';
 import 'photo_dialogs.dart';
 import 'photo_pair.dart';
 import 'photo_repository.dart';
@@ -57,9 +59,9 @@ class _PhotoProgressState extends ConsumerState<PhotoProgressScreen> {
       context,
       revoke ? '사진 동의를 철회할까요?' : '체형 사진 촬영·보관 동의',
       revoke
-          ? '새 촬영과 공개가 중단됩니다. 이미 저장한 기록은 유지됩니다. 삭제는 설정의 문의하기에서 요청할 수 있어요.'
+          ? '새 촬영과 분석, 공개가 중단됩니다. 이미 저장한 기록은 유지됩니다. 삭제는 설정의 문의하기에서 요청할 수 있어요.'
           : '담당 트레이너가 자세와 변화를 설명하기 위해 정면·측면·후면 사진을 촬영해 Gyman에 보관합니다. '
-                '트레이너가 검수한 자료만 본인에게 공개합니다.\n\n'
+                '트레이너가 검수한 자료만 본인에게 공개합니다. AI 사용에도 동의하면 담당자가 기기 안에서 어깨와 골반 위치를 추정할 수 있습니다. 분석값은 저장하지 않습니다.\n\n'
                 '마지막 수업일부터 3년간 보관합니다. 거절해도 다른 수업 기능은 이용할 수 있으며, 이 화면에서 동의를 철회할 수 있습니다.',
       revoke ? '철회하기' : '동의하기',
     );
@@ -246,6 +248,10 @@ class _PhotoProgressState extends ConsumerState<PhotoProgressScreen> {
           ),
           PhotoPair(pair: pair, view: view),
           if (trainer) ...[
+            if (hasPoseAnalysis &&
+                album.canAnalyze &&
+                view == BodyPhotoView.front)
+              PhotoAnalysisButton(album: album, record: current),
             // 여러 방향이 묶인 옛 기록은 한 장만 검수한 뒤 전부 공개하지 않는다.
             if (album.canAdd && current.photos.length == 1)
               FilledButton(

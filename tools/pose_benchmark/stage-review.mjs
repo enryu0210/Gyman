@@ -16,7 +16,15 @@ if (
   throw Error('검증한 RTMPose-S 파일이 아닙니다.');
 const target = join(root, 'pose');
 for (const folder of ['assets', 'ort']) await mkdir(join(target, folder), { recursive: true });
-for (const name of ['analysis', 'motion', 'tracking', 'inference', 'measurements', 'intervals'])
+for (const name of [
+  'analysis',
+  'motion',
+  'tracking',
+  'inference',
+  'measurements',
+  'intervals',
+  'photo',
+])
   await copyFile(source('studio/' + name + '.js'), join(target, name + '.js'));
 for (const name of [model, 'models.js']) await copyFile(source(name), join(target, name));
 for (const name of [

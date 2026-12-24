@@ -20,3 +20,27 @@ window.gymanPhotoJpeg = async (bytes) => {
     URL.revokeObjectURL(url);
   }
 };
+
+// 별도 서버에 사진을 보내지 않는다. 격리판에 포함된 동일 출처의 모델만 불러온다.
+(() => {
+  const module = new URL('pose/photo.js', document.currentScript.src);
+  const jobs = new Map();
+  window.gymanStopPhoto = (id) => jobs.get(id)?.abort();
+  window.gymanAnalyzePhoto = async (id, bytes) => {
+    if (!window.gymanHasPose) throw Error('분석 모델을 확인하세요.');
+    const job = new AbortController();
+    jobs.set(id, job);
+    const image = new Image();
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }));
+    try {
+      image.src = url;
+      const [{ analyzePhoto }] = await Promise.all([import(module.href), image.decode()]);
+      job.signal.throwIfAborted();
+      return JSON.stringify(await analyzePhoto(image, job.signal));
+    } finally {
+      jobs.delete(id);
+      URL.revokeObjectURL(url);
+      image.removeAttribute('src');
+    }
+  };
+})();

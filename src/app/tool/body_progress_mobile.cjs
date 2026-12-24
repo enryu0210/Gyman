@@ -78,6 +78,14 @@ async function main() {
   );
   const coachHeaders = await headers(coach);
   const memberHeaders = await headers(member);
+  const preference = async (headers, body) => {
+    const res = await fetch(api + '/rest/v1/member_profiles?id=eq.' + profile.id, {
+      method: 'PATCH',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    assert.equal(res.status, 204);
+  };
   const bucket = api + '/storage/v1/object/body-photos/';
   const upload = (path) =>
     fetch(bucket + path, {
@@ -95,6 +103,10 @@ async function main() {
     stage = '동의';
   try {
     viewer = (await mobileLogin(browser, member)).page;
+    const memberModel = [];
+    viewer.on('request', (request) => {
+      if (new URL(request.url()).pathname.endsWith('.onnx')) memberModel.push(true);
+    });
     await viewer.waitForFunction(() => location.hash.startsWith('#/member'));
     await viewer.goto(host + '#/member/records');
     await viewer.getByRole('button', { name: /체형 사진 비교/ }).click({ timeout: 8000 });
@@ -155,6 +167,39 @@ async function main() {
     const secret = await fetch(bucket + hidden.photos.front, { headers: memberHeaders });
     assert.equal(secret.ok, false);
     console.log('사진 선택·저장과 미검수 파일·기록 비공개 확인');
+    stage = '정면 AI 시제품';
+    assert.doesNotMatch(await tree(p), /기준 사진 AI 참고선/);
+    await preference(coachHeaders, { ai_consent: true });
+    await p.getByRole('button', { name: /사진 새로고침/ }).click();
+    await wait(p, /기준 사진 AI 참고선/);
+    const modelRequests = [];
+    p.on('request', (request) => {
+      if (new URL(request.url()).pathname.endsWith('.onnx')) modelRequests.push(true);
+    });
+    const poseButton = '기준 사진 AI 참고선';
+    await tap(p, poseButton);
+    await wait(p, /골반선 기울기/);
+    assert.match(await tree(p), /어깨선 기울기/);
+    assert.ok(modelRequests.length > 0);
+    assert.equal((await coach.call('body_assessments?select=id&ai_result=not.is.null')).length, 0);
+    assert.equal((await mine()).length, 3);
+    for (const width of [390, 320]) {
+      await p.setViewportSize({ width, height: width === 390 ? 844 : 680 });
+      await p.waitForTimeout(400);
+      await snap(p, 'ai-' + width);
+    }
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.getByRole('button', { name: /참고선 닫기/ }).click();
+    await wait(p, /기준 사진 AI 참고선/);
+    // 이미 열어 둔 화면이라도 회원이 거부하면 모델을 다시 실행하지 않는다.
+    const count = modelRequests.length;
+    await preference(memberHeaders, { ai_consent_member_optout: true });
+    await tap(p, poseButton);
+    await wait(p, /동의 또는 담당 상태/);
+    assert.equal(modelRequests.length, count);
+    await p.getByRole('button', { name: /참고선 닫기/ }).click();
+    await wait(p, /설명 작성 후 공개/);
+    console.log('RTMPose-S 실제 분석, DB 미저장, 회원 AI 거부 시 재실행 차단 확인');
     stage = '공개 검수';
     await tap(p, '설명 작성 후 공개');
     await login.enter(
@@ -228,6 +273,7 @@ async function main() {
     await tap(viewer, '정면');
     await wait(viewer, /28일 전 연습용/);
     assert.doesNotMatch(await tree(viewer), /같은 위치에서 촬영한/);
+    assert.deepEqual(memberModel, []);
     console.log('방향 분리, 동의 철회 후 등록 차단, 공개 취소 후 원본 접근 차단 확인');
   } catch (e) {
     console.log(stage);

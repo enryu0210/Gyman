@@ -3,7 +3,7 @@ import { createTracker } from './tracking.js';
 
 // 브라우저의 메타데이터, 디코딩, 워커 중 어느 한쪽도 무한 대기하지 않는다.
 // 사용자가 영상을 바꾸면 대기 중인 이전 작업과 타이머도 같이 정리한다.
-function waitFor(target, type, signal, action) {
+export function waitFor(target, type, signal, action) {
   signal.throwIfAborted();
   return new Promise((resolve, reject) => {
     const cleanup = () => {

@@ -160,7 +160,7 @@ class _PhotoCaptureState extends State<PhotoCapture> {
             const SizedBox(height: 8),
             Text(
               '발 위치와 카메라 거리·높이를 맞추고, 1배율로 수평을 유지해 주세요. '
-              '머리부터 발끝까지 한 사람만 담아 주세요.'
+              '휴대폰을 세로로 잡고 좌우 여백을 줄여 머리부터 발끝까지 한 사람만 담아 주세요.'
               '${widget.view == BodyPhotoView.side ? ' 측면은 매번 같은 쪽을 보고 서 주세요.' : ''}',
             ),
             const SizedBox(height: 12),
