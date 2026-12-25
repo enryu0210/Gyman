@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#16181d" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob:; media-src 'self' blob:; font-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>트레이너 최저점 비교 · Gyman</title>
+    <link rel="icon" href="./bolt.png" />
+    <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./review.css" />
+    <script type="module" src="./review.min.js" integrity="sha384-iKUXISjG4L2Ea15wVWMJxszY4ypx7dcSdpQimWz0nt7pyELjTSu6snz4xbO5dEfK"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <div class="brand"><img src="./bolt.png" alt="" />GYMAN</div>
+        <a href="./">자세 분석으로 돌아가기</a>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="title">
+        <h1>트레이너 최저점 비교</h1>
+        <button id="choose">영상 열기</button>
+        <input id="file" type="file" accept="video/*" aria-label="검증 영상 선택" hidden />
+      </div>
+      <div class="trial" data-beta>
+        <strong>RTMPose-S</strong> 본인의 시험 영상만 사용하세요. 이 기기에서만 분석하고 회원 기록에 저장하지 않아요.
+        <a href="../">웹 베타로</a>
+      </div>
+      <div id="workspace">
+        <section id="player" aria-label="영상에서 최저점 고르기">
+          <div id="stage">
+            <p id="empty">한 사람의 전신이 보이는 영상을 열어 주세요.</p>
+            <video id="video" controls muted playsinline preload="auto" hidden></video>
+          </div>
+          <fieldset id="adjust" disabled>
+            <output id="time">00:00.00</output>
+            <button id="earlier">−0.05초</button>
+            <button id="later">+0.05초</button>
+            <button id="mark">최저점 표시</button>
+          </fieldset>
+        </section>
+        <section class="card">
+          <h2>직접 고른 장면 <span id="count">0</span></h2>
+          <p id="summary" role="status">동작마다 골반이 가장 낮은 순간을 하나씩 표시하세요. 모두 고른 뒤 AI 결과와 비교할 수 있어요.</p>
+          <div id="list"></div>
+          <button id="compare" disabled>AI 결과와 비교</button>
+        </section>
+      </div>
+      <footer>
+        영상과 시각은 이 브라우저에서만 처리해요. 파일을 바꾸거나 화면을 닫으면 사라집니다.
+        앞뒤 0.30초 이내에 후보가 하나 있으면 일치로 계산해요.
+        <a href="./notices.txt" data-beta>출처와 라이선스</a>
+      </footer>
+    </main>
+  </body>
+</html>

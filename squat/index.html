@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#16181d" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob:; media-src 'self' blob:; font-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>스쿼트 자세 분석 · Gyman</title>
+    <link rel="icon" href="./bolt.png" />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./app.min.js" integrity="sha384-4qAtoNCXJL6HkAsorQOHdUeFs6YinoWrIHv/tjmoHbgTthwslHS9mE27+vm+tQjz"></script>
+  </head>
+  <body>
+    <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="lock" viewBox="0 0 24 24">
+        <rect x="5" y="10" width="14" height="11" rx="3" />
+        <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3" />
+      </symbol>
+      <symbol id="folder" viewBox="0 0 24 24">
+        <path
+          d="M3 17V6a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v1M5 20h13a2 2 0 0 0 2-1.5L22 12H6l-3 6a2 2 0 0 0 2 2Z"
+        />
+      </symbol>
+      <symbol id="save" viewBox="0 0 24 24">
+        <path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
+      </symbol>
+      <symbol id="play" viewBox="0 0 24 24">
+        <path
+          class="solid"
+          d="M6 4a1.4 1.4 0 0 1 2-1.2L21 11a1.2 1.2 0 0 1 0 2L8 21.2A1.4 1.4 0 0 1 6 20Z"
+        />
+      </symbol>
+      <symbol id="pause" viewBox="0 0 24 24">
+        <path stroke-width="5" stroke-linecap="butt" d="M7.5 4v16m9-16v16" />
+      </symbol>
+      <symbol id="maximize" viewBox="0 0 24 24">
+        <path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5" />
+      </symbol>
+      <symbol id="back" viewBox="0 0 24 24"><path d="M6 4v16m13-15L9 12l10 7Z" /></symbol>
+      <symbol id="forward" viewBox="0 0 24 24"><path d="M18 4v16M5 5l10 7-10 7Z" /></symbol>
+      <symbol id="movie" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="16" rx="3" />
+        <path d="M3 10h18M7 4l3 6m3-6 3 6" />
+      </symbol>
+      <symbol id="trend" viewBox="0 0 24 24">
+        <path d="M2 5c5 0 5 14 10 14S17 5 22 5" />
+        <circle cx="12" cy="19" r="2" />
+      </symbol>
+      <symbol id="hint" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 11v5m0-9v.3" />
+      </symbol>
+    </svg>
+    <header>
+      <div class="wrap">
+        <div class="brand"><img src="./bolt.png" alt="" />GYMAN</div>
+        <a class="return" href="../" data-beta>웹 베타로</a>
+        <span class="privacy"
+          ><svg><use href="#lock" /></svg>영상은 이 브라우저에서만 분석해요</span
+        >
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="title">
+        <h1>스쿼트 자세 분석</h1>
+        <div class="actions">
+          <button type="button" id="demo" hidden>예시로 돌아가기</button>
+          <button type="button" id="choose">
+            <svg><use href="#folder" /></svg>내 영상 열기
+          </button>
+          <input type="file" id="file" accept="video/*" aria-label="스쿼트 영상 선택" hidden />
+        </div>
+      </div>
+      <div class="trial" data-beta>
+        <strong>RTMPose-S</strong> 본인의 시험 영상만 사용하세요. 이 기기에서만 분석하고 회원 기록에 저장하지 않아요.
+        <a href="./review.html">트레이너 직접 비교</a>
+      </div>
+      <div id="workspace">
+        <section id="player" aria-label="자세 분석 영상">
+          <div id="stage">
+            <canvas id="ambient" width="64" height="64" aria-hidden="true"></canvas>
+            <canvas id="screen" aria-label="스쿼트 영상과 관절 위치"></canvas>
+            <div class="stage-top">
+              <span class="source"
+                ><svg><use href="#movie" /></svg><span id="source">예시 영상</span></span
+              >
+              <label class="switch"
+                ><input id="overlay" type="checkbox" checked />관절·뼈대<span
+                  aria-hidden="true"
+                ></span
+              ></label>
+            </div>
+            <div class="notice" hidden>
+              <span id="problem" role="alert"></span><button id="reset">예시 영상 열기</button>
+            </div>
+            <div id="weak" hidden>전신을 확인하기 어려운 구간</div>
+            <video id="video" class="decode" muted playsinline preload="auto" aria-hidden="true" tabindex="-1"></video>
+          </div>
+          <fieldset class="controls" disabled>
+            <legend class="sr">재생 도구</legend>
+            <div class="track">
+              <div id="marks" aria-hidden="true"></div>
+              <input
+                id="scrub"
+                type="range"
+                min="0"
+                max="1"
+                step="0.01"
+                value="0"
+                aria-label="영상 위치"
+              />
+            </div>
+            <div class="buttons">
+              <button id="toggle" aria-label="재생">
+                <svg><use href="#play" /></svg>
+              </button>
+              <button id="prev" aria-label="0.2초 뒤로" title="0.2초 뒤로">
+                <svg><use href="#back" /></svg>
+              </button>
+              <button id="next" aria-label="0.2초 앞으로" title="0.2초 앞으로">
+                <svg><use href="#forward" /></svg>
+              </button>
+              <div class="clock">
+                <output id="now">00:00.00</output> <span>/</span> <span id="duration">00:00</span>
+              </div>
+              <select id="rate" aria-label="재생 속도">
+                <option value=".25">0.25×</option>
+                <option value=".5">0.5×</option>
+                <option value="1" selected>1×</option>
+                <option value="1.5">1.5×</option>
+              </select>
+              <button type="button" id="expand" aria-label="전체 화면">
+                <svg><use href="#maximize" /></svg>
+              </button>
+            </div>
+          </fieldset>
+        </section>
+        <div class="review">
+          <section class="card highlights">
+            <h2>최저점 장면 <span id="count" hidden></span></h2>
+            <div id="progress">
+              <div>
+                <strong id="status" role="status">영상을 준비하고 있어요</strong
+                ><span id="percent">0%</span>
+              </div>
+              <progress max="100" value="0" aria-label="장면 분석 진행률"></progress>
+              <button type="button" id="stop">분석 중지</button>
+            </div>
+            <p id="summary" role="status" hidden></p>
+            <p id="timing" hidden></p>
+            <div id="list"></div>
+            <template id="row">
+              <div class="scene">
+                <button class="jump">
+                  <canvas width="208" height="144" aria-hidden="true"></canvas>
+                  <span><span class="ordinal"></span><strong class="timestamp"></strong></span>
+                </button>
+                <button class="download" title="이 장면을 PNG로 저장">
+                  <svg><use href="#save" /></svg>
+                </button>
+              </div>
+            </template>
+          </section>
+          <section class="card path">
+            <h2>
+              <svg><use href="#trend" /></svg>골반 높이 <span id="current"></span>
+            </h2>
+            <div class="plot">
+              <canvas id="chart" aria-label="시간에 따른 골반 높이와 최저점"></canvas>
+              <input
+                id="graphTime"
+                aria-label="골반 높이 그래프에서 시점 이동"
+                type="range"
+                min="0"
+                max="1"
+                value="0"
+                step="0.01"
+                disabled
+              />
+            </div>
+            <div class="axis">
+              <span>00:00</span><span id="middle"></span><span id="end"></span>
+            </div>
+          </section>
+        </div>
+      </div>
+      <footer>
+        <svg><use href="#hint" /></svg>
+        <p>
+          한 사람의 전신이 보이는 고정된 영상에 적합해요. 최저점은 트레이너가 확인할 참고
+          장면입니다. <a href="./review.html" target="_blank" rel="noopener">트레이너가 직접 최저점 표시하고 비교하기</a>
+          <a href="./notices.txt" data-beta>출처와 라이선스</a>
+        </p>
+      </footer>
+    </main>
+  </body>
+</html>

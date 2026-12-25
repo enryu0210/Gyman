@@ -1,0 +1,42 @@
+[hidden]{display:none!important}
+:root{--ink:#16181d;--lime:#c6ff00;--line:#d3d8df}
+*{box-sizing:border-box}
+main{max-width:866px}
+h1{margin:24px 0 16px}
+h2{margin:0 0 12px;letter-spacing:-.03em}
+p,li{color:#474e5a;line-height:1.6;font-size:15px}
+li+li{margin-top:8px}
+ol{padding-left:20px}
+details{margin:22px 0}
+summary{font-weight:700;cursor:pointer}
+section{background:white;border:1px solid #e0e3e8;border-radius:18px;margin:18px 0;padding:clamp(16px,4vw,28px)}
+.grid,.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:12px;margin:18px 0}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px}
+.row:first-child{margin-top:0;justify-content:space-between}
+.row h2{margin-bottom:0}
+label{font-size:15px;font-weight:650;display:block;min-width:0}
+input,button,select{font:inherit;font-size:16px;color:inherit;border-radius:10px;min-height:46px;padding:10px 14px;border:1px solid var(--line);background:white}
+input{width:100%;min-width:0;font-weight:400;margin-top:8px}
+select{margin-left:4px}
+button{cursor:pointer;border:1px solid transparent;font-weight:750;background:var(--lime)}
+button:hover:not(:disabled){box-shadow:inset 0 0 0 1px var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+.alt{background:#f0f2f5}
+.danger{background:white;color:#982727;border-color:#dfbebe}
+:focus-visible{outline:3px solid #235cbd;outline-offset:3px}
+.eyebrow{font-weight:700;margin-top:0}
+.metrics{grid-template-columns:1fr 1fr;background:var(--ink);border-radius:14px;color:white;padding:clamp(14px,3vw,22px);font-size:clamp(14px,3.2vw,16px)}
+.metrics div+div{border-left:1px solid #494d53;padding-left:14px}
+.metrics strong{display:block;font-size:clamp(25px,5.5vw,40px);margin:8px 0;letter-spacing:-.03em}
+.metrics span{font-size:13px;color:#d6dae2}
+progress{height:12px;width:100%;accent-color:#527800}
+#days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:18px}
+#days button{background:#f0f2f5;padding:7px 0;font-size:14px;line-height:1.5}
+#days button[aria-pressed=true]{background:var(--ink);color:white}
+#days button span{display:block;min-height:1.5em;font-size:12px}
+#warning:not(:empty),#fileStatus:not(:empty){background:#fff3d6;border-radius:10px;padding:12px;color:#603a00}
+#clock{min-width:4ch}
+#status,#verdict{font-weight:700}
+#missing{margin-bottom:0}
+@media(max-width:420px){main{padding:32px 4%}.grid{grid-template-columns:1fr}.metrics{gap:8px}.metrics div+div{padding-left:8px}#days{gap:2px}}
+@media print{header,details,#record,#setup,.notice,button,#fileStatus,#export .row,progress,#warning{display:none}section{break-inside:avoid}.metrics,.metrics span{color:black;background:white}main{padding:0}}
