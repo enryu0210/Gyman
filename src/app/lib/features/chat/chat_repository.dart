@@ -122,8 +122,8 @@ class ChatRepository {
 
   /// 이미지 object key → 표시용 서명 URL.
   /// 비공개 버킷이라 공개 URL 이 없으므로 매번 서명해서 보여준다.
-  Future<String> signedImageUrl(String objectKey) {
-    return privateMediaLink(_client, _imageBucket, objectKey);
+  Future<String> signedImageUrl(String objectKey, String messageId) {
+    return privateMediaLink(_client, _imageBucket, objectKey, messageId: messageId);
   }
 
   /// 파일명 충돌 방지용 짧은 난수 토큰(시각 + 이 값으로 사실상 유일).

@@ -31,17 +31,23 @@ Future<String> checkAttachments(
   } finally {
     releaseSelection(photo);
   }
-  final key =
-      (await member
-              .from('messages')
-              .select('image_path')
-              .eq('sender_id', trainer)
-              .not('image_path', 'is', null)
-              .single())['image_path']
-          as String;
+  final attachment = await member
+      .from('messages')
+      .select('id,image_path')
+      .eq('sender_id', trainer)
+      .not('image_path', 'is', null)
+      .single();
+  final key = attachment['image_path'] as String;
   expect(await member.storage.from('chat-images').download(key), bytes);
   if (Env.centerWeb) {
-    await ChatRepository(coach).signedImageUrl(key);
+    await ChatRepository(coach).signedImageUrl(key, attachment['id'] as String);
+    // 실제 경로라도 다른 메시지로 기록되면 안 된다.
+    await expectLater(
+      ChatRepository(
+        coach,
+      ).signedImageUrl(key, '00000000-0000-0000-0000-000000000000'),
+      throwsA(isA<PostgrestException>()),
+    );
     await checkExpiry(coach, key);
   }
   await expectLater(

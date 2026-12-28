@@ -1,5 +1,6 @@
 // 두 DB 사이의 연결 정보는 실행 호스트에만 둔다. 오류 객체와 원문 행은 출력하지 않는다.
 const { execFileSync } = require('node:child_process');
+const { publish } = require('./archive_health.cjs');
 
 const sourceQuery = [
   'BEGIN READ ONLY;',
@@ -67,6 +68,16 @@ function run(watch) {
   } catch {
     console.error(new Date().toISOString(), '보관 실패 · 연결, 용량 및 기존 이력 일치 여부를 확인하세요.');
     process.exitCode = 1;
+  }
+  // 기존 일회성 실행과 호환되도록 감시 경로를 설정한 호스트에서만 기록한다.
+  const statusFile = process.env.GYMAN_AUDIT_STATUS_FILE;
+  if (statusFile) {
+    try {
+      publish(statusFile, process.exitCode === 0);
+    } catch {
+      console.error('보관 상태 기록 실패 · 경로와 쓰기 권한을 확인하세요.');
+      process.exitCode = 1;
+    }
   }
   // 겹쳐 실행되는 작업이 없도록 앞선 대조가 끝난 뒤 재시도한다.
   if (watch) setTimeout(() => run(true), 60000);

@@ -9,8 +9,9 @@ const privateLinkSeconds = Env.centerWeb ? 180 : 3600;
 Future<String> privateMediaLink(
   SupabaseClient client,
   String bucket,
-  String path,
-) async {
+  String path, {
+  String? messageId,
+}) async {
   final link = await client.storage
       .from(bucket)
       .createSignedUrl(path, privateLinkSeconds);
@@ -18,7 +19,7 @@ Future<String> privateMediaLink(
     // 권한이 바뀌었거나 기록에 실패하면 재생기에 링크를 전달하지 않는다.
     await client.rpc(
       'record_center_media',
-      params: {'p_bucket': bucket, 'p_path': path},
+      params: {'p_bucket': bucket, 'p_path': path, 'p_message_id': ?messageId},
     );
   }
   return link;

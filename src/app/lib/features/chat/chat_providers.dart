@@ -74,11 +74,12 @@ final sendMessageControllerProvider =
   SendMessageController.new,
 );
 
-/// 이미지 object key → 서명 URL. key 별로 캐시 분리(.family) — 같은 사진은 한 번만 서명.
+/// 같은 사진을 여러 대화에서 사용해도 각 메시지의 접근 이력이 남도록 캐시를 분리한다.
 ///
 /// autoDispose 라 화면을 떠나면 캐시가 비워진다(서명 URL 은 만료가 있어 오래 들고 있을
 /// 이유가 없음). 다시 열 때마다 현재 권한을 확인해 새 주소를 요청한다.
 final chatImageUrlProvider =
-    FutureProvider.autoDispose.family<String, String>((ref, objectKey) {
-  return ref.watch(chatRepositoryProvider).signedImageUrl(objectKey);
+    FutureProvider.autoDispose.family<String, (String, String)>((ref, key) {
+  final (objectKey, messageId) = key;
+  return ref.watch(chatRepositoryProvider).signedImageUrl(objectKey, messageId);
 });

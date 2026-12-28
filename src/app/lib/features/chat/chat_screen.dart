@@ -275,7 +275,7 @@ class _MessageBubble extends StatelessWidget {
                 borderRadius: BorderRadius.circular(14),
               ),
               child: message.hasImage
-                  ? _ImageContent(objectKey: message.imagePath!)
+                  ? _ImageContent(objectKey: message.imagePath!, messageId: message.id)
                   : Text(message.content, style: TextStyle(color: fg)),
             ),
           ),
@@ -290,13 +290,14 @@ class _MessageBubble extends StatelessWidget {
 /// 말풍선 안의 이미지. 비공개 버킷이라 서명 URL 을 발급받아 표시하고,
 /// 탭하면 전체화면으로 크게 본다. 서명 발급/로딩/실패 상태를 각각 처리.
 class _ImageContent extends ConsumerWidget {
-  const _ImageContent({required this.objectKey});
+  const _ImageContent({required this.objectKey, required this.messageId});
+  final String messageId;
   final String objectKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).colorScheme;
-    final urlAsync = ref.watch(chatImageUrlProvider(objectKey));
+    final urlAsync = ref.watch(chatImageUrlProvider((objectKey, messageId)));
 
     // 서명 URL 발급 전/실패 시 자리표시(말풍선 높이 유지).
     Widget placeholder(IconData icon) => Container(

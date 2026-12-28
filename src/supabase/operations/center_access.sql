@@ -254,7 +254,9 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.record_center_media(p_bucket text,p_path text)
+-- 이전 서명이 남으면 기본 인자를 생략하는 기존 앱의 호출이 모호해진다.
+DROP FUNCTION IF EXISTS public.record_center_media(text,text);
+CREATE OR REPLACE FUNCTION public.record_center_media(p_bucket text,p_path text,p_message_id uuid DEFAULT NULL)
 -- 채팅·영상의 기존 행 권한 함수가 public 안의 표를 스키마 없이 참조한다.
 RETURNS void LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE
@@ -264,9 +266,14 @@ DECLARE
 BEGIN
   IF NOT center_ops.documents_ready() THEN RAISE insufficient_privilege; END IF;
   IF p_bucket='chat-images' THEN
-    SELECT id,CASE WHEN sender_id=auth.uid() THEN receiver_id ELSE sender_id END INTO item,peer
-      FROM public.messages WHERE image_path=p_path AND auth.uid() IN (sender_id,receiver_id)
-      ORDER BY sent_at DESC,id LIMIT 1;
+    -- 구버전도 대상이 하나일 때만 허용한다. 최신 대화로 추측하면 다른 회원에게 귀속될 수 있다.
+    BEGIN
+      SELECT id,CASE WHEN sender_id=auth.uid() THEN receiver_id ELSE sender_id END INTO STRICT item,peer
+        FROM public.messages WHERE image_path=p_path AND auth.uid() IN (sender_id,receiver_id)
+          AND (p_message_id IS NULL OR id=p_message_id);
+    EXCEPTION WHEN no_data_found OR too_many_rows THEN
+      RAISE insufficient_privilege;
+    END;
   ELSIF p_bucket='class-videos' THEN
     SELECT id,member_id INTO item,subject FROM public.class_videos WHERE storage_path=p_path LIMIT 1;
   ELSIF p_bucket='body-photos' THEN
@@ -307,8 +314,8 @@ REVOKE ALL ON FUNCTION public.record_center_export(uuid,text,date) FROM PUBLIC,a
 GRANT EXECUTE ON FUNCTION public.record_center_export(uuid,text,date) TO authenticated;
 
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA center_ops FROM PUBLIC,anon,authenticated,service_role;
-REVOKE ALL ON FUNCTION public.record_center_media(text,text) FROM PUBLIC,anon;
-GRANT EXECUTE ON FUNCTION public.record_center_media(text,text) TO authenticated;
+REVOKE ALL ON FUNCTION public.record_center_media(text,text,uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.record_center_media(text,text,uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION center_ops.record_media(text,uuid,uuid,uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION center_ops.documents_ready(),center_ops.record_card(uuid,boolean) TO authenticated;
 -- PostgREST는 익명·서비스 요청도 같은 진입점을 통과한다. 내부에서 역할을 다시 검사한다.
