@@ -96,6 +96,8 @@ try {
     Invoke-GymanRehearsalSql ([IO.File]::ReadAllText("$root/src/supabase/$step"))
   }
   Invoke-GymanRehearsalSql ([IO.File]::ReadAllText("$root/src/supabase/operations/center_access_check.sql"))
+  # 보호 정책 누락은 긴 웹 시험에 들어가기 전에 발견하고, 자료가 쌓인 뒤에도 다시 대조한다.
+  Invoke-GymanRehearsalSql ([IO.File]::ReadAllText("$root/src/supabase/operations/center_recovery_check.sql"))
   Write-Output '빈 서버 설치와 업무 권한 검사 통과'
   $env:GYMAN_CENTER_URL = $state.API_URL
   $env:GYMAN_CENTER_PUBLIC_KEY = $state.ANON_KEY
@@ -108,6 +110,10 @@ try {
   if ($LASTEXITCODE -ne 0) { throw '격리 웹 시작 실패' }
   & "$PSScriptRoot/check_tls.ps1" -Project $compose[2]
   Test-GymanBrowserIntegration
+  node "$PSScriptRoot/check_storage_audit.cjs" $network.Proxy --full
+  if ($LASTEXITCODE) { throw '저장소 직접 요청 기록 확인 실패' }
+  node --test "$PSScriptRoot/archive_health.test.cjs" "$PSScriptRoot/archive_notify.test.cjs"
+  if ($LASTEXITCODE) { throw '별도 보관 장애 알림 확인 실패' }
   node src/app/tool/pilot_browser_check.cjs http://127.0.0.1:58300/
   if ($LASTEXITCODE -ne 0) { throw '측정표 검증 실패' }
   node src/app/tool/center_rehearsal.cjs
@@ -117,6 +123,19 @@ try {
   Invoke-GymanRehearsalSql ([IO.File]::ReadAllText("$PSScriptRoot/archive_reader.sql"))
   node "$PSScriptRoot/check_access_archive.cjs" $databaseId
   if ($LASTEXITCODE) {throw '격리 접근 이력 보관 검증 실패'}
+  # 원본 집계 후 DB 종료 전까지 5분 주기 정리가 실행되면 복원본만 행 수가 달라진다.
+  # 이번에 생성하고 곧바로 폐기하는 격리 DB에서만 예약 쓰기를 멈춘다.
+  if ((docker inspect --format '{{.Id}}' $db) -ne $databaseId) { throw '격리 DB 변경 감지' }
+  Invoke-GymanRehearsalSql @'
+SELECT cron.alter_job(jobid, active := false) FROM cron.job WHERE active;
+DO $$
+BEGIN
+  IF EXISTS (SELECT FROM cron.job WHERE active)
+    OR EXISTS (SELECT FROM cron.job_run_details WHERE status IN ('starting','connecting','sending','running'))
+  THEN RAISE EXCEPTION '예약 쓰기가 끝나지 않았습니다.'; END IF;
+END;
+$$;
+'@
   node "$PSScriptRoot/check_full_restore.cjs" $databaseId $storageId
   if ($LASTEXITCODE) {throw '격리 전체 복구 대조 실패'}
 } finally {

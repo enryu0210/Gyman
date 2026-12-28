@@ -3,7 +3,9 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gyman/core/config/env.dart';
 import 'package:gyman/domain/booking_hours.dart';
+import 'package:gyman/domain/models/body_assessment.dart';
 import 'package:gyman/features/admin/handover/handover_repository.dart';
+import 'package:gyman/features/body_photos/photo_repository.dart';
 import 'package:gyman/features/member/booking/member_booking_repository.dart';
 import 'package:gyman/features/trainer/contract/contract_repository.dart';
 import 'package:gyman/features/trainer/member/member_repository.dart';
@@ -25,7 +27,9 @@ Future<void> checkHandover({
   final previous = Env.centerWeb ? await LiveChatCheck.open(coach) : null;
   final next = Env.centerWeb ? await LiveChatCheck.open(successor) : null;
   final chatFile = '$account/prior.jpg';
-  final photo = '$profileId/prior.jpg';
+  // 격리 시험도 실제 촬영과 같은 회차 경로와 별도 동의 절차를 거친다.
+  final photos = PhotoRepository(coach);
+  final mine = PhotoRepository(member);
   final bytes = Uint8List.fromList([255, 216, 255, 217]);
   const jpeg = FileOptions(contentType: 'image/jpeg');
   await member.from('self_workout_logs').insert({'workout': '이전 개인 운동'});
@@ -34,9 +38,18 @@ Future<void> checkHandover({
     'member_id': profileId,
     'content': '개인 메모',
   });
-  await coach.storage
-      .from('body-photos')
-      .uploadBinary(photo, bytes, fileOptions: jpeg);
+  Future<String> savePhoto() =>
+      photos.save(profileId, BodyPhotoView.front, DateTime.now(), bytes);
+  final album = (await mine.album(null))!;
+  expect(album.consent, isFalse);
+  await expectLater(savePhoto(), throwsA(isA<StorageException>()));
+  await mine.consent(album);
+  final assessmentId = await savePhoto();
+  final photo = BodyAssessment.photoPath(
+    memberId: profileId,
+    assessmentId: assessmentId,
+    view: BodyPhotoView.front,
+  );
   await member.storage
       .from('chat-images')
       .uploadBinary(chatFile, bytes, fileOptions: jpeg);
@@ -49,18 +62,6 @@ Future<void> checkHandover({
   expect(await coach.storage.from('chat-images').download(chatFile), bytes);
   expect(await coach.storage.from('body-photos').download(photo), bytes);
   // 파일 경로를 아는 회원에게도 검수 전 분석과 원본은 공개하지 않는다.
-  final assessment = await coach
-      .from('body_assessments')
-      .insert({
-        'member_id': profileId,
-        'photos': {'front': photo},
-        'recorded_by': previousId,
-        'ai_result': {'metrics': []},
-        'trainer_comment': '  ',
-      })
-      .select('id')
-      .single();
-  final assessmentId = assessment['id'] as String;
   expect(
     await member.from('body_assessments').select().eq('id', assessmentId),
     isEmpty,

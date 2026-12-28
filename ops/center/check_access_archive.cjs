@@ -41,6 +41,14 @@ function check() {
       'pg_ctl -D /archive/data -l /tmp/log -w -t 30 -o "-c listen_addresses= -k /tmp -c shared_preload_libraries= -c ssl=off" start',
     ].join('\n')]);
     query(archive, readFileSync(join(__dirname, 'archive_schema.sql'), 'utf8'));
+    const retention = readFileSync(join(__dirname, 'archive_retention.sql'), 'utf8');
+    // 2년 전 경계, 기한 안쪽과 시각 누락을 실제 사본과 섞지 않고 검증한다.
+    const sample = `BEGIN;
+      INSERT INTO gyman_vault.events(event_id,payload)
+      SELECT id,jsonb_build_object('event_id',id,'recorded_at',stamp)
+      FROM (VALUES (1,now()-interval '2 years'),(2,now()-interval '1 year'),(3,NULL)) t(id,stamp);
+    `;
+    assert.equal(query(archive, sample + retention.replace('BEGIN READ ONLY;', '').replace('COMMIT;', 'ROLLBACK;')), '3|1|1');
     const read = (sql) => query(db, sql, 'gyman_audit_reader');
     const write = (sql) => query(archive, sql, 'gyman_audit_writer');
     const rows = read(sourceQuery).split('\n');
@@ -58,6 +66,7 @@ function check() {
     assert.throws(() => write('DELETE FROM gyman_vault.events;'), /permission denied/);
     assert.throws(() => query(archive, 'TRUNCATE gyman_vault.events;'), /보관된 접근 기록/);
     assert.equal(query(archive, 'SELECT count(*) FROM gyman_vault.events;'), String(rows.length));
+    assert.equal(query(archive, retention), rows.length + '|0|0');
     console.log('별도 보관 서버 대조', rows.length, '건 · 지연 도착, 재전송, 변경·유실·중복 거절 및 권한 구분 통과');
   } finally {
     docker(['stop', '-t', '1', archive]);

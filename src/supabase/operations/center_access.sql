@@ -1,4 +1,4 @@
--- 별도 운영 프로젝트에서 0080 이후 한 번만 적용한다. 기존 베타의 자동 마이그레이션에 넣지 않는다.
+-- 별도 운영 프로젝트에서 0082 이후 한 번만 적용한다. 기존 베타의 자동 마이그레이션에 넣지 않는다.
 BEGIN;
 SET LOCAL lock_timeout='5s';
 
@@ -131,6 +131,12 @@ BEGIN
   IF reason='documents' THEN RAISE SQLSTATE 'PT403' USING MESSAGE='이용약관과 개인정보 처리방침을 확인해 주세요.'; END IF;
 END;
 $$;
+
+-- 0079 이후 생성된 영상 공개 표에도 공통 세션 검사를 독립적으로 적용한다.
+-- 향후 조회 정책이 추가되더라도 이 조건과 복원 검사 기준을 유지한다.
+DROP POLICY IF EXISTS gyman_verified_session ON public.class_video_publications;
+CREATE POLICY gyman_verified_session ON public.class_video_publications AS RESTRICTIVE TO authenticated
+  USING ((SELECT private.business_session())) WITH CHECK ((SELECT private.business_session()));
 
 -- 저장소와 실시간 구독은 REST 요청 전 검사만으로 보호되지 않는다.
 -- 기존 담당자·소속 정책에 필수 문서 조건을 추가하며 기존 허용 범위를 넓히지 않는다.
