@@ -27,7 +27,7 @@ window.gymanPhotoJpeg = async (bytes) => {
   const guide = new URL('pose/live-camera.js', document.currentScript.src);
   const cameras = new Map();
   window.gymanStopGuide = (id) => cameras.get(id)?.abort();
-  window.gymanStartGuide = async (id, host, view, update) => {
+  window.gymanStartGuide = async (id, host, view, update, previous, quality, size) => {
     if (!window.gymanHasPose || cameras.size) throw Error('촬영 준비 상태를 확인하세요.');
     const job = new AbortController();
     cameras.set(id, job);
@@ -48,7 +48,7 @@ window.gymanPhotoJpeg = async (bytes) => {
       const { capturePhoto } = await import(guide.href);
       if (document.hidden) interrupt();
       job.signal.throwIfAborted();
-      return await capturePhoto(host, view, update, job, interrupt);
+      return await capturePhoto(host, view, update, job, interrupt, { previous, quality, size });
     } finally {
       job.abort();
       cameras.delete(id);

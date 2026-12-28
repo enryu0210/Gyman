@@ -34,6 +34,7 @@ for (const name of [
   'photo.js',
   'live-camera.js',
   'live-stability.js',
+  'live-reference.js',
   'inference.js',
   'tracking.js',
   'trends.js',

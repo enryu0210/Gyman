@@ -1,5 +1,6 @@
 import 'dart:js_interop';
 import 'dart:typed_data';
+import '../../domain/photo_quality.dart';
 
 @JS('gymanStartGuide')
 external JSPromise<JSUint8Array> _start(
@@ -7,6 +8,9 @@ external JSPromise<JSUint8Array> _start(
   JSObject host,
   String view,
   JSFunction update,
+  JSUint8Array? previous,
+  JSFunction quality,
+  int size,
 );
 @JS('gymanStopGuide')
 external void _stop(int id);
@@ -20,7 +24,19 @@ class LiveSource {
     Object host,
     String view,
     void Function(String, int) update,
-  ) async =>
-      (await _start(_id, host as JSObject, view, update.toJS).toDart).toDart;
+    Uint8List? previous,
+  ) async => (await _start(
+    _id,
+    host as JSObject,
+    view,
+    update.toJS,
+    previous?.toJS,
+    ((JSUint8Array pixels) => photoQuality(
+      pixels.toDart,
+      qualitySize,
+      qualitySize,
+    )).toJS,
+    qualitySize,
+  ).toDart).toDart;
   void cancel() => _stop(_id);
 }

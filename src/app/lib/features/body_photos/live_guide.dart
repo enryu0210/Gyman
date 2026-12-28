@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../../domain/models/body_assessment.dart';
+import '../../domain/photo_quality.dart';
 import 'live_source_stub.dart'
     if (dart.library.js_interop) 'live_source_web.dart';
 
@@ -13,7 +14,9 @@ class LiveGuide extends StatefulWidget {
     required this.view,
     required this.check,
     required this.onAccessLost,
+    this.loadPrevious,
   });
+  final Future<Uint8List?> Function()? loadPrevious;
   final BodyPhotoView view;
   final Future<bool> Function() check;
   final VoidCallback onAccessLost;
@@ -77,6 +80,10 @@ class _LiveGuideState extends State<LiveGuide> {
 
   void _update(String stage, int elapsed) {
     if (_closed) return;
+    if (stage == 'referenceInvalid') {
+      _fail('지난 사진의 전신 구도를 확인할 수 없어요. 구도 맞추기를 꺼 주세요.');
+      return;
+    }
     if (stage == 'denied' || stage == 'unavailable' || stage == 'interrupted') {
       _fail(switch (stage) {
         'denied' => '카메라 권한이 필요해요. 브라우저 설정에서 카메라를 허용해 주세요.',
@@ -97,7 +104,25 @@ class _LiveGuideState extends State<LiveGuide> {
     await WidgetsBinding.instance.endOfFrame;
     if (_closed) return;
     try {
-      final bytes = await _camera.capture(host, widget.view.code, _update);
+      Uint8List? previous;
+      if (widget.loadPrevious != null) {
+        _update('reference', 0);
+        previous = await widget.loadPrevious!().timeout(
+          const Duration(seconds: 8),
+        );
+        if (_closed || !mounted) return;
+        if (previous == null) {
+          _fail('지난 사진을 확인할 수 없어요. 권한을 확인하거나 구도 맞추기를 꺼 주세요.');
+          return;
+        }
+        _update('permission', 0);
+      }
+      final bytes = await _camera.capture(
+        host,
+        widget.view.code,
+        _update,
+        previous,
+      );
       if (_closed || !mounted) return;
       if (bytes.isEmpty || bytes.length > 5 * 1024 * 1024) {
         throw const FormatException();
@@ -108,25 +133,38 @@ class _LiveGuideState extends State<LiveGuide> {
       _stop();
       Navigator.pop(context, bytes);
     } catch (_) {
-      _fail('자동 촬영을 시작할 수 없어요. 다시 시도하거나 일반 촬영을 이용해 주세요.');
+      _fail(
+        _stage == 'reference'
+            ? '지난 사진을 불러오지 못했어요. 다시 시도하거나 구도 맞추기를 꺼 주세요.'
+            : '자동 촬영을 시작할 수 없어요. 다시 시도하거나 일반 촬영을 이용해 주세요.',
+      );
     }
   }
 
-  String get _message => switch (_stage) {
-    'checking' => '촬영 동의 확인 중',
-    'permission' => '카메라 연결 중',
-    'loading' => '전신 인식 준비 중',
-    'multiple' => '한 사람만 화면에 담아 주세요',
-    'margin' => '머리와 발끝에 여백을 주세요',
-    'center' => '화면 가운데에 서 주세요',
-    'closer' => '조금 더 가까이 와 주세요',
-    'stand' => '몸을 펴고 서 주세요',
-    'direction' => '${widget.view.label}으로 서 주세요',
-    'moving' => '움직임 감지 · 잠시 멈춰 주세요',
-    'steady' => '자동 촬영까지 ${((2000 - _elapsed) / 1000).toStringAsFixed(1)}초',
-    'review' => '사진 확인 중',
-    _ => '전신이 보이도록 맞춰 주세요',
-  };
+  String get _message =>
+      qualityAdvice(_stage) ??
+      switch (_stage) {
+        'reference' => '지난 사진 확인 중',
+        'nearer' => '지난번보다 작게 보여요. 카메라를 가까이 옮겨 주세요.',
+        'farther' => '지난번보다 크게 보여요. 카메라를 뒤로 옮겨 주세요.',
+        'up' => '화면 속 몸을 조금 위로 맞춰 주세요.',
+        'down' => '화면 속 몸을 조금 아래로 맞춰 주세요.',
+        'left' => '화면 속 몸을 왼쪽 점선으로 맞춰 주세요.',
+        'right' => '화면 속 몸을 오른쪽 점선으로 맞춰 주세요.',
+        'checking' => '촬영 동의 확인 중',
+        'permission' => '카메라 연결 중',
+        'loading' => '전신 인식 준비 중',
+        'multiple' => '한 사람만 화면에 담아 주세요',
+        'margin' => '머리와 발끝에 여백을 주세요',
+        'center' => '화면 가운데에 서 주세요',
+        'closer' => '조금 더 가까이 와 주세요',
+        'stand' => '몸을 펴고 서 주세요',
+        'direction' => '${widget.view.label}으로 서 주세요',
+        'moving' => '움직임 감지 · 잠시 멈춰 주세요',
+        'steady' => '자동 촬영까지 ${((2000 - _elapsed) / 1000).toStringAsFixed(1)}초',
+        'review' => '사진 확인 중',
+        _ => '전신이 보이도록 맞춰 주세요',
+      };
 
   @override
   Widget build(BuildContext context) {

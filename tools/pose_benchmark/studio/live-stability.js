@@ -71,11 +71,12 @@ export function createStability(view) {
   }
   return {
     reset,
-    sample(points, aspect, time, multiple = false) {
+    sample(points, aspect, time, multiple = false, adjustment = null) {
       if (done) return { stage: 'review', elapsed: holdMs, capture: false };
       if (multiple) return reset('multiple');
       const frame = framing(points, aspect, view);
       if (frame !== 'ready') return reset(frame);
+      if (adjustment) return reset(adjustment);
       if (!Number.isFinite(time)) return reset('body');
       // 처리 지연과 반복 프레임을 정지 시간으로 인정하지 않는다.
       if (count && (time <= last || time - last > maxGap)) reset('body');

@@ -1,6 +1,6 @@
 # 새 임시 프로젝트를 만들고, 이번 실행에서 시작한 격리 서비스만 종료한다.
 [CmdletBinding()]
-param([string]$SupabaseCommand = 'supabase')
+param([string]$SupabaseCommand = 'supabase', [switch]$PhotoGuideOnly)
 $ErrorActionPreference = 'Stop'
 $root = git rev-parse --show-toplevel
 if ($LASTEXITCODE -ne 0) { throw '저장소 확인 실패' }
@@ -109,6 +109,13 @@ try {
   docker @compose up -d --wait
   if ($LASTEXITCODE -ne 0) { throw '격리 웹 시작 실패' }
   & "$PSScriptRoot/check_tls.ps1" -Project $compose[2]
+  # 촬영 검증은 자체 가상 회원과 카메라를 사용하므로 다른 시험의 계정과 섞지 않는다.
+  if ($PhotoGuideOnly) {
+    node src/app/tool/live_photo_mobile.cjs
+    if ($LASTEXITCODE) { throw '가상 카메라 촬영 검증 실패' }
+    Write-Output '체형 사진 촬영 검증 통과'
+    return
+  }
   Test-GymanBrowserIntegration
   node "$PSScriptRoot/check_storage_audit.cjs" $network.Proxy --full
   if ($LASTEXITCODE) { throw '저장소 직접 요청 기록 확인 실패' }

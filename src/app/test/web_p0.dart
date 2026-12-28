@@ -6,6 +6,7 @@ import 'features/attachment_test.dart' as attachments;
 import 'features/class_review_test.dart' as scenes;
 import 'domain/class_video_mark_test.dart' as marks;
 import 'domain/photo_comparison_test.dart' as photos;
+import 'domain/photo_quality_test.dart' as quality;
 import 'domain/front_photo_pose_test.dart' as pose;
 import 'domain/photo_joints_test.dart' as joints;
 import 'features/joint_editor_test.dart' as editor;
@@ -44,6 +45,7 @@ void main() {
   group('수업 장면 공개',scenes.main);
   group('시점 피드백',marks.main);
   group('체형 사진 비교', photos.main);
+  group('촬영 화질', quality.main);
   group('정면 사진 참고선', pose.main);
   group('관절 보정과 위치 대조', joints.main);
   group('사진 관절 편집기', editor.main);

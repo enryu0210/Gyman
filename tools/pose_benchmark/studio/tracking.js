@@ -116,7 +116,12 @@ export function createTracker(video, inferPixels) {
     const first = await infer(0, original);
     if (!first.points) return null;
     const region = follow(first);
-    return [await predict(region), await predict(region, true)];
+    // 정지 사진에서만 확대율을 바꿔 입력 격자의 위치에 따른 관절 오차를 줄인다.
+    const pair = async (area) => [await predict(area), await predict(area, true)];
+    return {
+      initial: await pair(region),
+      zoom: (scale) => pair({ ...region, width: region.width * scale, height: region.height * scale }),
+    };
   };
   // 실시간 촬영은 확대 영역을 매번 바꾸면 정지한 사람도 움직이는 것처럼 보인다.
   track.fullFrame = () => predict(original);

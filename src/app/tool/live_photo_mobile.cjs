@@ -11,6 +11,12 @@ const button = (page, name) => page.getByRole('button', { name, exact: true });
 const tap = (page, name) => button(page, name).click({ timeout: 8000 });
 const snap = (page, name) => page.screenshot({ path: join(output, 'guide-' + name + '.png') });
 const tree = (page) => page.locator('body').ariaSnapshot();
+async function closeRegistration(page) {
+  // 웹 접근성 모드에서 기본 뒤로 버튼의 이름은 툴팁 표시 여부에 따라 달라진다.
+  await button(page, 'AI 자동 촬영').waitFor();
+  await page.touchscreen.tap(28, 28);
+  await button(page, '정면 사진 등록').or(button(page, '후면 사진 등록')).first().waitFor();
+}
 
 async function virtualCamera(page) {
   const field = await page.evaluateHandle(() => {
@@ -53,12 +59,12 @@ async function virtualCamera(page) {
     const original = window.gymanStartGuide;
     window.squat = sources[3];
     window.statuses = [];
-    window.gymanStartGuide = async (id, host, view, update) => {
+    window.gymanStartGuide = async (id, host, view, update, ...options) => {
       window.statuses = [];
       const bytes = await original(id, host, view, (stage, elapsed) => {
         window.statuses.push([stage, elapsed, performance.now()]);
         update(stage, elapsed);
-      });
+      }, ...options);
       const image = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
       window.shots.push([image.width, image.height]);
       image.close();
@@ -89,9 +95,13 @@ async function virtualCamera(page) {
             canvas.width = width;
             canvas.height = height;
           }
-          const dx = mode === 'moving' ? Math.round(Math.sin(performance.now() / 180) * 30) : 0;
+          // 이 표본은 30px부터 전신 신뢰도가 떨어져 구도 비교보다 재인식 안내가 우선한다.
+          const dx = mode === 'shift' ? 24 : mode === 'moving' ? Math.round(Math.sin(performance.now() / 180) * 30) : 0;
+          ctx.filter = 'none';
           ctx.fillStyle = 'black';
           ctx.fillRect(0, 0, width, height);
+          if (mode === 'blur') ctx.filter = 'blur(10px)';
+          if (mode === 'dim') ctx.filter = 'brightness(15%)';
           if (mode === 'back') ctx.drawImage(input, 0, 0);
           else if (mode !== 'blank')
             ctx.drawImage(
@@ -171,12 +181,14 @@ async function main() {
         window.mode = value;
         window.statuses = [];
       }, mode);
-    const stage = async (value, ms = 0) =>
-      p.waitForFunction(
+    const stage = async (value, ms = 0) => {
+      await p.waitForFunction(
         ([value, ms]) => window.statuses.some(([s, t]) => s === value && t >= ms),
         [value, ms],
         { timeout: 11000 },
       );
+      console.log('촬영 상태 확인', value, ms);
+    };
     const stopped = async () =>
       p.waitForFunction(() => window.tracks.every((t) => t.readyState === 'ended'), null, {
         timeout: 2000,
@@ -198,7 +210,14 @@ async function main() {
     console.log('AI 미동의·카메라 거절·뒤늦은 권한 허용 시 닫기 확인');
     await mode('blank');
     await tap(p, 'AI 자동 촬영');
-    await stage('body');
+    await stage('dark');
+    await mode('dim');
+    await stage('dark');
+    await mode('blur');
+    await stage('blur');
+    await p.waitForTimeout(2150);
+    assert.equal(await p.evaluate(() => window.shots.length), 0);
+    console.log('어두운 조명과 흐림 감지·촬영 보류 확인');
     await mode('two');
     await stage('multiple');
     await mode('cut');
@@ -234,7 +253,7 @@ async function main() {
     console.log('이동 감지·대기 초기화·2초 정지 후 한 장·저장 전 전송 0건 확인');
     await mode('blank');
     await tap(p, '자동으로 다시 촬영');
-    await stage('body');
+    await stage('dark');
     await p.evaluate(() => window.dispatchEvent(new Event('pagehide')));
     await stopped();
     await tap(p, '사진 등록으로 돌아가기');
@@ -244,6 +263,20 @@ async function main() {
     assert.equal(uploads, 1);
     assert.deepEqual(await member.call('body_assessments?select=id'), []);
     console.log('화면 이탈 시 종료·다시 촬영 취소 후 기존 사진 한 장만 비공개 저장 확인');
+    await tap(p, '정면 사진 등록');
+    await button(p, 'AI 자동 촬영').waitFor();
+    assert.match(await tree(p), /지난 사진 구도/);
+    await mode('shift');
+    await tap(p, 'AI 자동 촬영');
+    await stage('left');
+    await snap(p, 'align');
+    await mode('still');
+    await stage('steady', 400);
+    await tap(p, '자동 촬영 중단');
+    await stopped();
+    await closeRegistration(p);
+    assert.equal(uploads, 1);
+    console.log('같은 방향의 이전 사진 구도 비교와 재정렬 후 카운트다운 확인');
     await tap(p, '후면');
     await tap(p, '후면 사진 등록');
     await mode('back');
@@ -254,7 +287,7 @@ async function main() {
     assert.equal(await p.evaluate(() => window.shots.length), 2);
     await tap(p, '촬영한 사진 버리기');
     await button(p, 'AI 자동 촬영').waitFor();
-    await p.getByRole('button', { name: /^Back$|뒤로/ }).click();
+    await closeRegistration(p);
     assert.equal(uploads, 1);
     console.log('공개 검증 사진으로 후면 촬영·저장 없이 버리기 확인');
     await tap(p, '측면');
@@ -262,7 +295,7 @@ async function main() {
     await p.setViewportSize({ width: 320, height: 568 });
     await mode('blank');
     await tap(p, 'AI 자동 촬영');
-    await stage('body');
+    await stage('dark');
     await p.setViewportSize({ width: 844, height: 390 });
     await mode('side');
     await stage('steady', 500);
@@ -281,7 +314,7 @@ async function main() {
     await button(p, '자동으로 다시 촬영').waitFor({ timeout: 8000 });
     await mode('blank');
     await tap(p, '자동으로 다시 촬영');
-    await stage('body');
+    await stage('dark');
     const [{ photo_consent_changed_at: previous }] = await member.call(
       'member_profiles?select=photo_consent_changed_at&id=eq.' + profile.id,
     );

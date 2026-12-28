@@ -6,6 +6,7 @@ class LiveSource {
     Object host,
     String view,
     void Function(String, int) update,
+    Uint8List? previous,
   ) => throw UnsupportedError('자동 촬영은 웹에서만 지원합니다.');
   void cancel() {}
 }

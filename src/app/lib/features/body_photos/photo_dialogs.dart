@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import '../../domain/models/body_assessment.dart';
 import '../../domain/photo_comparison.dart';
+import '../../domain/photo_quality.dart';
 import 'jpeg_native.dart' if (dart.library.js_interop) 'jpeg_web.dart';
 import 'live_guide.dart';
 
@@ -102,7 +103,15 @@ class PhotoDraft {
 }
 
 class PhotoCapture extends StatefulWidget {
-  const PhotoCapture({super.key, required this.view, this.canGuide});
+  const PhotoCapture({
+    super.key,
+    required this.view,
+    this.canGuide,
+    this.loadPrevious,
+    this.previousDate,
+  });
+  final Future<Uint8List?> Function()? loadPrevious;
+  final DateTime? previousDate;
   final BodyPhotoView view;
   final Future<bool> Function()? canGuide;
   @override
@@ -115,12 +124,15 @@ class _PhotoCaptureState extends State<PhotoCapture> {
   String? error;
   bool busy = false;
   bool guided = false;
+  bool align = true;
+  String? advice;
 
   // 촬영을 취소하거나 교체하면 공용 이미지 캐시에도 미리보기를 남기지 않는다.
   void _discard() {
     final previous = bytes;
     if (previous != null) MemoryImage(previous).evict();
     bytes = null;
+    advice = null;
     guided = false;
   }
 
@@ -145,6 +157,7 @@ class _PhotoCaptureState extends State<PhotoCapture> {
           builder: (_) => LiveGuide(
             view: widget.view,
             check: check,
+            loadPrevious: align ? widget.loadPrevious : null,
             onAccessLost: () => accessLost = true,
           ),
         ),
@@ -187,10 +200,12 @@ class _PhotoCaptureState extends State<PhotoCapture> {
       if (image.isEmpty || image.length > 5 * 1024 * 1024) {
         throw const FormatException();
       }
+      final warning = await inspectJpeg(image);
       if (mounted) {
         setState(() {
           _discard();
           bytes = image;
+          advice = warning;
         });
       }
     } catch (_) {
@@ -273,6 +288,11 @@ class _PhotoCaptureState extends State<PhotoCapture> {
                   fit: BoxFit.contain,
                 ),
               ),
+            if (advice != null)
+              Text(
+                advice!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
             if (error != null)
               Text(
                 error!,
@@ -281,6 +301,18 @@ class _PhotoCaptureState extends State<PhotoCapture> {
             if (busy) const LinearProgressIndicator(),
             if (guided) const Text('머리와 발끝, 촬영 방향을 확인해 주세요.\n아직 저장되지 않았어요.'),
             if (widget.canGuide != null) ...[
+              if (widget.previousDate != null && widget.loadPrevious != null)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('지난 사진 구도에 맞추기'),
+                  subtitle: Text(
+                    '${photoDate(photoDay(widget.previousDate!))} · ${widget.view.label} 어깨와 발목 위치를 점선으로 표시해요.',
+                  ),
+                  value: align,
+                  onChanged: busy
+                      ? null
+                      : (value) => setState(() => align = value),
+                ),
               const SizedBox(height: 12),
               FilledButton.tonalIcon(
                 onPressed: busy ? null : _guide,

@@ -76,11 +76,28 @@ class _PhotoProgressState extends ConsumerState<PhotoProgressScreen> {
     await _run((repo) async {
       if (!await repo.canAdd(album.memberId)) throw StateError('동의 확인 필요');
       if (!mounted) return;
+      final previous = photoHistory(
+        album.rows,
+        album.memberId,
+        view,
+        trainer: true,
+      ).firstOrNull;
       final draft = await Navigator.push<PhotoDraft>(
         context,
         MaterialPageRoute(
           builder: (_) => PhotoCapture(
             view: view,
+            previousDate: previous?.assessedAt,
+            loadPrevious: previous == null
+                ? null
+                : () async {
+                    // 인계와 동의 철회가 반영되도록 파일을 읽기 전후로 다시 확인한다.
+                    if (!await repo.mayAnalyze(album, previous.id)) return null;
+                    final bytes = await repo.read(previous.photos[view]!);
+                    return await repo.mayAnalyze(album, previous.id)
+                        ? bytes
+                        : null;
+                  },
             canGuide: album.canAnalyze && hasPoseAnalysis
                 ? () => repo.mayGuide(album)
                 : null,

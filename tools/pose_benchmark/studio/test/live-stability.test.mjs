@@ -1,6 +1,27 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { framing, createStability } from '../live-stability.js';
+import { anchors, alignment } from '../live-reference.js';
+
+test('이전 사진의 어깨와 발목 간격, 중앙선과 화면 높이를 맞춘다', () => {
+  const points = standing();
+  const target = anchors(points);
+  assert.equal(alignment(null, points), null);
+  assert.equal(alignment(target, points), null);
+  assert.equal(alignment(target, standing(0.08)), 'left');
+  assert.equal(alignment(target, standing(-0.08)), 'right');
+  for (const [scale, shift, expected] of [[0.8, 0, 'nearer'], [1.2, 0, 'farther'],
+    [1, 0.06, 'up'], [1, -0.06, 'down']]) {
+    assert.equal(alignment(target, points.map(([x, y]) => [x, y * scale + shift])), expected);
+  }
+});
+
+test('구도가 어긋나면 누적한 정지 시간을 버린다', () => {
+  const camera = createStability('front');
+  for (let t = 0; t < 2000; t += 200) camera.sample(standing(), 1, t);
+  assert.equal(camera.sample(standing(), 1, 2000, false, 'left').stage, 'left');
+  assert.equal(camera.sample(standing(), 1, 2200).elapsed, 0);
+});
 
 // 실제 회원 사진 없이 판정 경계와 촬영 횟수를 반복 검사한다.
 function standing(dx = 0) {

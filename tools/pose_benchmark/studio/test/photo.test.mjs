@@ -1,7 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { frontPoints } from '../photo.js';
+import { frontPoints, refineJoints } from '../photo.js';
 import { trace } from './trace.mjs';
+
+test('확대 좌표가 크게 다르면 제외하고 골반 중심과 폭을 보존한다', () => {
+  const base = frontPoints(...fixture(), 500, 500);
+  const zoom = base.map(([x, y, s]) => [x + 0.01, y + 0.01, s]);
+  zoom[2][1] += 0.01;
+  const outlier = structuredClone(zoom);
+  outlier[0][0] += 0.2;
+  const result = refineJoints(base, [null, outlier, zoom], 1);
+  assert.ok(Math.abs(result[0][0] - base[0][0] - 0.005) < 1e-8);
+  assert.equal(result[2][0], base[2][0]);
+  assert.equal(result[3][0], base[3][0]);
+  assert.ok(Math.abs(result[2][1] + result[3][1] - base[2][1] - base[3][1]) < 1e-8);
+});
 
 // 반전 추론은 원본의 x 위치로 환산하고 나면 관절 이름이 바뀐다.
 function fixture(options) {

@@ -35,6 +35,28 @@ export function frontPoints(points, flipped, width, height) {
   return [average[5], average[6], average[11], average[12]];
 }
 
+// 확대 시 다른 사람을 잡거나 가림이 생기면 해당 추정 전체를 제외한다.
+export function refineJoints(base, candidates, aspect) {
+  const accepted = candidates.filter((set) => set && set.every(([x, y], i) =>
+    Math.hypot((x - base[i][0]) * aspect, y - base[i][1]) <= 0.035));
+  const result = base.map(([x, y, score], i) => {
+    for (const set of accepted) {
+      x += set[i][0];
+      y += set[i][1];
+      score = Math.min(score, set[i][2]);
+    }
+    return [x / (accepted.length + 1), y / (accepted.length + 1), score];
+  });
+  // 확대할 때 골반 전체가 같은 방향으로 밀릴 수 있어 중심과 폭은 원본에 고정한다.
+  const center = (base[2][1] + base[3][1]) / 2;
+  const offset = (result[2][1] - result[3][1]) / 2;
+  for (const i of [2, 3]) {
+    result[i][0] = base[i][0];
+    result[i][1] = center + (i === 2 ? offset : -offset);
+  }
+  return result;
+}
+
 export async function analyzePhoto(image, signal) {
   const width = image.naturalWidth,
     height = image.naturalHeight;
@@ -47,8 +69,14 @@ export async function analyzePhoto(image, signal) {
     );
     if (await track.hasPair()) return { status: 'multiple' };
     const result = await track.photo();
-    const points = result && frontPoints(...result, width, height);
-    return points ? { status: 'ok', width, height, points } : { status: 'retry' };
+    const base = result && frontPoints(...result.initial, width, height);
+    if (!base) return { status: 'retry' };
+    const candidates = [];
+    for (const scale of [0.8, 0.9]) {
+      signal.throwIfAborted();
+      candidates.push(frontPoints(...await result.zoom(scale), width, height));
+    }
+    return { status: 'ok', width, height, points: refineJoints(base, candidates, width / height) };
   } finally {
     worker.terminate();
   }
