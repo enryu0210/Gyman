@@ -36,6 +36,9 @@ function standingFrame(frame, aspect) {
     left: left.offset,
     right: right.offset,
     width: (p[13][0] - p[14][0]) * aspect,
+    shoulderWidth: Math.abs(p[5][0] - p[6][0]) * aspect / length,
+    hipWidth: Math.abs(p[11][0] - p[12][0]) * aspect / length,
+    pelvis: slope(p[11], p[12], aspect, 0.04),
     ankleSpan: (p[15][0] - p[16][0]) * aspect,
   };
 }
@@ -60,7 +63,14 @@ export function standingSeries(samples, aspect) {
     if (frame.points && (frame.bend <= 135 || frame.leg < tallest * 0.9)) bent = true;
     const current = bent || frame.leg < tallest * 0.96 ? null : standingFrame(frame, aspect);
     if (current && previous && frame.t - previous.t >= 0.15) {
-      reference = { ...current, previousTime: previous.t };
+      // 하강 직전 한 표본이 튀면 같은 동작에서 이미 확인한 안정적인 서기 쌍을 유지한다.
+      const consistent = current.width * previous.width > 0 &&
+        Math.abs(previous.width / current.width - 1) <= 0.12 &&
+        current.pelvis !== null && previous.pelvis !== null &&
+        Math.abs(current.pelvis - previous.pelvis) <= 4;
+      if (consistent || !reference?.consistent) {
+        reference = { ...current, previousTime: previous.t, consistent };
+      }
       tallest = Math.max(tallest, current.length, previous.length);
     }
     previous = current;

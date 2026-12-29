@@ -6,9 +6,11 @@ import 'scene_source.dart';
 class SceneCandidate {
   final int time;
   final String kind, thumb;
+  final String? guidance;
   SceneCandidate(Map<String, dynamic> row)
     : time = row['time'] as int,
       kind = row['kind'] as String,
+      guidance = row['guidance'] as String?,
       thumb = row['thumb'] as String;
   String get label => switch (kind) {
     'knees' => '무릎 모임 확인',
@@ -208,6 +210,11 @@ class _SceneReviewState extends State<SceneReview> {
                               item.label,
                               style: Theme.of(context).textTheme.titleSmall,
                             ),
+                            if (item.guidance != null)
+                              Text(
+                                '정면 분석 보류 · ${item.guidance}',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
                             const SizedBox(height: 6),
                             Text(
                               '${ClassVideoMark.formatMs(item.time)}.${((item.time % 1000) ~/ 10).toString().padLeft(2, '0')}',

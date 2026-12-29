@@ -12,6 +12,15 @@ export function combineMirrored(points, mirrored, aspect) {
   });
 }
 
+export function checkShoulders(points, second, aspect) {
+  // 확대 범위를 바꿔도 같은 사람의 골반과 같은 쪽 어깨를 찾았을 때만 보완한다.
+  const agrees = (i) => visible(second[i]) && points[i]?.[2] >= 0.3 &&
+    Math.hypot((points[i][0] - second[i][0]) * aspect, points[i][1] - second[i][1]) < 0.035;
+  if (![5, 6, 11, 12].every(agrees)) return points;
+  return points.map((p, i) =>
+    (i === 5 || i === 6) && p[2] < 0.45 && second[i][2] >= 0.5 ? second[i] : p);
+}
+
 // 휴대폰 브라우저 중에는 워커에서 캔버스를 만들지 못하는 경우가 있다.
 // 화면에서 192×256으로 줄인 뒤 픽셀 버퍼의 소유권만 워커에 넘긴다.
 export function createTracker(video, inferPixels) {
@@ -90,14 +99,24 @@ export function createTracker(video, inferPixels) {
       }
     }
     previous = result;
+    const p = result.points;
+    // 어깨가 모호한 정면 후보만 같은 프레임에서 다시 본다. 보완값으로 다음 추적 영역을 이동하지 않는다.
+    if (p && [5, 6, 11, 12, 13, 14, 15, 16].every((i) => p[i]?.[2] >= 0.3) &&
+        Math.abs(p[11][0] - p[12][0]) * w / h > 0.055 &&
+        Math.min(p[5][2], p[6][2]) < 0.45) {
+      const region = follow(result);
+      const second = await predict({ ...region, width: region.width * 0.82, height: region.height * 0.82 });
+      return { ...result, points: checkShoulders(p, second, w / h) };
+    }
     return result;
   }
   // 단일 인물 모델은 여러 명이 있어도 한 벌의 관절을 반환한다. 좌우를 따로
   // 관측해 서로 떨어진 두 전신이 보이는 경우에만 복수 인물 후보로 취급한다.
-  track.hasPair = async () => {
+  track.hasPair = async (inner = false) => {
     const centers = [];
-    for (const x of [0.25, 0.75]) {
-      const p = await predict({ ...original, x: w * x, width: w * 0.54 });
+    // 영상에서는 안쪽으로 겹치는 영역도 번갈아 살펴 중앙 근처의 두 사람을 놓치지 않게 한다.
+    for (const x of inner ? [0.34, 0.66] : [0.25, 0.75]) {
+      const p = await predict({ ...original, x: w * x, width: w * (inner ? 0.45 : 0.54) });
       const fixed = [5, 6, 11, 12, 13, 14, 15, 16];
       const center = (p[11][0] + p[12][0]) / 2;
       if (
@@ -107,9 +126,10 @@ export function createTracker(video, inferPixels) {
         p[15][1] - p[11][1] < 0.1
       )
         return false;
-      centers.push(center);
+      centers.push({ hip: center, shoulder: (p[5][0] + p[6][0]) / 2 });
     }
-    return centers[1] - centers[0] > 0.26;
+    const gap = centers[1].hip - centers[0].hip;
+    return inner ? gap > 0.2 && centers[1].shoulder - centers[0].shoulder > 0.16 : gap > 0.26;
   };
   // 정지 사진은 시간축 정보가 없다. 좌우 반전본을 한 번 더 보고 같은 위치를 찾는지 확인한다.
   track.photo = async () => {

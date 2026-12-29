@@ -1,6 +1,12 @@
 import { findBottoms, lowestSample } from './motion.js';
 import { createTracker } from './tracking.js';
 
+export function pairProbe(index, count, pending) {
+  if (pending) return pending;
+  if (index === count - 2 || index % 8 === 0) return 'wide';
+  return index % 8 === 4 ? 'inner' : null;
+}
+
 // 브라우저의 메타데이터, 디코딩, 워커 중 어느 한쪽도 무한 대기하지 않는다.
 // 사용자가 영상을 바꾸면 대기 중인 이전 작업과 타이머도 같이 정리한다.
 export function waitFor(target, type, signal, action) {
@@ -103,18 +109,19 @@ export async function analyze(video, signal, update, referenceTime) {
     }
     // 긴 영상에서도 같은 간격을 유지해야 짧은 움직임과 서기 기준을 놓치지 않는다.
     const count = Math.max(1, Math.ceil((video.duration - 0.05) * 5));
-    let pair = false;
+    let pending = null;
     for (let i = 0; i < count; i++) {
       const time = Math.max(0, Math.min((i * 4 + 1) / 20, video.duration - 0.001));
       const pose = await sample(time);
-      // 매 프레임 인물 탐색을 하지 않고 두 번 연속 두 전신이 확인될 때만 중지한다.
-      if (i % 10 === 0 || pair) {
-        const next = await track.hasPair();
-        if (pair && next)
+      // 같은 구도를 다음 표본에서 재확인한다. 영상 끝의 두 표본도 반드시 검사한다.
+      const probe = pairProbe(i, count, pending);
+      if (probe !== null) {
+        const next = await track.hasPair(probe === 'inner');
+        if (pending && next)
           throw new Error(
             '두 사람이 함께 보이는 장면이 있어요. 한 사람만 보이게 다시 촬영하거나 영상을 잘라 주세요.',
           );
-        pair = next;
+        pending = next ? probe : null;
       }
       frames.push(pose);
       update({ frames, pose, progress: (0.85 * (i + 1)) / count });

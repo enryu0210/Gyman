@@ -7,6 +7,8 @@ const joints = [5, 6, 11, 12, 13, 14, 15, 16];
 export const advice = {
   standing: '두 다리를 펴고 잠시 서 있는 모습부터 촬영해 주세요.',
   hidden: '어깨부터 양쪽 발목까지 가리지 않게 찍어 주세요.',
+  weak: '관절 위치가 불확실해요. 무릎과 발목이 배경과 구분되도록 밝은 곳에서 촬영해 주세요.',
+  turned: '몸통이 돌아가거나 한쪽이 짧게 보여요. 양쪽 어깨와 골반이 카메라를 향하게 해 주세요.',
   view: '측면·사선이거나 좌우가 겹쳐 보여요. 정면에 카메라를 놓아 주세요.',
   feet: '양발을 고정하고 카메라를 수평으로 맞춰 주세요.',
   unstable: '서 있는 동안 자세와 카메라를 잠시 고정해 주세요.',
@@ -16,10 +18,18 @@ export const advice = {
 function observe(frame, base, aspect) {
   const p = frame?.points;
   if (!p || !joints.every((i) => visible(p[i]))) return { issue: 'hidden' };
+  // 어깨는 구도 확인에만 사용한다. 수치를 계산하는 하체와 달리 한쪽만 경계값인 경우를 허용한다.
+  if (joints.slice(2).some((i) => p[i][2] < 0.45) || Math.max(p[5][2], p[6][2]) < 0.45)
+    return { issue: 'weak' };
   // 좌우가 겹치거나 뒤바뀐 경우, 발을 옮긴 경우와 좁은 사선 촬영을 보수적으로 제외한다.
   const direction = Math.sign(base.ankleSpan);
   const span = (i) => ((p[i][0] - p[i + 1][0]) * aspect * direction) / base.length;
   if (span(5) < 0.32 || span(11) < 0.2 || span(15) < 0.28) return { issue: 'view' };
+  // 사선 회전으로 한쪽 몸통이 짧아지거나 어깨와 골반 폭이 함께 줄면 정면 수치로 해석하지 않는다.
+  const a = p[11][1] - p[5][1], b = p[12][1] - p[6][1];
+  if (Math.min(a, b) < 0.55 * Math.max(a, b) || Math.min(a, b) <= 0 ||
+      (span(5) < base.shoulderWidth * 0.76 && span(11) < base.hipWidth * 0.76))
+    return { issue: 'turned' };
   if (
     Math.abs(p[15][1] - p[16][1]) > base.length * 0.08 ||
     Math.abs(span(15) - Math.abs(base.ankleSpan) / base.length) > 0.08
@@ -27,6 +37,10 @@ function observe(frame, base, aspect) {
     return { issue: 'feet' };
   const form = measureForm(p, aspect, base);
   if (form.spacing == null || form.pelvis == null) return { issue: 'view' };
+  // 무릎 폭을 같은 순간의 발목 간격에 맞춰 줌이나 양발의 작은 이동을 상쇄한다.
+  const scale = Math.abs(base.ankleSpan) / (span(15) * base.length);
+  form.narrowing = 100 - (100 + form.spacing) * scale;
+  form.footTilt = Math.atan2((p[16][1] - p[15][1]) * direction, span(15) * base.length) * 180 / Math.PI;
   return { form };
 }
 
@@ -71,7 +85,8 @@ export function findIntervals(samples, references, scenes, aspect) {
       !initial ||
       !prior ||
       Math.abs(prior.spacing) > 12 ||
-      Math.abs(initial.pelvis - prior.pelvis) > 4
+      Math.abs(initial.pelvis - prior.pelvis) > 4 ||
+      Math.abs(initial.footTilt - prior.footTilt) > 4
     )
       continue;
 
@@ -81,6 +96,12 @@ export function findIntervals(samples, references, scenes, aspect) {
       const frame = samples[i];
       const reading = frame.leg <= base.length * 0.88 ? observe(frame, base, aspect) : {};
       rows.push({ t: frame.t, ...reading });
+    }
+    // 최저점 자체가 가려졌을 때 앞뒤의 정상 장면으로 대신 판정하지 않는다.
+    const bottom = rows.find((row) => row.t === t);
+    if (bottom?.issue) {
+      decision.issue = bottom.issue;
+      continue;
     }
     const coverage = collect(rows, 'coverage', () => 1);
     if (!coverage.some(({ start, end }) => start <= t + 0.1 && end >= t - 0.1)) {
@@ -97,12 +118,17 @@ export function findIntervals(samples, references, scenes, aspect) {
     const knees = collect(rows, 'knees', (form) => {
       // 발목에 비해 실제로 안쪽으로 움직인 무릎이 있어야 단순한 화면 축소와 구별된다.
       const inward = Math.max(-direction * form.left.travel, direction * form.right.travel);
-      return form.spacing <= -20 && inward >= 4 ? -form.spacing : 0;
+      return form.narrowing >= 20 - 1e-6 && form.spacing <= -12 && inward >= 4 ? form.narrowing : 0;
     });
     const balance = collect(rows, 'balance', (form) => {
-      const change = form.pelvis - initial.pelvis;
+      // 발목선까지 함께 돌아간 경우 카메라 기울기를 골반 변화로 세지 않는다.
+      const roll = form.footTilt - (initial.footTilt + prior.footTilt) / 2;
+      const raw = form.pelvis - (initial.pelvis + prior.pelvis) / 2;
+      const change = raw - roll;
+      // 발목선만 변한 경우에는 골반 이상 신호를 새로 만들지 않는다.
+      if (Math.abs(raw) < 5 || raw * change <= 0) return 0;
       // 항상 기울어진 카메라나 원래 기울어져 있던 골반이 수평으로 돌아오는 경우를 거른다.
-      return Math.abs(change) >= 7 && Math.abs(form.pelvis) >= 6 && change * form.pelvis > 0
+      return Math.abs(change) >= 7 && Math.abs(form.pelvis - roll) >= 6 && change * (form.pelvis - roll) > 0
         ? change
         : 0;
     });

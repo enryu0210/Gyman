@@ -44,6 +44,39 @@ try {
   assert.equal(await id('saveLabels').isEnabled(), true);
   assert.equal(await id('comparison').isVisible(), false);
   console.log('복수 인물 재촬영 안내와 판정 보존 확인');
+  // 검증 영상 양옆에 여백만 더해 두 전신이 화면 가운데에서 가까워진 구도를 재현한다.
+  const pairChecks = await page.locator('#video').evaluate(async (source) => {
+    const { createTracker } = await import('/tracking.js');
+    const { waitFor } = await import('/analysis.js');
+    const worker = new Worker('/inference.js', { type: 'module' });
+    const signal = AbortSignal.timeout(30000);
+    const video = document.createElement('video');
+    const url = source.currentSrc;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    const infer = (pixels) => waitFor(worker, 'message', signal, () =>
+      worker.postMessage({ pixels }, [pixels.buffer]));
+    try {
+      await waitFor(video, 'loadeddata', signal, () => { video.src = url; });
+      canvas.width = Math.round(video.videoWidth / 0.72);
+      canvas.height = video.videoHeight;
+      const tracker = createTracker(canvas, infer);
+      const checks = [];
+      for (const time of [0.8, 1]) {
+        await waitFor(video, 'seeked', signal, () => { video.currentTime = time; });
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(video, (canvas.width - video.videoWidth) / 2, 0);
+        checks.push(await tracker.hasPair(true));
+      }
+      return checks;
+    } finally {
+      worker.terminate();
+      video.removeAttribute('src');
+      video.load();
+    }
+  });
+  assert.deepEqual(pairChecks, [true, true]);
+  console.log('중앙에 모인 두 사람을 0.2초 간격으로 연속 확인');
   const runs = workers;
   await open('front7');
   // 화면과 집계의 연결만 시험하는 임의 구간이다. 사람의 판정이나 정확도 측정에는 쓰지 않는다.

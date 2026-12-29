@@ -6,8 +6,8 @@ const titles = { knees: '무릎 모임 의심', balance: '좌우 불균형 의�
 
 function describe({ mode, value }) {
   const amount = Math.round(Math.abs(value));
-  if (mode === 'knees') return '무릎 간격 ' + amount + '% 좁아짐';
-  return '골반 기울기 ' + amount + '° 변화 · 화면 ' + (value > 0 ? '오른쪽' : '왼쪽') + ' 높음';
+  if (mode === 'knees') return '발목 대비 무릎 간격 ' + amount + '% 좁아짐';
+  return '발목선 보정 후 골반 기울기 ' + amount + '° 변화 · 화면 ' + (value > 0 ? '오른쪽' : '왼쪽') + ' 높음';
 }
 
 export function createFlags(jump) {
