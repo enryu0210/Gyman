@@ -68,18 +68,25 @@
     return picture(video, size);
   }
 
-  async function candidates(video, signal, progress) {
+  async function candidates(video, signal, progress, isSide) {
     if (!poseEnabled) throw Error('분석 모델을 준비해 주세요.');
     const module = (name) => import(new URL(name + '.js', base).href);
-    const [{ analyze }, { standingSeries }, { findIntervals, advice }, { reviewSquats }] = await Promise.all(
-      ['analysis', 'measurements', 'intervals', 'squat-review'].map(module),
+    const [{ analyze }, { standingSeries }, { findIntervals, advice }, { reviewSquats }, { annotate }] = await Promise.all(
+      ['analysis', 'measurements', 'intervals', 'squat-review', 'squat-metrics'].map(module),
     );
     const { samples, scenes } = await analyze(video, signal, (s) =>
       progress(Math.floor(s.progress * 95)),
     );
     const aspect = video.videoWidth / video.videoHeight;
-    const { intervals, decisions } = findIntervals(samples, standingSeries(samples, aspect), scenes, aspect);
-    const unique = reviewSquats(decisions, intervals, samples, advice);
+    const references = isSide ? [] : standingSeries(samples, aspect);
+    const { intervals, decisions } = isSide ? { decisions: [] }
+      : findIntervals(samples, references, scenes, aspect);
+    const unique = isSide
+      ? scenes.map(({ t }, i) => ({ kind: 'bottom', time: Math.round(t * 1000),
+          detail: '측면 · ' + (i + 1) + '번째 최저점' }))
+      : reviewSquats(decisions, intervals, samples, advice);
+    annotate(unique, scenes, aspect, new Map(samples.map((s, i) => [s.t, references[i]])),
+      decisions, isSide);
     for (const row of unique) row.thumb = await frameAt(video, row.time, signal, 192);
     return JSON.stringify(unique);
   }
@@ -104,7 +111,7 @@
       );
       if (!Number.isFinite(video.duration) || video.duration > 120.5 || !video.videoWidth)
         throw Error('영상 길이를 확인해 주세요.');
-      if (ms === -1) return await candidates(video, signal, progress);
+      if (ms === -1 || ms === -2) return await candidates(video, signal, progress, ms === -2);
       return await frameAt(video, ms, signal, 800);
     } catch (error) {
       if (error.message?.includes('두 사람이')) return 'multiple';

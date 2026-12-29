@@ -25,6 +25,7 @@ for (const name of [
   'intervals',
   'squat-rules',
   'squat-review',
+  'squat-metrics',
   'photo',
   'live-camera',
   'live-stability',

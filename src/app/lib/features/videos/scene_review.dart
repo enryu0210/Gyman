@@ -32,8 +32,14 @@ class SceneCandidate {
 // 공개 버튼이 보이는 화면에는 서버로 보낼 사진과 코멘트만 표시한다.
 // 후보를 고르는 동작은 항상 비공개 초안 편집으로 이어진다.
 class SceneReview extends StatefulWidget {
-  const SceneReview({super.key, required this.url, this.mark});
+  const SceneReview({
+    super.key,
+    required this.url,
+    this.mark,
+    this.side = false,
+  });
   final String url;
+  final bool side;
   final ClassVideoMark? mark;
 
   @override
@@ -60,13 +66,15 @@ class _SceneReviewState extends State<SceneReview> {
 
   Future<void> _load() async {
     try {
-      final value = await _source.read(widget.url, widget.mark?.tMs ?? -1, (
-        percent,
-      ) {
-        if (mounted && percent != _progress) {
-          setState(() => _progress = percent);
-        }
-      });
+      final value = await _source.read(
+        widget.url,
+        widget.mark?.tMs ?? (widget.side ? -2 : -1),
+        (percent) {
+          if (mounted && percent != _progress) {
+            setState(() => _progress = percent);
+          }
+        },
+      );
       if (!mounted) return;
       if (value == 'multiple') {
         _problem = '두 사람이 보여요. 한 사람만 보이는 영상을 선택해 주세요.';
@@ -181,9 +189,21 @@ class _SceneReviewState extends State<SceneReview> {
         const SizedBox(height: 12),
         Expanded(
           child: ListView.builder(
-            itemCount: items.length,
+            itemCount: items.length + 1,
             itemBuilder: (context, i) {
-              final item = items[i];
+              // 전체 비교는 개별 사진과 분리해 긴 설명도 작은 화면에서 스크롤할 수 있게 한다.
+              if (i == 0) {
+                final summary = items.first.trend;
+                if (summary == null) return const SizedBox.shrink();
+                return Card(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Text(summary),
+                  ),
+                );
+              }
+              final item = items[i - 1];
               return Card(
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
@@ -211,14 +231,9 @@ class _SceneReviewState extends State<SceneReview> {
                               style: Theme.of(context).textTheme.titleSmall,
                             ),
                             if (item.detail != null) Text(item.detail!),
-                            if (i == 0 && item.trend != null)
-                              Text(
-                                item.trend!,
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
                             if (item.guidance != null)
                               Text(
-                                '정면 분석 보류 · ${item.guidance}',
+                                '분석 보류 · ${item.guidance}',
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                             const SizedBox(height: 6),

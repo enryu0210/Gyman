@@ -63,9 +63,29 @@ class ClassVideoPlayerPage extends ConsumerWidget {
 
   /// 선택을 취소하면 자동 분석 결과를 저장하지 않는다.
   Future<void> _analyze(BuildContext context) async {
+    // 촬영 방향마다 관절점의 의미가 달라서 트레이너가 구도를 먼저 지정한다.
+    final side = await showDialog<bool>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('스쿼트 촬영 방향'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('정면 · 무릎과 골반, 어깨 정렬'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('측면 · 상체 기울기, 깊이와 관절 각도'),
+          ),
+        ],
+      ),
+    );
+    if (side == null || !context.mounted) return;
     final choice = await Navigator.push<SceneCandidate>(
       context,
-      MaterialPageRoute(builder: (_) => SceneReview(url: url)),
+      MaterialPageRoute(
+        builder: (_) => SceneReview(url: url, side: side),
+      ),
     );
     if (choice == null || !context.mounted) return;
     await _addMark(
