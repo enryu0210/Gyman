@@ -3,14 +3,28 @@ import 'package:flutter/material.dart';
 import '../../domain/models/class_video_mark.dart';
 import 'scene_source.dart';
 
+// 음수는 영상 시각과 겹치지 않는 웹 분석 요청 코드다.
+enum VideoExercise {
+  front(-1, '스쿼트 정면 · 무릎과 골반'),
+  side(-2, '스쿼트 측면 · 깊이와 각도'),
+  deadlift(-3, '데드리프트 측면 · 시작과 일어서기'),
+  lunge(-4, '런지 측면 · 앞다리와 뒷다리'),
+  bench(-5, '벤치프레스 측면 · 팔꿈치와 손목');
+
+  const VideoExercise(this.code, this.title);
+  final int code;
+  final String title;
+}
+
 class SceneCandidate {
   final int time;
   final String kind, thumb;
-  final String? guidance, detail, trend, draft;
+  final String? guidance, detail, trend, draft, target;
   SceneCandidate(Map<String, dynamic> row)
     : time = row['time'] as int,
       kind = row['kind'] as String,
       guidance = row['guidance'] as String?,
+      target = row['target'] as String?,
       detail = row['detail'] as String?,
       trend = row['trend'] as String?,
       draft = row['draft'] as String?,
@@ -18,6 +32,9 @@ class SceneCandidate {
   String get label => switch (kind) {
     'knees' => '무릎 모임 확인',
     'balance' => '골반 기울기 확인',
+    'deadlift' => '데드리프트 시작',
+    'lunge' => '런지 최저점',
+    'bench' => '벤치프레스 하단',
     _ => '스쿼트 최저점',
   };
   String? get part => switch (kind) {
@@ -36,10 +53,10 @@ class SceneReview extends StatefulWidget {
     super.key,
     required this.url,
     this.mark,
-    this.side = false,
+    this.exercise = VideoExercise.front,
   });
   final String url;
-  final bool side;
+  final VideoExercise exercise;
   final ClassVideoMark? mark;
 
   @override
@@ -68,7 +85,7 @@ class _SceneReviewState extends State<SceneReview> {
     try {
       final value = await _source.read(
         widget.url,
-        widget.mark?.tMs ?? (widget.side ? -2 : -1),
+        widget.mark?.tMs ?? widget.exercise.code,
         (percent) {
           if (mounted && percent != _progress) {
             setState(() => _progress = percent);
@@ -86,7 +103,8 @@ class _SceneReviewState extends State<SceneReview> {
             .map(SceneCandidate.new)
             .toList();
         if (_candidates!.isEmpty) {
-          _problem = '최저점을 찾지 못했어요. 원본을 재생하고 원하는 장면에서 직접 피드백을 작성해 주세요.';
+          _problem =
+              '분석할 동작을 찾지 못했어요. 촬영 방향과 관절 가림을 확인해 주세요. 원본을 재생하고 원하는 장면에서 직접 피드백을 작성해 주세요.';
         }
       }
     } catch (_) {
@@ -101,7 +119,7 @@ class _SceneReviewState extends State<SceneReview> {
     final mark = widget.mark;
     final current = _jpeg;
     return Scaffold(
-      appBar: AppBar(title: Text(mark == null ? '스쿼트 장면 선택' : '회원 화면 미리보기')),
+      appBar: AppBar(title: Text(mark == null ? '운동 장면 선택' : '회원 화면 미리보기')),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
@@ -230,6 +248,7 @@ class _SceneReviewState extends State<SceneReview> {
                               item.label,
                               style: Theme.of(context).textTheme.titleSmall,
                             ),
+                            if (item.target != null) Text(item.target!),
                             if (item.detail != null) Text(item.detail!),
                             if (item.guidance != null)
                               Text(

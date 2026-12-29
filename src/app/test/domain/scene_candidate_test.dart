@@ -2,6 +2,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gyman/features/videos/scene_review.dart';
 
 void main() {
+  test('운동 선택 코드와 검토 문구를 분리한다', () {
+    expect(VideoExercise.values.map((e) => e.code), [-1, -2, -3, -4, -5]);
+    for (final kind in ['deadlift', 'lunge', 'bench']) {
+      final item = SceneCandidate({
+        'kind': kind,
+        'thumb': '',
+        'time': 1000,
+        'target': '코치 전용 기준',
+        'draft': '검토 문구',
+      });
+      expect(item.label, isNot(contains('스쿼트')));
+      expect(item.target, '코치 전용 기준');
+      expect(item.suggestion, '검토 문구');
+    }
+  });
+
   test('코치용 비교 결과와 재촬영 안내는 회원 초안에서 제외한다', () {
     final row = {
       'time': 800,

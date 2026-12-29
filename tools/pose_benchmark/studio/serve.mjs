@@ -24,6 +24,7 @@ for (const name of [
   'squat-rules.js',
   'squat-review.js',
   'squat-metrics.js',
+  'lift-review.js',
   'flags.js',
   'review.js',
   'scoring.js',

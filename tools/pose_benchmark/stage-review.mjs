@@ -26,6 +26,7 @@ for (const name of [
   'squat-rules',
   'squat-review',
   'squat-metrics',
+  'lift-review',
   'photo',
   'live-camera',
   'live-stability',

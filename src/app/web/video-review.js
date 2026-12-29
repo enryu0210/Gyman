@@ -68,16 +68,23 @@
     return picture(video, size);
   }
 
-  async function candidates(video, signal, progress, isSide) {
+  async function candidates(video, signal, progress, mode) {
+    const isSide = mode === -2;
+    const lift = ({ [-3]: 'deadlift', [-4]: 'lunge', [-5]: 'bench' })[mode];
     if (!poseEnabled) throw Error('분석 모델을 준비해 주세요.');
     const module = (name) => import(new URL(name + '.js', base).href);
     const [{ analyze }, { standingSeries }, { findIntervals, advice }, { reviewSquats }, { annotate }] = await Promise.all(
       ['analysis', 'measurements', 'intervals', 'squat-review', 'squat-metrics'].map(module),
     );
     const { samples, scenes } = await analyze(video, signal, (s) =>
-      progress(Math.floor(s.progress * 95)),
-    );
+      progress(Math.floor(s.progress * 95)), undefined, Boolean(lift));
     const aspect = video.videoWidth / video.videoHeight;
+    if (lift) {
+      const { reviewLift } = await module('lift-review');
+      const rows = reviewLift(lift, samples, aspect);
+      for (const row of rows) row.thumb = await frameAt(video, row.time, signal, 192);
+      return JSON.stringify(rows);
+    }
     const references = isSide ? [] : standingSeries(samples, aspect);
     const { intervals, decisions } = isSide ? { decisions: [] }
       : findIntervals(samples, references, scenes, aspect);
@@ -111,7 +118,7 @@
       );
       if (!Number.isFinite(video.duration) || video.duration > 120.5 || !video.videoWidth)
         throw Error('영상 길이를 확인해 주세요.');
-      if (ms === -1 || ms === -2) return await candidates(video, signal, progress, ms === -2);
+      if (ms >= -5 && ms <= -1) return await candidates(video, signal, progress, ms);
       return await frameAt(video, ms, signal, 800);
     } catch (error) {
       if (error.message?.includes('두 사람이')) return 'multiple';

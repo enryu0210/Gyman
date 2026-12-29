@@ -99,7 +99,8 @@ async function main() {
     const trash = await row.getByRole('button', { name: '삭제' }).boundingBox();
     await p.touchscreen.tap(115, trash.y + trash.height / 2);
     step = '스쿼트 분석';
-    await tap(p, '스쿼트 장면 찾기');
+    await tap(p, '운동 장면 찾기');
+    await tap(p, '스쿼트 정면 · 무릎과 골반');
     await p
       .getByRole('button', { name: /스쿼트 최저점/ })
       .first()
@@ -110,6 +111,11 @@ async function main() {
       .getByRole('button', { name: /스쿼트 최저점/ })
       .first()
       .click();
+    // 분석을 보류한 예시 장면에는 자동 문구가 없어 직접 검토한 설명을 넣는다.
+    await login.enter(
+      p.getByRole('textbox', { name: /회원에게 전할 피드백/ }),
+      '최저점 장면을 함께 확인해 보세요.',
+    );
     step = '초안 저장';
     await tap(p, '초안 저장');
     await button(p, '검토 후 공개').waitFor({ timeout: 6000 });

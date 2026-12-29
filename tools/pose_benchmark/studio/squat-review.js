@@ -57,14 +57,18 @@ export function reviewSquats(decisions, intervals, samples, advice) {
   const rows = [];
   for (const rep of reps) {
     const detail = describe(rep);
+    const target = rep.issue || rep.groups.some((group) => !group.length)
+      ? '정면 기준 보류 · 세 구간이 모두 필요해요.'
+      : '정면 기준 ' + (2 - new Set(rep.flags.map((f) => f.mode)).size) +
+        '/2 충족 · 무릎 모임과 골반 기울기 변화가 지속되지 않는지 봐요.';
     for (const { peak, mode, value } of rep.flags) {
       const phase = phaseAt(peak, rep.t);
       const unit = mode === 'knees' ? '% (발목 대비 간격 감소)' : '° (발목선 보정)';
       rows.push({ kind: mode, time: Math.round(peak * 1000), draft: draft(mode, phase),
-        detail: phases[phase] + ' · ' + Math.round(Math.abs(value)) + unit + '\n' + detail });
+        target, detail: phases[phase] + ' · ' + Math.round(Math.abs(value)) + unit + '\n' + detail });
     }
     if (!rep.flags.some(({ peak }) => Math.abs(peak - rep.t) < 0.1)) {
-      rows.push({ kind: 'bottom', time: Math.round(rep.t * 1000), detail,
+      rows.push({ kind: 'bottom', time: Math.round(rep.t * 1000), detail, target,
         guidance: rep.issue ? advice[rep.issue] : null,
         draft: rep.issue ? null : '가장 낮은 지점에서 무릎 방향과 양쪽 골반 높이를 함께 확인해 보세요.' });
     }

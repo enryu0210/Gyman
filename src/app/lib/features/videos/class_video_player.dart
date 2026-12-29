@@ -272,7 +272,7 @@ class _ClassVideoPlayerState extends State<ClassVideoPlayer> {
         if (widget.onAnalyze != null)
           FilledButton.tonalIcon(
             icon: const Icon(Icons.auto_awesome_outlined),
-            label: const Text('스쿼트 장면 찾기'),
+            label: const Text('운동 장면 찾기'),
             onPressed: () async {
               await c.pause();
               if (mounted) widget.onAnalyze?.call();

@@ -112,6 +112,8 @@ export function createTracker(video, inferPixels) {
   }
   // 단일 인물 모델은 여러 명이 있어도 한 벌의 관절을 반환한다. 좌우를 따로
   // 관측해 서로 떨어진 두 전신이 보이는 경우에만 복수 인물 후보로 취급한다.
+  // 누운 자세는 골반이 어깨보다 아래에 있어야 하는 스쿼트 추적 조건을 쓸 수 없다.
+  track.fullFrame = async (t) => ({ t, points: await predict(original) });
   track.hasPair = async (inner = false) => {
     const centers = [];
     // 영상에서는 안쪽으로 겹치는 영역도 번갈아 살펴 중앙 근처의 두 사람을 놓치지 않게 한다.
