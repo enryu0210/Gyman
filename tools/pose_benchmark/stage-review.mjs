@@ -23,6 +23,8 @@ for (const name of [
   'inference',
   'measurements',
   'intervals',
+  'squat-rules',
+  'squat-review',
   'photo',
   'live-camera',
   'live-stability',

@@ -6,11 +6,14 @@ import 'scene_source.dart';
 class SceneCandidate {
   final int time;
   final String kind, thumb;
-  final String? guidance;
+  final String? guidance, detail, trend, draft;
   SceneCandidate(Map<String, dynamic> row)
     : time = row['time'] as int,
       kind = row['kind'] as String,
       guidance = row['guidance'] as String?,
+      detail = row['detail'] as String?,
+      trend = row['trend'] as String?,
+      draft = row['draft'] as String?,
       thumb = row['thumb'] as String;
   String get label => switch (kind) {
     'knees' => '무릎 모임 확인',
@@ -22,11 +25,8 @@ class SceneCandidate {
     'balance' => 'hip',
     _ => null,
   };
-  String get suggestion => switch (kind) {
-    'knees' => '내려갈 때 무릎이 발끝과 같은 방향을 향하는지 확인해 보세요.',
-    'balance' => '양발을 고정하고 거울로 양쪽 골반 높이를 확인해 보세요.',
-    _ => '가장 낮은 지점에서 자세를 한 번 더 확인해 보세요.',
-  };
+  // 보류 사유는 트레이너만 확인하고 회원용 초안에는 넣지 않는다.
+  String? get suggestion => guidance == null ? draft : null;
 }
 
 // 공개 버튼이 보이는 화면에는 서버로 보낼 사진과 코멘트만 표시한다.
@@ -210,6 +210,12 @@ class _SceneReviewState extends State<SceneReview> {
                               item.label,
                               style: Theme.of(context).textTheme.titleSmall,
                             ),
+                            if (item.detail != null) Text(item.detail!),
+                            if (i == 0 && item.trend != null)
+                              Text(
+                                item.trend!,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
                             if (item.guidance != null)
                               Text(
                                 '정면 분석 보류 · ${item.guidance}',

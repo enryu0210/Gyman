@@ -71,21 +71,15 @@
   async function candidates(video, signal, progress) {
     if (!poseEnabled) throw Error('분석 모델을 준비해 주세요.');
     const module = (name) => import(new URL(name + '.js', base).href);
-    const [{ analyze }, { standingSeries }, { findIntervals, advice }] = await Promise.all(
-      ['analysis', 'measurements', 'intervals'].map(module),
+    const [{ analyze }, { standingSeries }, { findIntervals, advice }, { reviewSquats }] = await Promise.all(
+      ['analysis', 'measurements', 'intervals', 'squat-review'].map(module),
     );
     const { samples, scenes } = await analyze(video, signal, (s) =>
       progress(Math.floor(s.progress * 95)),
     );
     const aspect = video.videoWidth / video.videoHeight;
     const { intervals, decisions } = findIntervals(samples, standingSeries(samples, aspect), scenes, aspect);
-    const rows = intervals.map(({ mode, peak }) => ({ kind: mode, time: Math.round(peak * 1000) }));
-    // 판단을 보류한 최저점도 수동 검토는 가능하게 하고, 재촬영 안내는 회원 피드백과 분리한다.
-    for (const { t, issue } of decisions) {
-      if (!rows.some((row) => Math.abs(row.time - t * 1000) < 100))
-        rows.push({ kind: 'bottom', time: Math.round(t * 1000), guidance: advice[issue] ?? null });
-    }
-    const unique = rows.sort((a, b) => a.time - b.time);
+    const unique = reviewSquats(decisions, intervals, samples, advice);
     for (const row of unique) row.thumb = await frameAt(video, row.time, signal, 192);
     return JSON.stringify(unique);
   }
