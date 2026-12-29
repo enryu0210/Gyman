@@ -87,7 +87,8 @@ class ClassVideoPlayerPage extends ConsumerWidget {
     final choice = await Navigator.push<SceneCandidate>(
       context,
       MaterialPageRoute(
-        builder: (_) => SceneReview(url: url, exercise: exercise),
+        builder: (_) =>
+            SceneReview(url: url, videoId: videoId, exercise: exercise),
       ),
     );
     if (choice == null || !context.mounted) return;

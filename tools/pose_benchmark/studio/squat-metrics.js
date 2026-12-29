@@ -76,6 +76,8 @@ export function annotate(rows, scenes, aspect, references, decisions, isSide) {
       else if (!row.guidance) row.detail += '\n추가 지표 보류';
       return;
     }
+    // 회원 기준은 정면에서 서기 대비 무릎 폭 변화, 측면에서 정강이 대비 깊이를 쓴다.
+    row.measured = Math.round(isSide ? v[4] : v[0]);
     const readings = names.map((name, j) => {
       const unit = (isSide ? j === 4 : j === 0 || j === 5) ? '%' : '°';
       const changed = Math.abs(v[j] - centers[j]) > 5;

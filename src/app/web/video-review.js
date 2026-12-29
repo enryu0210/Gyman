@@ -77,7 +77,7 @@
       ['analysis', 'measurements', 'intervals', 'squat-review', 'squat-metrics'].map(module),
     );
     const { samples, scenes } = await analyze(video, signal, (s) =>
-      progress(Math.floor(s.progress * 95)), undefined, Boolean(lift));
+      progress(Math.floor(s.progress * 95)), undefined, lift);
     const aspect = video.videoWidth / video.videoHeight;
     if (lift) {
       const { reviewLift } = await module('lift-review');

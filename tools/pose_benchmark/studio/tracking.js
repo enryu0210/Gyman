@@ -110,10 +110,28 @@ export function createTracker(video, inferPixels) {
     }
     return result;
   }
+  // 누운 자세는 골반이 어깨보다 아래에 있어야 하는 스쿼트 추적 조건을 쓸 수 없다.
+  track.exerciseFrame = async (t, kind) => {
+    const first = await predict(original);
+    const anchors = first.filter((q) => visible(q));
+    if (anchors.length < 5) return { t, points: first };
+    // 작은 전신을 확대하되 같은 사람의 골반 위치가 유지되는 경우에만 대체한다.
+    const region = follow({ points: first, hip: first[11][1], leg: 0.3 });
+    if (region.width < 16 || region.height < 16) return { t, points: first };
+    const close = await predict({ ...region, width: region.width * 0.82, height: region.height * 0.82 });
+    const reliable = (p) => {
+      const core = [5, 6, 11, 12];
+      const limb = (i) => kind === 'bench' ? [7+i, 9+i] :
+        kind === 'lunge' ? [13,14,15,16] : [9+i,13+i,15+i];
+      const score = (i) => Math.min(...core.concat(limb(i)).map((n) => visible(p[n]) ? p[n][2] : 0));
+      return Math.max(score(0), score(1));
+    };
+    const stable = [11,12].every((i) => Math.hypot(
+      (first[i][0]-close[i][0])*w/h, first[i][1]-close[i][1]) < 0.1);
+    return { t, points: stable && reliable(close) > reliable(first) ? close : first };
+  };
   // 단일 인물 모델은 여러 명이 있어도 한 벌의 관절을 반환한다. 좌우를 따로
   // 관측해 서로 떨어진 두 전신이 보이는 경우에만 복수 인물 후보로 취급한다.
-  // 누운 자세는 골반이 어깨보다 아래에 있어야 하는 스쿼트 추적 조건을 쓸 수 없다.
-  track.fullFrame = async (t) => ({ t, points: await predict(original) });
   track.hasPair = async (inner = false) => {
     const centers = [];
     // 영상에서는 안쪽으로 겹치는 영역도 번갈아 살펴 중앙 근처의 두 사람을 놓치지 않게 한다.

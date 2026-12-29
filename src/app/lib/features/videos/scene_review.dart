@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../domain/models/class_video_mark.dart';
 import 'scene_source.dart';
+import 'exercise_review_sheet.dart';
 
 // 음수는 영상 시각과 겹치지 않는 웹 분석 요청 코드다.
 enum VideoExercise {
@@ -18,10 +19,12 @@ enum VideoExercise {
 
 class SceneCandidate {
   final int time;
+  final num? measured;
   final String kind, thumb;
   final String? guidance, detail, trend, draft, target;
   SceneCandidate(Map<String, dynamic> row)
     : time = row['time'] as int,
+      measured = row['measured'] as num?,
       kind = row['kind'] as String,
       guidance = row['guidance'] as String?,
       target = row['target'] as String?,
@@ -33,7 +36,7 @@ class SceneCandidate {
     'knees' => '무릎 모임 확인',
     'balance' => '골반 기울기 확인',
     'deadlift' => '데드리프트 시작',
-    'lunge' => '런지 최저점',
+    'lunge' => guidance == null ? '런지 최저점' : '런지 복귀 후보',
     'bench' => '벤치프레스 하단',
     _ => '스쿼트 최저점',
   };
@@ -54,9 +57,11 @@ class SceneReview extends StatefulWidget {
     required this.url,
     this.mark,
     this.exercise = VideoExercise.front,
+    this.videoId,
   });
   final String url;
   final VideoExercise exercise;
+  final String? videoId;
   final ClassVideoMark? mark;
 
   @override
@@ -124,7 +129,20 @@ class _SceneReviewState extends State<SceneReview> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
           child: _problem != null
-              ? Center(child: Text(_problem!))
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(_problem!),
+                      if (_candidates?.isEmpty == true &&
+                          widget.videoId != null)
+                        TextButton(
+                          onPressed: _manualReview,
+                          child: const Text('누락 장면 평가하기'),
+                        ),
+                    ],
+                  ),
+                )
               : current != null && mark != null
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -193,6 +211,57 @@ class _SceneReviewState extends State<SceneReview> {
     );
   }
 
+  Future<void> _manualReview() async {
+    // 자동 후보가 없을 때도 실제 누락을 평가 데이터에 남길 수 있어야 한다.
+    double? selected;
+    final seconds = await showDialog<double>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: const Text('누락 장면 시각'),
+          content: TextField(
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: '영상 시작부터 초 단위 (0~120)',
+            ),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            onChanged: (text) => update(() {
+              final n = double.tryParse(text);
+              selected = n != null && n >= 0 && n <= 120 ? n : null;
+            }),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('취소'),
+            ),
+            FilledButton(
+              onPressed: selected == null
+                  ? null
+                  : () => Navigator.pop(context, selected),
+              child: const Text('평가하기'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (mounted && seconds != null) _evaluate((seconds * 1000).round(), null);
+  }
+
+  void _evaluate(int time, num? value) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => ExerciseReviewSheet(
+        video: widget.videoId!,
+        exercise: widget.exercise.name,
+        time: time,
+        measured: value,
+      ),
+    );
+  }
+
   Widget _choices() {
     final items = _candidates!;
     return Column(
@@ -203,7 +272,9 @@ class _SceneReviewState extends State<SceneReview> {
           style: Theme.of(context).textTheme.titleLarge,
         ),
         const SizedBox(height: 8),
-        const Text('검토할 장면을 누르면 피드백 초안이 열려요. 선택하지 않은 장면은 저장하지 않아요.'),
+        const Text('사진은 피드백 초안으로 열려요. 개인 평가는 별도로 저장해요.'),
+        if (widget.videoId != null)
+          TextButton(onPressed: _manualReview, child: const Text('누락 장면 평가하기')),
         const SizedBox(height: 12),
         Expanded(
           child: ListView.builder(
@@ -248,6 +319,12 @@ class _SceneReviewState extends State<SceneReview> {
                               item.label,
                               style: Theme.of(context).textTheme.titleSmall,
                             ),
+                            if (widget.videoId != null)
+                              TextButton(
+                                onPressed: () =>
+                                    _evaluate(item.time, item.measured),
+                                child: const Text('개인 기준 · 평가 이력'),
+                              ),
                             if (item.target != null) Text(item.target!),
                             if (item.detail != null) Text(item.detail!),
                             if (item.guidance != null)

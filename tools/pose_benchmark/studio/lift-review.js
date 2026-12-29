@@ -1,7 +1,7 @@
 import { jointAngle, visible } from './motion.js';
 
 const deg = (x, y) => Math.atan2(Math.abs(x), y) * 180 / Math.PI;
-const show = (value) => Math.round(value) + '°';
+const show = (value) => value == null ? '보류' : Math.round(value) + '°';
 const good = (p) => visible(p) && p[2] >= 0.45;
 
 // 세로와 가로 영상에서 같은 각도가 나오도록 가로축을 영상 높이 단위로 환산한다.
@@ -23,27 +23,30 @@ function read(kind, frame, aspect, i) {
     return { t, bend: elbow, tilt: deg(dx(w, e), e[1] - w[1]),
       depth: 100 * (e[1] - s[1]) / length, wrist: w[1] };
   }
-  if (![k, a].every(good) || h[1] <= s[1] || a[1] <= k[1]) return;
-  const knee = angle(h, k, a), hip = angle(s, h, k);
-  if (knee == null || hip == null) return;
+  if (!good(k) || h[1] <= s[1]) return;
+  // 원판이 발목을 가려도 고관절은 보일 수 있다. 무릎 각도를 대체 추정하지 않는다.
+  const knee = good(a) && a[1] > k[1] ? angle(h, k, a) : null;
+  const hip = angle(s, h, k);
+  if (hip == null) return;
   const torso = deg(dx(s, h), h[1] - s[1]);
   if (kind === 'deadlift') {
-    if (!good(w) || w[1] <= s[1]) return;
+    if (!good(w) || w[1] <= s[1] || (hip >= 148 && knee == null)) return;
     return { t, bend: hip, knee, torso, wrist: w[1], low: w[1] >= k[1] - 0.1 * length };
   }
   const j = i === 11 ? 12 : 11;
-  if (![p[j + 2], p[j + 4]].every(good)) return;
-  const rear = angle(p[j], p[j + 2], p[j + 4]);
-  if (rear == null) return;
+  if (knee == null || !good(p[j + 2])) return;
+  const rear = good(p[j + 4]) ? angle(p[j], p[j + 2], p[j + 4]) : null;
   // 앞 무릎이 벌어진 발 방향으로 나와야 뒷다리를 앞다리로 중복 집계하지 않는다.
-  const stride = dx(a, p[j + 4]);
-  const lead = Math.abs(stride) > 0.65 * length &&
+  // 뒷발이 가려지면 양 무릎이 벌어진 방향으로 앞다리만 판별한다.
+  const bothFeet = good(p[j + 4]);
+  const stride = bothFeet ? dx(a, p[j + 4]) : dx(k, p[j + 2]);
+  const lead = Math.abs(stride) > (bothFeet ? 0.65 : 0.45) * length &&
     dx(k, h) * Math.sign(stride) > 0.25 * length;
   return { t, bend: knee, rear, lead, torso, depth: 100 * (h[1] - k[1]) / length };
 }
 
 const limits = {
-  deadlift: { low: 115, high: 148 },
+  deadlift: { low: 130, high: 148 },
   lunge: { low: 125, high: 150 },
   bench: { low: 120, high: 145 },
 };
@@ -51,11 +54,13 @@ const limits = {
 function describe(kind, low, end) {
   const finish = show(end.bend);
   if (kind === 'bench') return {
+    measured: Math.round(low.bend),
     detail: '팔꿈치 ' + show(low.bend) + ' → ' + finish + ' · 하단 전완 기울기 ' + show(low.tilt),
     target: low.depth >= 0 ? '팔꿈치 중심이 어깨 높이 이하' : '팔꿈치 중심이 어깨보다 높음',
     draft: '내린 장면에서 팔꿈치와 손목의 정렬을 함께 확인해 보세요.',
   };
   if (kind === 'lunge') return {
+    measured: Math.round(low.bend),
     detail: '앞 무릎 ' + show(low.bend) + ' → ' + finish + ' · 뒤 무릎 ' + show(low.rear) +
       ' · 상체 기울기 ' + show(low.torso),
     target: Math.abs(low.depth) <= 10 ? '앞 허벅지가 수평 부근' :
@@ -63,6 +68,7 @@ function describe(kind, low, end) {
     draft: '내려간 장면에서 앞 허벅지의 높이와 상체 기울기를 함께 확인해 보세요.',
   };
   return {
+    measured: Math.round(low.bend),
     detail: '고관절 ' + show(low.bend) + ' → ' + finish + ' · 무릎 ' + show(low.knee) +
       ' → ' + show(end.knee) + ' · 상체 ' + show(low.torso) + ' → ' + show(end.torso),
     target: end.knee >= 160 && end.torso <= 15 && end.bend >= 160
@@ -84,7 +90,10 @@ function cycles(kind, track) {
     }
     previous = f;
     if (f.bend >= high) {
-      if (start && count >= 2 && f.t - start.t <= 10) {
+      // 빠른 들기는 손목이 낮은 시점과 고관절을 펴는 중간 표본, 마무리가 연속이면 검토한다.
+      const rising = start && kind === 'deadlift' && f.t - start.t >= 0.39 &&
+        track[index - 1].bend > start.bend && track[index - 1].bend < f.bend;
+      if (start && (count >= 2 || rising) && f.t - start.t <= 10) {
         // 임계각을 막 지난 순간보다 실제로 가장 펴진 장면을 마무리 각도로 사용한다.
         let end = f;
         for (let j = index + 1; j < track.length; j++) {
@@ -95,12 +104,22 @@ function cycles(kind, track) {
         }
         const complete = kind === 'lunge' ? peak.lead :
           peak.wrist - end.wrist > 0.04 && (kind !== 'deadlift' || peak.low);
-        if (complete) rows.push({ kind, time: Math.round(peak.t * 1000),
-          ...describe(kind, peak, end) });
+        if (complete) {
+          const result = describe(kind, peak, end);
+          if (!ready && kind === 'lunge') {
+            // 하강이 가려진 경우 복귀 구간만 남기고 완전한 최저점과 섞지 않는다.
+            result.detail = '하강 보류 · 복귀 구간만 확인 · ' + result.detail;
+            result.target = '최저점 판단 보류';
+            result.guidance = '내려가는 장면을 원본에서 확인해 주세요.';
+            result.measured = null;
+            result.draft = null;
+          }
+          rows.push({ kind, time: Math.round(peak.t * 1000), ...result });
+        }
       }
       start = peak = null;
       ready = true;
-    } else if (f.bend <= low && (ready || kind === 'deadlift')) {
+    } else if (f.bend <= low && (ready || kind !== 'bench')) {
       if (!start) { start = peak = f; count = 0; }
       count++;
       if (f.bend < peak.bend) peak = f;

@@ -77,7 +77,7 @@ export async function seek(video, t, signal) {
   });
 }
 
-export async function analyze(video, signal, update, referenceTime, fullFrame = false) {
+export async function analyze(video, signal, update, referenceTime, exercise = null) {
   const startWorker = () => new Worker(new URL('./inference.js', import.meta.url), { type: 'module' });
   let worker = startWorker();
   const call = (data, transfer = []) =>
@@ -90,7 +90,7 @@ export async function analyze(video, signal, update, referenceTime, fullFrame = 
     const sample = async (t, anchor) => {
       await seek(video, t, signal);
       signal.throwIfAborted();
-      return fullFrame ? track.fullFrame(t) : track(t, anchor);
+      return exercise ? track.exerciseFrame(t, exercise) : track(t, anchor);
     };
     const longClip = video.duration >= 60;
     const parallel =
@@ -129,7 +129,7 @@ export async function analyze(video, signal, update, referenceTime, fullFrame = 
 
     // 최저점 근처만 0.05초 간격으로 재검사한다.
     // 분석에 실패한 프레임을 최저점으로 교체하지 않는다.
-    if (fullFrame) return { samples: frames };
+    if (exercise) return { samples: frames };
     const candidates = findBottoms(frames);
     const refined = [];
     for (const [i, candidate] of candidates.entries()) {

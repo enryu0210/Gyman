@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createTracker } from '../tracking.js';
 import { reviewLift } from '../lift-review.js';
 import { reviewSquats } from '../squat-review.js';
 import { annotate } from '../squat-metrics.js';
@@ -71,4 +72,35 @@ test('측면 깊이는 무릎 높이 근처에서 판정을 보류한다', () =>
     annotate(rows, scenes, 1, null, [], true);
     assert.match(rows[0].target, expected);
   }
+});
+
+test('하강을 놓친 런지의 복귀 후보는 최저점 점수와 초안을 만들지 않는다', () => {
+  const frames = [true,true,false].map((low,i) => frame('lunge',low,i/5));
+  const [row] = reviewLift('lunge', frames, 1);
+  assert.match(row.guidance, /내려가는/);
+  assert.equal(row.measured, null);
+  assert.equal(row.draft, null);
+});
+
+test('다른 운동은 목표 범위에 사용할 관절 각도를 수치로 제공한다', () => {
+  for (const kind of ['bench','deadlift','lunge']) {
+    const frames = [false,true,true,false].map((low,i) => frame(kind,low,i/5));
+    const [row] = reviewLift(kind, frames, 1);
+    assert.ok(Number.isFinite(row.measured));
+  }
+});
+
+test('실시간 좌표 배열과 영상 분석용 시각 표본은 같은 추적기에서 공존한다', async (t) => {
+  // 캔버스 대신 입력 모양만 재현한다. 영상 경로의 반환 형식이 바뀌면 즉시 검출한다.
+  const ctx = { fillRect() {}, drawImage() {}, getImageData: () => ({ data: [] }) };
+  const before = globalThis.document;
+  globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
+  t.after(() => {
+    if (before === undefined) delete globalThis.document;
+    else globalThis.document = before;
+  });
+  const input = Array.from({length: 17}, () => [0.375,0.5,0.1]);
+  const track = createTracker({videoWidth:192,videoHeight:256}, async () => input);
+  assert.deepEqual(await track.fullFrame(), input);
+  assert.deepEqual(await track.exerciseFrame(1.25,'bench'), {t:1.25,points:input});
 });
