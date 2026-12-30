@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../domain/models/self_workout_log.dart';
 import 'workout_stats.dart';
+import 'workout_feedback.dart';
 
 class SetRows extends StatelessWidget {
   const SetRows(this.rows, {super.key});
@@ -54,6 +55,7 @@ class _TrendsState extends State<WorkoutTrends> {
         for (final kind in kinds)
           ExpansionTile(
             title: Text(metrics[kind] ?? kind),
+            subtitle: Text(workoutFeedback(widget.logs, kind)),
             children: _history(
               periods(widget.logs, kind, DateTime.now(), monthly),
             ),

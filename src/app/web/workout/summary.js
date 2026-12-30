@@ -13,7 +13,15 @@ function median(sorted) {
 
 export function summarize(exercise, rows) {
   const config = exercises[exercise];
-  const measured = rows.filter(r => !r.guidance && Number.isFinite(r.measured));
+  // 한 반복의 여러 표시가 중앙값과 측정 횟수에 중복 반영되지 않도록 한다.
+  const byRep = new Map();
+  rows.forEach((row,index) => {
+    if (!row.guidance && Number.isFinite(row.measured)) {
+      const key = row.rep ?? index;
+      if (!byRep.has(key) || row.kind === 'bottom') byRep.set(key,row);
+    }
+  });
+  const measured = [...byRep.values()];
   const values = measured.map(r => r.measured).sort((a,b) => a-b);
   const center = values.length ? median(values) : null;
   // 같은 최저점의 무릎·골반 표시를 여러 번의 운동으로 집계하지 않는다.
@@ -55,10 +63,16 @@ export function compare(sets, index) {
 }
 
 // 수동 확인과 재촬영은 결과에 포함하되 정확도나 성공률로 환산하지 않는다.
+export function countLabel(s) {
+  const held = s.events - s.measured;
+  return '측정된 반복 ' + s.measured + '회 · 판단 보류 ' + held + '개';
+}
+
 export function report(sets) {
   return sets.map((s,i) => [
     s.number + '세트 · ' + exercises[s.exercise].name,
     s.error || s.text,
+    countLabel(s),
     '후보 ' + s.events + '개 · 측정 ' + s.measured + '개 · 확인 표시 ' + s.flags + '곳 · 수동 확인 ' + s.manual + '곳',
     compare(sets,i),
     s.cue,

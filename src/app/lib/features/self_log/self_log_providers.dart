@@ -38,7 +38,7 @@ final mySelfLogsProvider =
 
 /// 트레이너가 보는 특정 회원의 셀프 기록 목록(.family — 회원별 캐시 분리).
 final selfLogsForMemberProvider =
-    FutureProvider.family<List<SelfWorkoutLog>, String>((ref, memberId) async {
+    FutureProvider.autoDispose.family<List<SelfWorkoutLog>, String>((ref, memberId) async {
   if (!ref.watch(isSupabaseReadyProvider)) return const [];
   final user = ref.watch(authStateProvider).value;
   if (user == null) return const [];

@@ -142,3 +142,14 @@ test('런지에서만 발목이 약한 장면을 다시 보고 다른 위치의 
     assert.equal(result.points[15][2], shifted ? 0.42 : 0.8);
   }
 });
+
+for (const kind of ['bench','deadlift']) {
+  test(kind + ' 좌우 손목이 번갈아 가려진 두 반복을 각각 한 번씩 남긴다', () => {
+    const frames = [false,true,true,false,false,true,true,false].map((low,i) => {
+      const sample = frame(kind,low,i*0.2);
+      sample.points[i<4 ? 9 : 10][2]=0;
+      return sample;
+    });
+    assert.deepEqual(reviewLift(kind,frames,1).map(row=>row.time),[200,1000]);
+  });
+}

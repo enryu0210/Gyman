@@ -26,6 +26,7 @@ import '../renewal/renewal_alert_repository.dart';
 import '../renewal/renewal_alerts_card.dart';
 import 'add_member_dialog.dart';
 import 'member_providers.dart';
+import 'posture_dashboard.dart';
 
 class MemberListScreen extends ConsumerWidget {
   const MemberListScreen({super.key});
@@ -69,6 +70,13 @@ class MemberListScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('회원 목록'),
         actions: [
+          IconButton(
+            tooltip: '회원별 자세 변화',
+            icon: const Icon(Icons.insights),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => const PostureDashboard(),
+            )),
+          ),
           IconButton(
             tooltip: '새로고침',
             icon: const Icon(Icons.refresh),

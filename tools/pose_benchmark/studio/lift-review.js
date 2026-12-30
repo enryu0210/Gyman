@@ -131,7 +131,7 @@ function cycles(kind, track) {
             result.measured = null;
             result.draft = null;
           }
-          rows.push({ kind, time: Math.round(peak.t * 1000), ...result });
+          rows.push({ kind, startTime: start.t, endTime: f.t, time: Math.round(peak.t * 1000), ...result });
         }
       }
       start = peak = null;
@@ -149,10 +149,17 @@ export function reviewLift(kind, samples, aspect) {
   if (!Object.hasOwn(limits, kind) || !Number.isFinite(aspect) || aspect <= 0) return [];
   const tracks = [11, 12].map((i) => samples.map((f) => read(kind, f, aspect, i)));
   const sets = tracks.map((track) => cycles(kind, track));
-  // 교대 런지는 양쪽을 합치되 나머지 운동은 한쪽 관절만 일관되게 사용한다.
-  const rows = kind === 'lunge' ? sets.flat().sort((a,b) => a.time - b.time)
-    .filter((r, i, all) => !i || r.time - all[i - 1].time > 500)
-    : sets[0].length >= sets[1].length ? sets[0] : sets[1];
+  // 양쪽이 같은 반복을 봤으면 한 번만 남긴다. 한쪽이 가려진 별도 반복은 버리지 않는다.
+  const primary = sets[0].length >= sets[1].length ? 0 : 1;
+  const rows = [...sets[primary]];
+  for (const candidate of sets[1-primary]) {
+    const index = rows.findIndex(row =>
+      Math.abs(candidate.time - row.time) <= 500 ||
+      (candidate.startTime < row.endTime && row.startTime < candidate.endTime));
+    if (index < 0) rows.push(candidate);
+    else if (rows[index].guidance && !candidate.guidance) rows[index] = candidate;
+  }
+  rows.sort((a,b) => a.time - b.time);
   if (!rows.length && kind === 'bench') return motionCandidates(samples);
   if (rows.length) rows[0].trend = '검토 후보 ' + rows.length +
     '개 · 측면 영상에서 보이는 관절 기준이에요. 가림이나 짧은 동작은 빠질 수 있어요.';

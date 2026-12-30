@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { summarize, compare, totals, report } from '../../../../src/app/web/workout/summary.js';
+import { countLabel, summarize, compare, totals, report } from '../../../../src/app/web/workout/summary.js';
 import { numericSets } from '../../../../src/app/web/workout/personal.js';
 import { archive, filename } from '../../../../src/app/web/workout/archive.js';
 
@@ -48,4 +48,13 @@ test('묶음 저장은 원래 파일명 대신 종목과 번호를 사용한다'
 test('일지에는 영상과 장면별 좌표를 전송하지 않는다', () => {
   const row = {exercise:'front',events:1,measured:0,center:null,flags:0,manual:1};
   assert.deepEqual(numericSets([{...row,file:{},url:'blob:test',clips:[{}]}]),[row]);
+});
+
+test('같은 반복의 중복 측정은 최저점을 쓰고 수동 후보는 따로 센다',()=>{
+  const summary=summarize('front',[
+    {rep:0,kind:'knees',measured:23},{rep:0,kind:'bottom',measured:20},
+    {rep:1,guidance:'수동 확인'}
+  ]);
+  assert.equal(summary.center,20);
+  assert.equal(countLabel(summary),'측정된 반복 1회 · 판단 보류 1개');
 });

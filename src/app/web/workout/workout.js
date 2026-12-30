@@ -1,5 +1,5 @@
 import { personalLog } from './personal.js';
-import { exercises, summarize, compare, report, totals } from './summary.js';
+import { exercises, countLabel, summarize, compare, report, totals } from './summary.js';
 import { archive, filename } from './archive.js';
 import { camera } from './camera.js';
 import { playback } from './playback.js';
@@ -102,7 +102,7 @@ function show(i) {
   el('exercise').value = s.exercise;
   el('setTitle').textContent = s.number + '세트 · ' + exercises[s.exercise].name;
   el('headline').textContent = s.error || s.text;
-  el('counts').textContent = '후보 ' + s.events + '개 · 측정 ' + s.measured + '개 · 확인 표시 ' +
+  el('counts').textContent = countLabel(s) + ' · 후보 ' + s.events + '개 · 확인 표시 ' +
     s.flags + '곳 · 수동 확인 ' + s.manual + '곳' + (s.seconds ? ' · 분석 ' + s.seconds + '초' : '');
   el('cue').textContent = s.cue;
   el('change').textContent = compare(sets,i);

@@ -68,7 +68,10 @@ export function annotate(rows, scenes, aspect, references, decisions, isSide) {
   const { centers, summary } = consistency(values.filter(Boolean), names, scenes.length);
   rows[0].trend = [summary, rows[0].trend].filter(Boolean).join('\n');
   scenes.forEach((scene, i) => {
-    const row = rows.reduce((a, b) => Math.abs(a.time - scene.t * 1000) <=
+    // 인접한 반복의 경고가 더 가까워도 최저점 수치는 해당 반복에만 연결한다.
+    const candidates = isSide || rows[0].rep == null ? rows : rows.filter(row => row.rep === i);
+    if (!candidates.length) return;
+    const row = candidates.reduce((a, b) => Math.abs(a.time - scene.t * 1000) <=
       Math.abs(b.time - scene.t * 1000) ? a : b);
     const v = values[i];
     if (!v) {
