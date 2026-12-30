@@ -104,3 +104,41 @@ test('실시간 좌표 배열과 영상 분석용 시각 표본은 같은 추적
   assert.deepEqual(await track.fullFrame(), input);
   assert.deepEqual(await track.exerciseFrame(1.25,'bench'), {t:1.25,points:input});
 });
+
+test('빠른 데드리프트는 일어선 두 장이 확인될 때만 수동 후보로 남긴다', () => {
+  const frames = [true, false, false].map((low, i) => frame('deadlift', low, i / 5));
+  assert.deepEqual(reviewLift('deadlift', frames.slice(0,2), 1), []);
+  const [row] = reviewLift('deadlift', frames, 1);
+  assert.ok(row.guidance);
+  assert.equal(row.measured, null);
+  assert.equal(row.draft, null);
+  frames[2].t = 1;
+  assert.deepEqual(reviewLift('deadlift', frames, 1), []);
+});
+
+test('런지에서만 발목이 약한 장면을 다시 보고 다른 위치의 골반을 거른다', async (t) => {
+  const before = globalThis.document;
+  const ctx = {fillRect(){},drawImage(){},getImageData:()=>({data:[]})};
+  globalThis.document = {createElement:()=>({getContext:()=>ctx})};
+  t.after(() => {
+    if (before === undefined) delete globalThis.document;
+    else globalThis.document = before;
+  });
+  for (const shifted of [false,true]) {
+    let count = 0;
+    const track = createTracker({videoWidth:192,videoHeight:256}, async () => {
+      count++;
+      const points = Array.from({length:17}, () => [0.5,0.5,0.8]);
+      points[0][1] = 0.2;
+      points[15][0] = 0.25;
+      points[16][0] = 0.75;
+      points[15][1] = points[16][1] = 0.8;
+      points[15][2] = count < 3 ? 0.42 : 0.8;
+      if (shifted && count === 3) points[11][1] = 0.8;
+      return points;
+    });
+    const result = await track.exerciseFrame(2, 'lunge');
+    assert.equal(count, 3);
+    assert.equal(result.points[15][2], shifted ? 0.42 : 0.8);
+  }
+});

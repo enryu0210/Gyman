@@ -35,9 +35,10 @@ class SceneCandidate {
   String get label => switch (kind) {
     'knees' => '무릎 모임 확인',
     'balance' => '골반 기울기 확인',
-    'deadlift' => '데드리프트 시작',
+    'deadlift' => guidance == null ? '데드리프트 시작' : '데드리프트 상승 후보',
     'lunge' => guidance == null ? '런지 최저점' : '런지 복귀 후보',
     'bench' => '벤치프레스 하단',
+    'benchMotion' => '벤치프레스 · 움직임 확인',
     _ => '스쿼트 최저점',
   };
   String? get part => switch (kind) {

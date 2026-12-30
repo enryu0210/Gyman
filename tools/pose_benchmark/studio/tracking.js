@@ -128,7 +128,16 @@ export function createTracker(video, inferPixels) {
     };
     const stable = [11,12].every((i) => Math.hypot(
       (first[i][0]-close[i][0])*w/h, first[i][1]-close[i][1]) < 0.1);
-    return { t, points: stable && reliable(close) > reliable(first) ? close : first };
+    let points = stable && reliable(close) > reliable(first) ? close : first;
+    // 런지 하단에서 뒷발이 확대 영역 밖으로 나가면 같은 시각을 더 넓게 본다.
+    // 시간상 이웃의 관절을 복사하지 않고 양쪽 골반이 유지되는 경우만 채택한다.
+    if (kind === 'lunge' && reliable(points) < 0.55) {
+      const wide = await predict({ ...region, width: region.width * 1.12, height: region.height * 1.12 });
+      const sameHips = [11, 12].every((i) => Math.hypot(
+        (points[i][0] - wide[i][0]) * w / h, points[i][1] - wide[i][1]) < 0.1);
+      if (sameHips && reliable(wide) > reliable(points)) points = wide;
+    }
+    return { t, points };
   };
   // 단일 인물 모델은 여러 명이 있어도 한 벌의 관절을 반환한다. 좌우를 따로
   // 관측해 서로 떨어진 두 전신이 보이는 경우에만 복수 인물 후보로 취급한다.

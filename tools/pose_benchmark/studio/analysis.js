@@ -1,3 +1,4 @@
+import { benchMotion } from './bench-motion.js';
 import { findBottoms, lowestSample } from './motion.js';
 import { createTracker } from './tracking.js';
 
@@ -87,10 +88,14 @@ export async function analyze(video, signal, update, referenceTime, exercise = n
   try {
     const track = createTracker(video, (pixels) => call({ pixels }, [pixels.buffer]));
     // 원본 영상은 재생 요소에 남겨 두고 한 번에 한 장의 추론만 기다린다.
+    const movement = exercise === 'bench' ? benchMotion(video) : null;
     const sample = async (t, anchor) => {
       await seek(video, t, signal);
       signal.throwIfAborted();
-      return exercise ? track.exerciseFrame(t, exercise) : track(t, anchor);
+      if (!exercise) return track(t, anchor);
+      const frame = await track.exerciseFrame(t, exercise);
+      if (movement) frame.motion = movement();
+      return frame;
     };
     const longClip = video.duration >= 60;
     const parallel =

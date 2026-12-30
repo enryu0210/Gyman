@@ -1,3 +1,4 @@
+import { motionCandidates } from './bench-motion.js';
 import { jointAngle, visible } from './motion.js';
 
 const deg = (x, y) => Math.atan2(Math.abs(x), y) * 180 / Math.PI;
@@ -31,7 +32,8 @@ function read(kind, frame, aspect, i) {
   const torso = deg(dx(s, h), h[1] - s[1]);
   if (kind === 'deadlift') {
     if (!good(w) || w[1] <= s[1] || (hip >= 148 && knee == null)) return;
-    return { t, bend: hip, knee, torso, wrist: w[1], low: w[1] >= k[1] - 0.1 * length };
+    return { t, bend: hip, knee, torso, wrist: w[1], low: w[1] >= k[1] - 0.1 * length,
+      nearKnee: w[1] >= k[1] - 0.2 * length };
   }
   const j = i === 11 ? 12 : 11;
   if (knee == null || !good(p[j + 2])) return;
@@ -93,7 +95,14 @@ function cycles(kind, track) {
       // 빠른 들기는 손목이 낮은 시점과 고관절을 펴는 중간 표본, 마무리가 연속이면 검토한다.
       const rising = start && kind === 'deadlift' && f.t - start.t >= 0.39 &&
         track[index - 1].bend > start.bend && track[index - 1].bend < f.bend;
-      if (start && (count >= 2 || rising) && f.t - start.t <= 10) {
+      // 시작점이 한 장만 보인 빠른 들기는 연속 두 장에서 일어선 상태를 확인한다.
+      // 시작 자세는 확정하지 않고 검토할 시각만 남긴다.
+      const nextFrame = track[index + 1];
+      const rapid = kind === 'deadlift' && count === 1 && !rising && peak?.nearKnee &&
+        nextFrame && nextFrame.t - f.t <= 0.26 && nextFrame.bend >= high &&
+        f.bend - peak.bend >= 30 && peak.wrist - f.wrist > 0.1 &&
+        peak.wrist - nextFrame.wrist > 0.1;
+      if (start && (count >= 2 || rising || rapid) && f.t - start.t <= 10) {
         // 임계각을 막 지난 순간보다 실제로 가장 펴진 장면을 마무리 각도로 사용한다.
         let end = f;
         for (let j = index + 1; j < track.length; j++) {
@@ -103,9 +112,16 @@ function cycles(kind, track) {
           if (next.bend > end.bend) end = next;
         }
         const complete = kind === 'lunge' ? peak.lead :
-          peak.wrist - end.wrist > 0.04 && (kind !== 'deadlift' || peak.low);
+          peak.wrist - end.wrist > 0.04 && (kind !== 'deadlift' || peak.low || rapid);
         if (complete) {
           const result = describe(kind, peak, end);
+          if (rapid) {
+            result.detail = '손목과 고관절이 빠르게 올라오는 구간이에요.';
+            result.target = '시작 자세 판단 보류';
+            result.guidance = '시작점이 한 장만 보여요. 원본에서 확인해 주세요.';
+            result.measured = null;
+            result.draft = null;
+          }
           if (!ready && kind === 'lunge') {
             // 하강이 가려진 경우 복귀 구간만 남기고 완전한 최저점과 섞지 않는다.
             result.detail = '하강 보류 · 복귀 구간만 확인 · ' + result.detail;
@@ -136,6 +152,7 @@ export function reviewLift(kind, samples, aspect) {
   const rows = kind === 'lunge' ? sets.flat().sort((a,b) => a.time - b.time)
     .filter((r, i, all) => !i || r.time - all[i - 1].time > 500)
     : sets[0].length >= sets[1].length ? sets[0] : sets[1];
+  if (!rows.length && kind === 'bench') return motionCandidates(samples);
   if (rows.length) rows[0].trend = '검토 후보 ' + rows.length +
     '개 · 측면 영상에서 보이는 관절 기준이에요. 가림이나 짧은 동작은 빠질 수 있어요.';
   return rows;

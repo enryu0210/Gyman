@@ -2,6 +2,24 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gyman/features/videos/scene_review.dart';
 
 void main() {
+  test('움직임만 포착한 후보는 자세 판정이나 회원 초안으로 표시하지 않는다', () {
+    for (final entry in {
+      'benchMotion': '움직임 확인',
+      'deadlift': '상승 후보',
+    }.entries) {
+      final item = SceneCandidate({
+        'kind': entry.key,
+        'time': 500,
+        'thumb': '',
+        'guidance': '수동 확인',
+        'draft': '검토 전 문구',
+      });
+      expect(item.label, contains(entry.value));
+      expect(item.suggestion, isNull);
+      expect(item.measured, isNull);
+    }
+  });
+
   test('운동 선택 코드와 검토 문구를 분리한다', () {
     expect(VideoExercise.values.map((e) => e.code), [-1, -2, -3, -4, -5]);
     for (final kind in ['deadlift', 'lunge', 'bench']) {
