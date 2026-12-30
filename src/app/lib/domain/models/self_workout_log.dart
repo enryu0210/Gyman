@@ -12,6 +12,8 @@
 library;
 
 class SelfWorkoutLog {
+  final List<Map<String, dynamic>> sets;
+
   /// 기록 PK.
   final String id;
 
@@ -34,6 +36,7 @@ class SelfWorkoutLog {
   final DateTime createdAt;
 
   const SelfWorkoutLog({
+    this.sets = const [],
     required this.id,
     required this.memberId,
     required this.loggedAt,
@@ -47,6 +50,8 @@ class SelfWorkoutLog {
   /// logged_at 은 `YYYY-MM-DD` date 문자열, created_at 은 ISO8601 timestamptz.
   factory SelfWorkoutLog.fromRow(Map<String, dynamic> row) {
     return SelfWorkoutLog(
+      sets: (row['set_results'] as List? ?? const [])
+          .cast<Map<String, dynamic>>(),
       id: row['id'] as String,
       memberId: row['member_id'] as String,
       loggedAt: DateTime.parse(row['logged_at'] as String),
@@ -64,19 +69,19 @@ class SelfWorkoutLog {
   ///
   /// 빈 문자열은 NULL 로 보내 DB CHECK(둘 중 하나 필수)와 의미를 맞춘다.
   Map<String, dynamic> toInsertPayload() => {
-        'logged_at': _dateOnly(loggedAt),
-        'workout': _nullIfBlank(workout),
-        'condition_score': conditionScore,
-        'note': _nullIfBlank(note),
-      };
+    'logged_at': _dateOnly(loggedAt),
+    'workout': _nullIfBlank(workout),
+    'condition_score': conditionScore,
+    'note': _nullIfBlank(note),
+  };
 
   /// UPDATE payload — 수정 가능한 필드만(날짜/운동/점수/메모).
   Map<String, dynamic> toUpdatePayload() => {
-        'logged_at': _dateOnly(loggedAt),
-        'workout': _nullIfBlank(workout),
-        'condition_score': conditionScore,
-        'note': _nullIfBlank(note),
-      };
+    'logged_at': _dateOnly(loggedAt),
+    'workout': _nullIfBlank(workout),
+    'condition_score': conditionScore,
+    'note': _nullIfBlank(note),
+  };
 
   static String? _nullIfBlank(String? v) {
     if (v == null) return null;
@@ -91,6 +96,7 @@ class SelfWorkoutLog {
   }
 
   @override
-  String toString() => 'SelfWorkoutLog($loggedAt, workout:$workout, '
+  String toString() =>
+      'SelfWorkoutLog($loggedAt, workout:$workout, '
       'condition:$conditionScore, note:$note)';
 }

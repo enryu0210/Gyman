@@ -1,3 +1,4 @@
+import { personalLog } from './personal.js';
 import { exercises, summarize, compare, report, totals } from './summary.js';
 import { archive, filename } from './archive.js';
 import { camera } from './camera.js';
@@ -5,6 +6,7 @@ import { playback } from './playback.js';
 
 const el = id => document.getElementById(id);
 const sets = [], session = {};
+const personal = personalLog(sets);
 const player = playback(el('player'), el('loop'), el('speed'));
 const capture = camera({
   video: el('live'), toggle: el('toggle'), title: el('recordTitle'),
@@ -54,6 +56,7 @@ function addSet(file) {
   }
   const record = {number: sets.length+1, exercise: exercise(), file, url: URL.createObjectURL(file)};
   sets.push(record);
+  personal.update();
   analyze(sets.length-1);
 }
 
@@ -151,6 +154,7 @@ function release() {
   session.worker = null;
   for (const s of sets) URL.revokeObjectURL(s.url);
   sets.length = 0;
+  personal.reset();
   active = -1;
   el('consent').checked = false;
   for (const id of ['clips','cards','headline','detail','counts','cue','change','setTitle','total','totals'])
@@ -197,6 +201,7 @@ el('save').onclick = () => {
 };
 el('finish').onclick = () => {
   screen('summary');
+  personal.update();
   el('total').textContent = sets.length + '세트 · ' + new Set(sets.map(s=>s.exercise)).size +
     '개 분석 유형 · 측정 장면 ' + sets.reduce((n,s)=>n+s.measured,0) + '개';
   el('totals').textContent = totals(sets);

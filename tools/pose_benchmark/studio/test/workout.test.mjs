@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { summarize, compare, totals, report } from '../../../../src/app/web/workout/summary.js';
+import { numericSets } from '../../../../src/app/web/workout/personal.js';
 import { archive, filename } from '../../../../src/app/web/workout/archive.js';
 
 test('한 반복에 겹친 두 표시를 운동 횟수로 더하지 않는다', () => {
@@ -42,4 +43,9 @@ test('묶음 저장은 원래 파일명 대신 종목과 번호를 사용한다'
   assert.equal(view.getUint32(14,true),0xcbf43926);
   assert.equal(view.getUint16(view.byteLength-12,true),2);
   await assert.rejects(archive([{...set,file:{size:2**31,type:'video/mp4'}}],file,()=>{}),RangeError);
+});
+
+test('일지에는 영상과 장면별 좌표를 전송하지 않는다', () => {
+  const row = {exercise:'front',events:1,measured:0,center:null,flags:0,manual:1};
+  assert.deepEqual(numericSets([{...row,file:{},url:'blob:test',clips:[{}]}]),[row]);
 });

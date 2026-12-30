@@ -9,7 +9,7 @@ export function benchMotion(video) {
   let previous;
   return () => {
     if (!ctx) return null;
-    ctx.drawImage(video, 0, 0, size, size);
+    ctx.drawImage(video.current ?? video, 0, 0, size, size);
     const pixels = ctx.getImageData(0, 0, size, size).data;
     const gray = new Uint8Array(size * size);
     for (let i = 0; i < gray.length; i++)

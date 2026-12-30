@@ -20,15 +20,13 @@ class SelfWorkoutLogRepository {
   SelfWorkoutLogRepository(this._client);
 
   static const _table = 'self_workout_logs';
-  static const _columns =
-      'id, member_id, logged_at, workout, condition_score, note, created_at';
-
+  // 이전 DB에서도 일지를 읽도록 존재하는 열만 받고 모델에서 세트 누락을 처리한다.
   /// 회원 본인의 기록 — 날짜 내림차순(최신 먼저).
   /// member_id 필터 없이 RLS(self_log_member_rw)가 본인 것만 노출한다.
   Future<List<SelfWorkoutLog>> listMine() async {
     final rows = await _client
         .from(_table)
-        .select(_columns)
+        .select()
         .order('logged_at', ascending: false)
         .order('created_at', ascending: false);
     return _mapRows(rows);
@@ -39,7 +37,7 @@ class SelfWorkoutLogRepository {
   Future<List<SelfWorkoutLog>> listForMember(String memberId) async {
     final rows = await _client
         .from(_table)
-        .select(_columns)
+        .select()
         .eq('member_id', memberId)
         .order('logged_at', ascending: false)
         .order('created_at', ascending: false);

@@ -43,7 +43,7 @@ export function createTracker(video, inferPixels) {
       top = height / 2 - region.y * scale;
     ctx.fillRect(0, 0, width, height);
     if (mirror) ctx.setTransform(-1, 0, 0, 1, width, 0);
-    ctx.drawImage(video, left, top, w * scale, h * scale);
+    ctx.drawImage(video.current ?? video, left, top, w * scale, h * scale);
     if (mirror) ctx.resetTransform();
     const points = await inferPixels(ctx.getImageData(0, 0, width, height).data);
     return points.map(([x, y, s]) => [

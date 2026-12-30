@@ -91,13 +91,38 @@ export async function analyze(video, signal, update, referenceTime, exercise = n
     waitFor(worker, 'message', signal, () => worker.postMessage(data, transfer));
   const frames = [];
   const scenes = [];
+  // 캔버스 복사본은 색 변환으로 판정이 달라질 수 있어 원본을 두 요소로 번갈아 읽는다.
+  const spare = session && video.src.startsWith('blob:') ? document.createElement('video') : null;
+  const source = {videoWidth:video.videoWidth, videoHeight:video.videoHeight, current:video};
+  let buffered = false;
   try {
-    const track = createTracker(video, (pixels) => call({ pixels }, [pixels.buffer]));
+    if (spare) {
+      spare.muted = true;
+      try {
+        await loadVideo(spare, video.src, signal);
+        buffered = true;
+      } catch {
+        // 동시 디코딩이 제한된 휴대폰은 기존 순차 처리로 돌아간다.
+        signal.throwIfAborted();
+      }
+    }
+    const track = createTracker(source, (pixels) => call({ pixels }, [pixels.buffer]));
     // 원본 영상은 재생 요소에 남겨 두고 한 번에 한 장의 추론만 기다린다.
-    const movement = exercise === 'bench' ? benchMotion(video) : null;
-    const sample = async (t, anchor) => {
-      await seek(video, t, signal);
+    const movement = exercise === 'bench' ? benchMotion(source) : null;
+    let nextSeek;
+    const sample = async (t, anchor, nextTime) => {
+      if (nextSeek) {
+        buffered = await nextSeek;
+        nextSeek = null;
+        if (buffered) source.current = source.current === video ? spare : video;
+      } else buffered = buffered && nextTime !== undefined;
       signal.throwIfAborted();
+      if (!buffered) source.current = video;
+      await seek(source.current, t, signal);
+      if (buffered && nextTime !== undefined) {
+        const next = source.current === video ? spare : video;
+        nextSeek = seek(next, nextTime, signal).then(() => true, () => false);
+      }
       if (!exercise) return track(t, anchor);
       const frame = await track.exerciseFrame(t, exercise);
       if (movement) frame.motion = movement();
@@ -120,10 +145,10 @@ export async function analyze(video, signal, update, referenceTime, exercise = n
     }
     // 긴 영상에서도 같은 간격을 유지해야 짧은 움직임과 서기 기준을 놓치지 않는다.
     const count = Math.max(1, Math.ceil((video.duration - 0.05) * 5));
+    const sampleTime = i => Math.max(0, Math.min((i * 4 + 1) / 20, video.duration - 0.001));
     let pending = null;
     for (let i = 0; i < count; i++) {
-      const time = Math.max(0, Math.min((i * 4 + 1) / 20, video.duration - 0.001));
-      const pose = await sample(time);
+      const pose = await sample(sampleTime(i), undefined, i+1 < count ? sampleTime(i+1) : undefined);
       // 같은 구도를 다음 표본에서 재확인한다. 영상 끝의 두 표본도 반드시 검사한다.
       const probe = pairProbe(i, count, pending);
       if (probe !== null) {
@@ -181,6 +206,10 @@ export async function analyze(video, signal, update, referenceTime, exercise = n
     reusable = true;
     return { frames, samples, scenes, reference };
   } finally {
+    if (spare) {
+      spare.removeAttribute('src');
+      spare.load();
+    }
     if (session && reusable && !signal.aborted && !session.worker) {
       session.worker = worker;
       session.timer = setTimeout(() => {

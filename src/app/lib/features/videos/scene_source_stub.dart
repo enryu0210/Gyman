@@ -7,3 +7,6 @@ class SceneSource {
 }
 
 Uri get setReviewUri => throw UnsupportedError('분석 모델이 있는 웹에서 열어 주세요.');
+
+String bindWorkout(Future<bool> Function(String) save) => '';
+void unbindWorkout(String key) {}

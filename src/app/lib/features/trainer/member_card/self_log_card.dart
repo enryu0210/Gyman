@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/util/date_format_ko.dart';
 import '../../../core/widgets/async_state_views.dart';
+import '../../self_log/workout_trends.dart';
 import '../../../domain/models/self_workout_log.dart';
 import '../../self_log/self_log_providers.dart';
 
@@ -96,6 +97,7 @@ class _Body extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        WorkoutTrends(logs),
         for (final log in visible) _LogRow(log: log),
         if (hiddenCount > 0) ...[
           const SizedBox(height: 4),
@@ -146,6 +148,7 @@ class _LogRow extends StatelessWidget {
               ],
             ],
           ),
+          if (log.sets.isNotEmpty) SetRows(log.sets),
           if ((log.workout ?? '').isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 2),

@@ -28,3 +28,13 @@ class SceneSource {
 @JS('document.baseURI')
 external String get _baseUri;
 Uri get setReviewUri => Uri.parse(_baseUri).resolve('workout/index.html');
+
+@JS('gymanBindWorkout')
+external String _bind(JSFunction handler);
+@JS('gymanUnbindWorkout')
+external void unbindWorkout(String key);
+
+String bindWorkout(Future<bool> Function(String) save) {
+  Future<JSBoolean> receive(JSString payload) async => (await save(payload.toDart)).toJS;
+  return _bind(((JSString payload) => receive(payload).toJS).toJS);
+}

@@ -14,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/util/date_format_ko.dart';
 import '../../../core/widgets/async_state_views.dart';
+import '../../self_log/workout_trends.dart';
 import '../../../domain/models/self_workout_log.dart';
 import '../../self_log/self_log_providers.dart';
 import '../../videos/workout_button.dart';
@@ -27,7 +28,7 @@ class SelfLogScreen extends ConsumerWidget {
     final logsAsync = ref.watch(mySelfLogsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('셀프 운동 기록'), actions: const [WorkoutButton()]),
+      appBar: AppBar(title: const Text('셀프 운동 기록'), actions: const [WorkoutButton(personal: true)]),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openEditor(context, ref),
         icon: const Icon(Icons.add),
@@ -51,8 +52,8 @@ class SelfLogScreen extends ConsumerWidget {
             onRefresh: () async => ref.invalidate(mySelfLogsProvider),
             child: ListView.builder(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
-              itemCount: logs.length,
-              itemBuilder: (_, i) => _LogCard(log: logs[i]),
+              itemCount: logs.length + 1,
+              itemBuilder: (_, i) => i == 0 ? WorkoutTrends(logs) : _LogCard(log: logs[i-1]),
             ),
           );
         },
@@ -131,7 +132,8 @@ class _LogCard extends ConsumerWidget {
                   ],
                 ),
               ],
-              if ((log.workout ?? '').isNotEmpty) ...[
+              if (log.sets.isNotEmpty) SetRows(log.sets),
+          if ((log.workout ?? '').isNotEmpty) ...[
                 const SizedBox(height: 6),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,

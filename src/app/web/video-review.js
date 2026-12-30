@@ -1,6 +1,25 @@
 // 원본 주소는 브라우저의 영상 요소에만 설정한다. 분석 좌표는 이 함수 밖에 보내지 않는다.
 (() => {
   const poseEnabled = false;
+  // 분석 탭에는 식별자나 인증 정보를 보내지 않는다. 본인 일지를 연 탭만 저장을 대행한다.
+  const links = new Map();
+  window.gymanBindWorkout = save => {
+    if (!window.BroadcastChannel || !window.crypto?.randomUUID) return '';
+    const key = crypto.randomUUID();
+    const channel = new BroadcastChannel('gyman-log-' + key);
+    links.set(key,channel);
+    channel.onmessage = async ({data}) => {
+      if (typeof data?.payload !== 'string' || data.payload.length > 65536) return;
+      let ok = false;
+      try { ok = await save(data.payload); } catch { /* 오류 내용에 계정 정보가 포함될 수 있다. */ }
+      if (links.has(key)) channel.postMessage({request:data.request,ok});
+    };
+    return key;
+  };
+  window.gymanUnbindWorkout = key => {
+    links.get(key)?.close();
+    links.delete(key);
+  };
   const jobs = new Map();
   const base = new URL('pose/', document.currentScript.src);
   window.gymanHasPose = poseEnabled;
