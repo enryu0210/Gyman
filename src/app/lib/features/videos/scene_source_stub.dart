@@ -5,3 +5,5 @@ class SceneSource {
       Future.error(UnsupportedError('웹에서 장면을 확인해 주세요.'));
   void cancel() {}
 }
+
+Uri get setReviewUri => throw UnsupportedError('분석 모델이 있는 웹에서 열어 주세요.');

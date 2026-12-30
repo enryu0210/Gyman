@@ -88,6 +88,7 @@ export function annotate(rows, scenes, aspect, references, decisions, isSide) {
     if (isSide) {
       row.detail += '\n깊이 +는 골반이 무릎보다 아래, −는 위예요. 정강이 길이가 기준이에요.';
       // 관절 중심은 경기 심판이 보는 해부학적 표면과 다르므로 경계값은 보류한다.
+      row.depthStatus = Math.abs(v[4]) <= 5 ? 'uncertain' : v[4] > 5 ? 'below' : 'above';
       row.target = Math.abs(v[4]) <= 5 ? '측면 깊이 기준 보류 · 무릎 높이 부근'
         : v[4] > 5 ? '측면 깊이 기준 충족 · 골반 중심이 무릎보다 아래'
           : '측면 깊이 기준 미충족 · 골반 중심이 무릎보다 위';

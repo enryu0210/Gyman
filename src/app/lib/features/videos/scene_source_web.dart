@@ -23,3 +23,8 @@ class SceneSource {
   ) async => (await _review(_job, url, time, progress.toJS).toDart).toDart;
   void cancel() => _stop(_job);
 }
+
+// 앱이 하위 경로에 배포돼도 현재 화면의 라우트 대신 문서 기준 경로를 따른다.
+@JS('document.baseURI')
+external String get _baseUri;
+Uri get setReviewUri => Uri.parse(_baseUri).resolve('workout/index.html');

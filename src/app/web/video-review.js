@@ -68,7 +68,7 @@
     return picture(video, size);
   }
 
-  async function candidates(video, signal, progress, mode) {
+  async function candidates(video, signal, progress, mode, session) {
     const isSide = mode === -2;
     const lift = ({ [-3]: 'deadlift', [-4]: 'lunge', [-5]: 'bench' })[mode];
     if (!poseEnabled) throw Error('분석 모델을 준비해 주세요.');
@@ -77,12 +77,12 @@
       ['analysis', 'measurements', 'intervals', 'squat-review', 'squat-metrics'].map(module),
     );
     const { samples, scenes } = await analyze(video, signal, (s) =>
-      progress(Math.floor(s.progress * 95)), undefined, lift);
+      progress(Math.floor(s.progress * 95)), undefined, lift, session);
     const aspect = video.videoWidth / video.videoHeight;
     if (lift) {
       const { reviewLift } = await module('lift-review');
       const rows = reviewLift(lift, samples, aspect);
-      for (const row of rows) row.thumb = await frameAt(video, row.time, signal, 192);
+      if (!session) for (const row of rows) row.thumb = await frameAt(video, row.time, signal, 192);
       return JSON.stringify(rows);
     }
     const references = isSide ? [] : standingSeries(samples, aspect);
@@ -94,11 +94,12 @@
       : reviewSquats(decisions, intervals, samples, advice);
     annotate(unique, scenes, aspect, new Map(samples.map((s, i) => [s.t, references[i]])),
       decisions, isSide);
-    for (const row of unique) row.thumb = await frameAt(video, row.time, signal, 192);
+    if (!session) for (const row of unique) row.thumb = await frameAt(video, row.time, signal, 192);
     return JSON.stringify(unique);
   }
 
-  window.gymanReview = async (id, url, ms, progress) => {
+  // 세트 화면은 원본에서 바로 구간을 재생하므로 개별 장면 JPEG를 만들지 않는다.
+  window.gymanReview = async (id, url, ms, progress, session = null) => {
     const controller = new AbortController();
     jobs.set(id, controller);
     const signal = controller.signal;
@@ -116,9 +117,15 @@
         },
         signal,
       );
-      if (!Number.isFinite(video.duration) || video.duration > 120.5 || !video.videoWidth)
+      // 브라우저 녹화 WebM의 길이는 끝으로 탐색해야 확정되는 경우가 있다.
+      if (session && video.duration === Infinity) {
+        await wait(video, 'seeked', () => { video.currentTime = 1e6; }, signal);
+      }
+      if (!Number.isFinite(video.duration) || video.duration <= 0 || video.duration > 120.5 || !video.videoWidth) {
+        if (session) return 'invalid-duration';
         throw Error('영상 길이를 확인해 주세요.');
-      if (ms >= -5 && ms <= -1) return await candidates(video, signal, progress, ms);
+      }
+      if (ms >= -5 && ms <= -1) return await candidates(video, signal, progress, ms, session);
       return await frameAt(video, ms, signal, 800);
     } catch (error) {
       if (error.message?.includes('두 사람이')) return 'multiple';

@@ -78,9 +78,15 @@ export async function seek(video, t, signal) {
   });
 }
 
-export async function analyze(video, signal, update, referenceTime, exercise = null) {
+export async function analyze(video, signal, update, referenceTime, exercise = null, session = null) {
   const startWorker = () => new Worker(new URL('./inference.js', import.meta.url), { type: 'module' });
-  let worker = startWorker();
+  // 세트 간 모델 초기화만 재사용한다. 추적 좌표와 기준 자세는 매번 새로 만든다.
+  let worker = session?.worker ?? startWorker();
+  if (session) {
+    clearTimeout(session.timer);
+    session.worker = null;
+  }
+  let reusable = false;
   const call = (data, transfer = []) =>
     waitFor(worker, 'message', signal, () => worker.postMessage(data, transfer));
   const frames = [];
@@ -134,7 +140,10 @@ export async function analyze(video, signal, update, referenceTime, exercise = n
 
     // 최저점 근처만 0.05초 간격으로 재검사한다.
     // 분석에 실패한 프레임을 최저점으로 교체하지 않는다.
-    if (exercise) return { samples: frames };
+    if (exercise) {
+      reusable = true;
+      return { samples: frames };
+    }
     const candidates = findBottoms(frames);
     const refined = [];
     for (const [i, candidate] of candidates.entries()) {
@@ -169,8 +178,17 @@ export async function analyze(video, signal, update, referenceTime, exercise = n
       reference =
         Math.abs(near.t - referenceTime) < 0.00001 ? near : await sample(referenceTime, near);
     }
+    reusable = true;
     return { frames, samples, scenes, reference };
   } finally {
-    worker.terminate();
+    if (session && reusable && !signal.aborted && !session.worker) {
+      session.worker = worker;
+      session.timer = setTimeout(() => {
+        if (session.worker === worker) {
+          worker.terminate();
+          session.worker = null;
+        }
+      }, 180000);
+    } else worker.terminate();
   }
 }

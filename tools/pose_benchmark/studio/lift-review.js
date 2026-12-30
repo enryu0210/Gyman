@@ -73,6 +73,7 @@ function describe(kind, low, end) {
     measured: Math.round(low.bend),
     detail: '고관절 ' + show(low.bend) + ' → ' + finish + ' · 무릎 ' + show(low.knee) +
       ' → ' + show(end.knee) + ' · 상체 ' + show(low.torso) + ' → ' + show(end.torso),
+    checkFinish: end.knee < 160 || end.torso > 15 || end.bend < 160,
     target: end.knee >= 160 && end.torso <= 15 && end.bend >= 160
       ? '일어선 자세 기준 충족' : '마무리 무릎과 상체 각도 확인',
     draft: '들어 올린 뒤 무릎과 몸통이 어떻게 펴지는지 함께 확인해 보세요.',

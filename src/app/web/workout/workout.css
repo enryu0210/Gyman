@@ -1,0 +1,22 @@
+@font-face{font-family:Pretendard;src:url('../assets/assets/fonts/PretendardVariable.ttf') format('truetype');font-weight:100 900;font-display:swap}
+*{box-sizing:border-box} [hidden]{display:none!important}
+:root{font:16px/1.55 Pretendard,system-ui,sans-serif;color:#181e22;background:#f6f6f1;word-break:keep-all;overflow-wrap:anywhere}
+body{margin:0}header,main{max-width:620px;margin:auto;padding:18px 22px}
+header,header b,.actions,.check{display:flex;align-items:center;gap:10px}header{border-bottom:1px solid #ddd}
+header b{font-weight:950;letter-spacing:-.6px}header img{width:30px;border-radius:9px}
+header span{flex:1;font-size:14px}h1{font-size:clamp(23px,6vw,32px);line-height:1.25;margin:8px 0;letter-spacing:-1px}
+h2{font-size:19px}p{margin:9px 0 17px;color:#465054}.eyebrow{color:#537100;font-size:14px;font-weight:800}
+button,select{font:inherit;font-weight:700;border:1px solid #d4d7cd;color:#181e22;background:white;padding:11px 14px;border-radius:14px;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}button:focus-visible,select:focus-visible{outline:3px solid #577800}
+select,.primary,.wide{display:block;width:100%;margin:9px 0}select{padding:14px}
+.primary{background:#cefa00;border-color:#cefa00;padding:15px}.box{background:#191f23;color:#fff;padding:20px;border-radius:19px;margin:18px 0}
+.box b{color:#cefa00}.box p{color:#fff}.box p:last-child{margin-bottom:0}.check{font-size:14px;align-items:start}.check input{min-width:20px;height:20px;accent-color:#cefa00}
+.small{font-size:14px;color:#525c60;white-space:pre-line}#notice:not(:empty){padding:13px;background:#ffe7c5;border-radius:10px;margin-bottom:12px}
+progress,video{width:100%;accent-color:#85a900}video{display:block;background:#101417;border-radius:15px;max-height:41vh}
+.actions button{flex:1;margin:8px 0;padding:12px 6px}
+nav,#clips{display:flex;gap:7px;overflow:auto;padding:8px 0}nav button,#clips button{flex-shrink:0;font-size:14px}
+[aria-pressed=true]{background:#20272b;color:white}#cards button{display:block;text-align:left;width:100%;margin-bottom:12px;font-size:15px;font-weight:500;white-space:pre-line}
+#cards button::first-line{font-weight:800}#change{border-top:1px solid #465054;padding-top:11px;font-size:14px}
+#totals{padding:17px;border-radius:18px;background:#191f23;color:white;white-space:pre-line;margin:12px 0}
+#totals::first-line{color:#cefa00;font-weight:700}
+@media(max-width:355px){header,main{padding:14px}header{gap:6px}header button{padding:10px 8px}}

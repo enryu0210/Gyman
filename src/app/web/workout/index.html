@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>세트 분석 · GYMAN</title>
+<link rel="stylesheet" href="workout.css">
+<script src="../video-review.js"></script>
+<script type="module" src="workout.js"></script>
+</head><body>
+<header><b><img src="../gyman.png" alt="">GYMAN</b><span>세트 분석</span><button id="finish" disabled>운동 종료</button></header>
+<main>
+<div id="notice" role="status"></div>
+<section id="setup">
+<p class="eyebrow" id="number">01 / SET</p>
+<h1>한 세트에 집중하세요</h1>
+<p>촬영을 마치면 이 기기에서 자동으로 분석해요.</p>
+<label for="exercise">운동과 촬영 방향</label><select id="exercise"></select>
+<div class="box"><b>촬영 전 확인</b><p id="guide"></p>
+<label class="check"><input id="consent" type="checkbox">본인 영상이거나 촬영과 분석에 동의받은 영상이에요.</label></div>
+<button class="primary" id="camera">세트 촬영</button>
+<button class="wide" id="choose">촬영한 영상 선택</button>
+<input type="file" accept="video/*" hidden id="file">
+<input type="file" accept="video/*" capture="environment" hidden id="mobile">
+<p class="small">최대 2분 · 영상당 250MB. 이 탭을 닫으면 기록이 사라져요. 보관할 영상은 세트별로 기기에 저장하세요. 서버로 보내지 않아요.</p>
+</section>
+<section id="record" hidden>
+<h1 id="recordTitle">구도를 확인하세요</h1>
+<video id="live" autoplay muted playsinline></video>
+<button id="toggle" class="primary">촬영 시작</button>
+<button id="cancelCamera" class="wide">촬영 취소</button>
+</section>
+<section id="wait" hidden><p class="eyebrow">REST</p><h1>쉬는 동안 분석할게요</h1>
+<progress max="100" value="0"></progress><p id="percent" role="status"></p>
+<button class="wide" id="stop">분석 중단하고 영상 보기</button></section>
+<section id="result" hidden>
+<p class="eyebrow" id="setTitle"></p><h1 id="headline"></h1>
+<p id="counts"></p><div class="box"><b>다음 세트 체크포인트</b><p id="cue"></p><p id="change"></p></div>
+<div class="actions"><button class="primary" id="next">다음 세트</button><button id="save">원본 저장</button></div>
+<h2>다시 볼 장면</h2>
+<video id="player" controls muted playsinline preload="metadata"></video>
+<div class="actions"><button id="loop">구간 반복</button><button id="speed">1배속</button></div>
+<div id="clips"></div><p id="detail" class="small"></p>
+<button class="wide" id="retry">이 세트 다시 분석</button><button class="wide" id="discard">이 세트 지우기</button>
+</section>
+<section id="summary" hidden>
+<p class="eyebrow">WORKOUT REPORT</p><h1>오늘의 운동</h1>
+<p id="total"></p><div id="totals"></div><div id="cards"></div>
+<button id="export" class="primary">리포트 저장 (.txt)</button>
+<button class="wide" id="bundle">원본과 리포트 함께 저장 (.zip)</button>
+<p class="small">묶음에는 민감한 원본 영상이 포함돼요. 개인 기기에서만 저장하세요.</p>
+<button class="wide" id="resume">운동 이어가기</button>
+<button class="wide" id="clear">기록 지우고 새로 시작</button></section>
+<nav id="history" aria-label="저장한 세트"></nav>
+<p id="note" class="small" hidden>후보 수는 완료 횟수가 아니에요. 같은 방향과 구도에서 비교하세요. 각도 변화만으로 자세 개선이나 피로 여부를 판단할 수 없어요.</p>
+</main></body></html>

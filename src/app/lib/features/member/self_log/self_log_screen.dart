@@ -16,6 +16,7 @@ import '../../../core/util/date_format_ko.dart';
 import '../../../core/widgets/async_state_views.dart';
 import '../../../domain/models/self_workout_log.dart';
 import '../../self_log/self_log_providers.dart';
+import '../../videos/workout_button.dart';
 import 'self_log_editor_dialog.dart';
 
 class SelfLogScreen extends ConsumerWidget {
@@ -26,7 +27,7 @@ class SelfLogScreen extends ConsumerWidget {
     final logsAsync = ref.watch(mySelfLogsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('셀프 운동 기록')),
+      appBar: AppBar(title: const Text('셀프 운동 기록'), actions: const [WorkoutButton()]),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openEditor(context, ref),
         icon: const Icon(Icons.add),

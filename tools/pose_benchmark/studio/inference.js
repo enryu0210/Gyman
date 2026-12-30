@@ -1,6 +1,6 @@
 import { createModel } from './models.js';
 
-// 모델과 큰 연산 버퍼는 이 영상의 워커에만 두고 분석이 끝나면 함께 해제한다.
+// 모델과 큰 연산 버퍼는 워커 안에만 두고, 세트 모드에서는 휴식 중 잠깐 재사용한다.
 let model;
 
 self.onmessage = async ({ data: { pixels, parallel } }) => {

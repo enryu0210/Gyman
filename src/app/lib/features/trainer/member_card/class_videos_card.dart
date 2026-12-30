@@ -21,6 +21,7 @@ import '../../../core/media/attachment.dart';
 import '../../../core/util/date_format_ko.dart';
 import '../../../domain/models/class_video.dart';
 import '../../videos/class_video_player_page.dart';
+import '../../videos/workout_button.dart';
 import '../../videos/class_video_session_link.dart';
 import '../member/health_permission.dart';
 import 'class_video_providers.dart';
@@ -89,6 +90,7 @@ class _ClassVideosCardState extends ConsumerState<ClassVideosCard> {
                     style: theme.textTheme.titleMedium,
                   ),
                 ),
+                WorkoutButton(enabled: allowed && !busy),
                 Tooltip(
                   message: '직접 승인한 장면과 피드백만 회원에게 보입니다',
                   child: Icon(Icons.visibility_outlined,
